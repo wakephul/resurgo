@@ -15,7 +15,7 @@ esito() { echo "ESITO $*"; }
 
 # dischi d'aggiornamento: ext4 con dentro sistema.img.zst, manifesto, firma
 for v in 2 3; do
-	mkfs.ext4 -q -F -L aggiornamento -d /out/aggiornamento-$ARCH-$v $L/agg$v.img 400M
+	mkfs.ext4 -q -F -L aggiornamento -d /out/aggiornamento-$ARCH-$v $L/agg$v.img 800M
 done
 
 PID=""

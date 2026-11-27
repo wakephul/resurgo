@@ -15,8 +15,11 @@
 
 static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria;
 
-/* i programmi che non vanno nel menu: le varianti di foot (c'e' gia' "Terminale") */
-static const char *nascosti[] = {"foot.desktop", "footclient.desktop", "foot-server.desktop", NULL};
+/* i programmi che non vanno nel menu: le varianti di foot (c'e' gia' "Terminale"), pcmanfm col suo nome
+ * (c'e' "File") e le sue preferenze, gli strumenti che arrivano con webkit e labwc */
+static const char *nascosti[] = {"foot.desktop", "footclient.desktop", "foot-server.desktop",
+	"pcmanfm.desktop", "pcmanfm-desktop-pref.desktop", "libfm-pref-apps.desktop", "lxshortcut.desktop",
+	"gcr-viewer.desktop", "gcr-prompter.desktop", "org.freedesktop.Xwayland.desktop", NULL};
 
 static const char *giorni[] = {"lun", "mar", "mer", "gio", "ven", "sab", "dom"};
 static const char *mesi[] = {"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"};

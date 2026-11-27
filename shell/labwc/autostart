@@ -1,2 +1,4 @@
+# lo sfondo: un colore pieno, niente immagine da caricare
+swaybg -c "#5A6B70" &
 resurgo-pannello &
 resurgo-benvenuto &

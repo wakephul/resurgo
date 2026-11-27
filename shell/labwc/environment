@@ -1,3 +1,5 @@
 XKB_DEFAULT_LAYOUT=it
+# i programmi non nostri (gtk, pcmanfm, webkit) in italiano
+LANG=it_IT.UTF-8
 # su wayland gtk 3 prende il tema da gsettings (che dice adwaita) invece che da settings.ini: qui vince il nostro
 GTK_THEME=Resurgo

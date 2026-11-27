@@ -1,0 +1,9 @@
+#!/bin/sh
+# prova sul mac: come disegna il compositore (piano del puntatore usato o no), letto da debugfs come root
+( sleep 70
+SER=$(cat /etc/resurgo-seriale)
+mount -t debugfs none /sys/kernel/debug 2>/dev/null
+for f in /sys/kernel/debug/dri/*/state; do
+	echo "MISURA drm $(grep -E 'plane\[|crtc=|fb=|crtc\[|mode:|active' "$f" | tr -s ' \t\n' ' ' | head -c 1500)" > "$SER"
+done
+echo "MISURA driver $(cat /sys/class/drm/card*/device/uevent 2>/dev/null | grep DRIVER | tr '\n' ' ')" > "$SER" ) &

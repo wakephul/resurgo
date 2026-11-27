@@ -1,0 +1,50 @@
+#!/bin/sh
+# prova nell'app per mac (build/prova-sul-mac.sh, immagine con SERIALE_PROVA=hvc0): apre i programmi uno
+# alla volta, muove il puntatore e scorre una pagina, e misura quanto processore usano il compositore e
+# i programmi. le foto le fa il mac quando legge "MISURA scatta" sulla seriale
+SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $*" > "$SER"; }
+scatta() { sleep 2; dici "scatta $1"; sleep 3; }
+# tempo di processore usato (centesimi di secondo): di un programma (somma dei suoi processi) e di tutta
+# la macchina, e il tempo passato
+cpu() { for p in $(pgrep "$@"); do awk '{print $14 + $15}' /proc/$p/stat 2>/dev/null; done | awk '{s += $1} END {print s + 0}'; }
+macchina() { awk '/^cpu /{print $2 + $3 + $4 + $7 + $8 + $9, $2 + $3 + $4 + $5 + $6 + $7 + $8 + $9}' /proc/stat; }
+# carico NOME SECONDI [COMANDO...]: fa girare il comando per quei secondi e dice il processore usato,
+# in percentuale di un processore: compositore, favilla (con i processi di webkit), tutta la macchina
+carico() {
+	nome=$1; s=$2; shift 2
+	l0=$(cpu -x labwc); f0=$(cpu -f 'favilla|WebKit'); m0=$(macchina)
+	if [ $# -gt 0 ]; then "$@" & lavoro=$!; fi
+	sleep "$s"
+	[ -n "${lavoro:-}" ] && kill "$lavoro" 2>/dev/null; lavoro=""
+	l1=$(cpu -x labwc); f1=$(cpu -f 'favilla|WebKit'); m1=$(macchina)
+	n=$(nproc)
+	echo "$m0 $m1" | awk -v l=$((l1 - l0)) -v f=$((f1 - f0)) -v s="$s" -v n="$n" -v nome="$nome" \
+		'{ printf "carico %s: compositore %d%%, favilla %d%%, macchina %d%% di %d processori\n", nome, l / s, f / s, 100 * ($3 - $1) / ($4 - $2) * n, n }' > /tmp/riga
+	dici "$(cat /tmp/riga)"
+}
+puntatore() { while :; do for i in 1 2 3 4 5 6 7 8 9 10; do wlrctl pointer move 12 6; done; for i in 1 2 3 4 5 6 7 8 9 10; do wlrctl pointer move -12 -6; done; done; }
+scorri() { while :; do wlrctl pointer scroll 60 0; sleep 0.1; done; }
+
+sleep 20
+pkill -f resurgo-benvenuto
+sleep 3
+scatta mac-desktop
+carico fermo 10
+carico puntatore 10 puntatore
+favilla https://it.wikipedia.org/wiki/Fenice &
+sleep 25
+scatta mac-favilla
+carico pagina-ferma 10
+wlrctl pointer move -2000 -2000; wlrctl pointer move 640 400
+carico scorrimento 10 scorri
+scatta mac-favilla-scorsa
+pcmanfm &
+sleep 8
+scatta mac-file
+dici "spazio per i dati $(df -m /var | awk 'NR==2 {print $2 " MB, liberi " $4}'), $(grep resurgo /var/log/messages 2>/dev/null | grep spazio | tail -1 | cut -d: -f4-)"
+dici "lingua $LANG, pcmanfm dice: $(LANG=it_IT.UTF-8 pcmanfm --help 2>&1 | sed -n 2p)"
+dici "memoria $(free -m | awk 'NR==2 {print $3 " MB usati su " $2}')"
+dici "programmi nel menu: $(ls /usr/share/applications | tr '\n' ' ')"
+dici "errori $(grep -i -c -E 'critical|error' /tmp/labwc.log) righe con errori in labwc.log: $(grep -i -E 'critical|error' /tmp/labwc.log | sort | uniq -c | sort -rn | head -5 | tr -s ' \n' ' ')"
+dici fine

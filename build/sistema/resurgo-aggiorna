@@ -6,8 +6,9 @@
 #   1. firma e manifesto controllati prima di toccare qualsiasi cosa
 #   2. scrittura nella partizione NON in uso (quella in uso non si tocca mai)
 #   3. rilettura e confronto con l'impronta del manifesto
-#   4. solo alla fine grubenv dice di provare la versione nuova, con tre tentativi
-# se manca la corrente prima del punto 4, al riavvio parte la versione di sempre.
+#   4. kernel e initramfs del sistema nuovo nella sua cartella di AVVIO (/A o /B)
+#   5. solo alla fine grubenv dice di provare la versione nuova, con tre tentativi
+# se manca la corrente prima del punto 5, al riavvio parte la versione di sempre.
 set -eu
 
 CARTELLA=${1:?"uso: resurgo-aggiorna CARTELLA"}
@@ -43,7 +44,34 @@ zstd -dc "$CARTELLA/sistema.img.zst" | dd of="$LIBERA" bs=4M conv=fsync 2>/dev/n
 sync
 LETTA=$(head -c "$BYTE" "$LIBERA" | sha256sum | cut -d' ' -f1)
 [ "$LETTA" = "$IMPRONTA" ] || errore "impronta diversa dopo la scrittura: niente cambia, resta la versione $ATTUALE"
-tune2fs -L "sistema$NUOVO" "$LIBERA" >/dev/null
+# il sistema e' erofs: l'etichetta sta nel superblocco, a 1024+64 byte, dopo il numero magico (e0f5e1e2)
+MAGICO=$(dd if="$LIBERA" bs=1 skip=1024 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+[ "$MAGICO" = e2e1f5e0 ] || errore "il sistema nuovo non e' in erofs: niente cambia, resta la versione $ATTUALE"
+# con la somma di controllo del superblocco (bit 1 di feature_compat, a 1024+8) cambiare l'etichetta lo guasterebbe
+[ $(( $(dd if="$LIBERA" bs=1 skip=1032 count=4 2>/dev/null | od -An -tu4 | tr -d ' ') & 1 )) = 0 ] \
+	|| errore "il sistema nuovo ha la somma di controllo del superblocco: niente cambia, resta la versione $ATTUALE"
+printf "sistema$NUOVO" | dd of="$LIBERA" bs=1 seek=1088 conv=notrunc,fsync 2>/dev/null
+sync
+
+# grub non legge erofs compresso: kernel e initramfs vanno in AVVIO. prima con un nome provvisorio, poi
+# rinominati, cosi' una copia a meta' non prende il posto di quella buona
+MONTATO=$(mktemp -d)
+mount -t erofs -o ro "$LIBERA" "$MONTATO" || errore "il sistema nuovo non si monta: niente cambia, resta la versione $ATTUALE"
+KERNEL=$(ls "$MONTATO"/boot/vmlinuz-* 2>/dev/null | head -1)
+INITRAMFS=$(ls "$MONTATO"/boot/initramfs-* 2>/dev/null | head -1)
+if [ -z "$KERNEL" ] || [ -z "$INITRAMFS" ]; then umount "$MONTATO"; errore "nel sistema nuovo manca il kernel"; fi
+mkdir -p "/avvio/$NUOVO"
+# quelli vecchi di questa cartella non servono piu' (la loro partizione e' appena stata sovrascritta):
+# via prima, cosi' in AVVIO non ci sono mai tre kernel insieme
+rm -f "/avvio/$NUOVO/vmlinuz" "/avvio/$NUOVO/initramfs"
+if ! cp "$KERNEL" "/avvio/$NUOVO/vmlinuz.nuovo" || ! cp "$INITRAMFS" "/avvio/$NUOVO/initramfs.nuovo"; then
+	rm -f "/avvio/$NUOVO/vmlinuz.nuovo" "/avvio/$NUOVO/initramfs.nuovo"; umount "$MONTATO"
+	errore "kernel non copiato in AVVIO (spazio?): niente cambia, resta la versione $ATTUALE"
+fi
+umount "$MONTATO"; rmdir "$MONTATO"
+sync
+mv "/avvio/$NUOVO/vmlinuz.nuovo" "/avvio/$NUOVO/vmlinuz"
+mv "/avvio/$NUOVO/initramfs.nuovo" "/avvio/$NUOVO/initramfs"
 sync
 
 # un'unica scrittura di grubenv: da qui in poi grub provera' la versione nuova

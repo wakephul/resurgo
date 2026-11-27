@@ -1,0 +1,15 @@
+#!/bin/sh
+# prova di integrita': ricalcola l'impronta di ogni libreria e programma del sistema e la confronta con
+# quella presa quando l'immagine e' stata costruita (/usr/share/resurgo/impronte). tre giri: a desktop
+# appena partito, dopo aver svuotato la cache dei file, e dopo un altro minuto
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $*" > "$SER"; }
+sleep 60
+for giro in 1 2 3; do
+	sbagliati=$(cd / && md5sum -c /usr/share/resurgo/impronte 2>/dev/null | grep -v ': OK$')
+	dici "integrita giro $giro: $(wc -l < /usr/share/resurgo/impronte) file, sbagliati $(printf '%s' "$sbagliati" | grep -c .) $(printf '%s' "$sbagliati" | head -5 | tr '\n' ' ')"
+	sync; echo 3 > /proc/sys/vm/drop_caches
+	sleep 60
+done
+dici "spazio $(df -m /var | awk 'NR==2 {print $2}') MB, $(grep 'resurgo: spazio' /var/log/messages | tail -1 | cut -d: -f4-)"
+dici fine ) &

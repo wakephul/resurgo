@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=File
+Comment=Cartelle e documenti
+Exec=pcmanfm %U
+Icon=system-file-manager
+MimeType=inode/directory;
+Categories=System;FileManager;

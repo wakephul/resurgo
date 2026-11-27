@@ -1,0 +1,36 @@
+#!/sbin/openrc-run
+# al primo avvio allarga la partizione dei dati (l'ultima del disco) fino alla fine del disco, e il suo
+# ext4 insieme, da montato. l'immagine e' grande quanto serve per scriverla in fretta; la chiavetta o il
+# disco dove finisce sono piu' grandi, e quello spazio deve andare ai file dell'utente
+
+description="allarga la partizione dei dati a tutto il disco"
+
+depend() {
+	need localmount
+	before resurgo-avvio
+}
+
+start() {
+	FATTO=/var/lib/resurgo/spazio-allargato
+	[ -e "$FATTO" ] && return 0
+	ebegin "Resurgo allarga lo spazio per i dati"
+	# quella montata su /var, non la prima con l'etichetta: con un'altra chiavetta resurgo attaccata
+	# allargherei la sua
+	DATI=$(awk '$2 == "/var" {print $1; exit}' /proc/mounts)
+	[ -b "$DATI" ] || { eend 1 "partizione dei dati non trovata"; return 0; }
+	P=${DATI#/dev/}
+	N=$(cat "/sys/class/block/$P/partition")
+	DISCO=/dev/$(basename "$(readlink -f "/sys/class/block/$P/..")")
+	# su gpt (arm) la copia della tabella sta alla fine dell'immagine: sfdisk, riscrivendo la tabella, la
+	# porta da solo alla fine del disco vero
+	# la partizione e' in uso: il kernel la scopre allargata con partx, ext4 si allarga da montato
+	if echo ", +" | sfdisk --force --no-reread --no-tell-kernel -N "$N" "$DISCO" >/dev/null 2>&1 \
+		&& partx -u -n "$N" "$DISCO" && resize2fs "$DATI" >/dev/null 2>&1; then
+		mkdir -p /var/lib/resurgo && touch "$FATTO"
+		logger -t resurgo "spazio: dati allargati a $(df -m /var | awk 'NR==2 {print $2}') MB"
+		eend 0
+	else
+		logger -t resurgo "spazio: allargamento non riuscito"
+		eend 1 "non sono riuscito ad allargare la partizione dei dati"
+	fi
+}

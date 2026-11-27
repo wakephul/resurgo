@@ -3,6 +3,7 @@
 <openbox_menu>
   <menu id="root-menu" label="">
     <item label="Terminale"><action name="Execute" command="foot" /></item>
+    <item label="File"><action name="Execute" command="pcmanfm" /></item>
     <item label="Favilla"><action name="Execute" command="favilla" /></item>
     <item label="Impostazioni"><action name="Execute" command="resurgo-impostazioni" /></item>
   </menu>

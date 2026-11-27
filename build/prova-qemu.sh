@@ -57,6 +57,8 @@ esac
 # RISOLUZIONE=1024x600 per provare gli schermi dei netbook
 if [ -n "${RISOLUZIONE:-}" ]; then VIDEO="$VIDEO,xres=${RISOLUZIONE%x*},yres=${RISOLUZIONE#*x}"; fi
 cp "$IMG" /tmp/disco.img
+# un disco da 4 GB, come la chiavetta piu' piccola: al primo avvio resurgo allarga i dati fino alla fine
+[ "$(stat -c %s /tmp/disco.img)" -lt 4294967296 ] && truncate -s 4G /tmp/disco.img
 $QEMU $ACC $MACCHINA -m ${RAM:-1024} -smp 2 \
 	-drive file=/tmp/disco.img,format=raw,if=virtio \
 	-device $VIDEO -display none \
@@ -77,6 +79,8 @@ while [ "$t" -lt "$ATTESA" ]; do
 	richieste=$(grep -a "MISURA scatta " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA scatta //' | tr -dc 'a-z0-9-\n')
 	n=$(printf '%s\n' "$richieste" | grep -c . || true)
 	while [ "$fatte" -lt "$n" ]; do fatte=$((fatte + 1)); foto "$(printf '%s\n' "$richieste" | sed -n "${fatte}p")"; done
+	# la prova ha finito prima del tempo
+	if grep -a -q "MISURA fine" /out/avvio-$ARCH$SIGLA.log 2>/dev/null; then break; fi
 done
 echo "screendump /tmp/schermo.ppm" | socat - UNIX-CONNECT:/tmp/monitor >/dev/null
 sleep 2

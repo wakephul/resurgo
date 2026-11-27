@@ -68,7 +68,7 @@ On a Mac with Apple Silicon (macOS 13 or later) you can try it in a window, noth
 build/prova-sul-mac.sh
 ```
 
-It compiles a small program (`build/mac/resurgo-vm.swift`, about a hundred lines) that runs Resurgo with macOS's own Virtualization.framework, 1 GB of memory, screen at 1280x800. `MEMORIA_MB=512` makes it as tight as an old PC, `da-capo` starts again from a clean disk. Closing the window switches it off. These Macs can only run the ARM version: no fans, no battery, no Wi-Fi in there.
+It compiles a small program (`build/mac/resurgo-vm.swift`) that runs Resurgo with macOS's own Virtualization.framework, 1 GB of memory, screen at 1280x800, an 8 GB disk. `MEMORIA_MB=512` makes it as tight as an old PC, `da-capo` starts again from a clean disk. Closing the window switches it off. These Macs can only run the ARM version: no fans, no battery, no Wi-Fi in there. `build/misura-sul-mac.sh` runs an automatic test in the same window and takes screenshots.
 
 ## Where we are
 
@@ -80,6 +80,7 @@ Done, in virtual machines (numbers are in `docs/`, in Italian):
 4. Signed A/B updates: pulling the power mid-update boots the previous version
 5. Panel, menu, settings, welcome screen and theme, tested at 1024×600
 6. Fans, temperature and battery in Mantice; armv7 boots to the desktop
+7. A complete, compressed system: browser, files, wallpaper, Italian, data on the whole disk, and the system takes 394 MB on 64-bit and 328 on 32-bit
 
 Still missing:
 

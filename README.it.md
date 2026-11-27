@@ -62,7 +62,13 @@ Se sul disco c'è Windows, prima di cancellare qualcosa Resurgo ti chiede se vuo
 
 Se la tua marca non c'è, guarda la primissima schermata all'accensione: di solito il tasto è scritto in basso.
 
-Più avanti ci sarà anche un'app per Mac che fa partire Resurgo dentro una macchina virtuale, senza chiavette.
+Su un Mac con Apple Silicon (macOS 13 o dopo) lo puoi provare in una finestra, senza installare niente. Servono gli strumenti da riga di comando di Xcode e l'immagine ARM (`out/resurgo-aarch64.img`, vedi `build/costruisci.sh`):
+
+```sh
+build/prova-sul-mac.sh
+```
+
+Compila un programmino (`build/mac/resurgo-vm.swift`) che fa partire Resurgo con Virtualization.framework, la parte di macOS per le macchine virtuali: 1 GB di memoria, schermo a 1280x800, un disco da 8 GB. `MEMORIA_MB=512` lo stringe come un PC vecchio, `da-capo` riparte da un disco pulito. Chiudere la finestra lo spegne. Su questi Mac gira solo la versione ARM. `build/misura-sul-mac.sh` fa una prova automatica nella stessa finestra, con le foto.
 
 ## A che punto siamo
 
@@ -74,6 +80,7 @@ Fatte, in macchina virtuale (i numeri sono in `docs/`):
 4. Aggiornamenti A/B firmati: con la corrente staccata a metà riparte la versione di prima
 5. Pannello, menu, impostazioni, benvenuto e tema, provati a 1024×600
 6. Ventole, temperatura e batteria in Mantice; armv7 parte fino al desktop
+7. Sistema completo e compresso: browser, file, sfondo, italiano, i dati su tutto il disco, e il sistema sta in 394 MB a 64 bit e 328 a 32 bit
 
 Mancano:
 

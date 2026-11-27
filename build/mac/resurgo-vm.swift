@@ -1,17 +1,18 @@
 // fa partire un disco di resurgo aarch64 in una finestra, con Virtualization.framework di macOS.
 // niente da installare: e' la stessa parte di macOS che usano i programmi di virtualizzazione veri.
 // si compila e si avvia con build/prova-sul-mac.sh, che spiega anche le opzioni.
-//   resurgo-vm disco.img [memoria in MB]
+//   resurgo-vm disco.img [memoria in MB] [processori]
 import Cocoa
 import Virtualization
 
 let argomenti = CommandLine.arguments
 guard argomenti.count >= 2 else {
-	print("uso: resurgo-vm disco.img [memoria in MB]")
+	print("uso: resurgo-vm disco.img [memoria in MB] [processori]")
 	exit(2)
 }
 let disco = URL(fileURLWithPath: argomenti[1])
 let memoriaMB = argomenti.count > 2 ? UInt64(argomenti[2]) ?? 1024 : 1024
+let processori = argomenti.count > 3 ? Int(argomenti[3]) ?? 2 : 2
 // le variabili dell'uefi (l'ordine di avvio) stanno accanto al disco
 let variabili = URL(fileURLWithPath: disco.path + ".efi")
 
@@ -23,11 +24,14 @@ func configurazione() throws -> VZVirtualMachineConfiguration {
 		? VZEFIVariableStore(url: variabili)
 		: try VZEFIVariableStore(creatingVariableStoreAt: variabili)
 	c.bootLoader = avvio
-	c.cpuCount = 2
+	c.cpuCount = processori
 	c.memorySize = memoriaMB * 1024 * 1024
 
-	let disco = try VZDiskImageStorageDeviceAttachment(url: disco, readOnly: false)
-	c.storageDevices = [VZVirtioBlockDeviceConfiguration(attachment: disco)]
+	// la cache del disco va chiesta esplicita: con quella automatica (e senza cache) Linux all'avvio legge
+	// ogni tanto dati sbagliati, e ne venivano panic e librerie rotte (docs/sistema-completo.md)
+	let unita = try VZDiskImageStorageDeviceAttachment(url: disco, readOnly: false,
+		cachingMode: .cached, synchronizationMode: .full)
+	c.storageDevices = [VZVirtioBlockDeviceConfiguration(attachment: unita)]
 
 	let rete = VZVirtioNetworkDeviceConfiguration()
 	rete.attachment = VZNATNetworkDeviceAttachment()
@@ -39,6 +43,14 @@ func configurazione() throws -> VZVirtualMachineConfiguration {
 	c.keyboards = [VZUSBKeyboardConfiguration()]
 	c.pointingDevices = [VZUSBScreenCoordinatePointingDeviceConfiguration()]
 	c.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]
+
+	// la console seriale (hvc0) finisce in un file accanto al disco: serve alle prove (SERIALE_PROVA=hvc0)
+	let seriale = URL(fileURLWithPath: disco.path + ".seriale")
+	FileManager.default.createFile(atPath: seriale.path, contents: nil)
+	let porta = VZVirtioConsoleDeviceSerialPortConfiguration()
+	porta.attachment = VZFileHandleSerialPortAttachment(fileHandleForReading: nil,
+		fileHandleForWriting: try FileHandle(forWritingTo: seriale))
+	c.serialPorts = [porta]
 
 	try c.validate()
 	return c
