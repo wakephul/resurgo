@@ -1,9 +1,5 @@
 # lo sfondo: un colore pieno, niente immagine da caricare
 swaybg -c "#5A6B70" &
 resurgo-pannello &
-# partito da un file (dal programma per windows) o dalla rete: si apre l'installatore, al posto del benvenuto
-if grep -q resurgo.vivo= /proc/cmdline && command -v resurgo-installa >/dev/null; then
-	resurgo-installa &
-else
-	resurgo-benvenuto &
-fi
+# partito da un file (programma per windows) o dalla rete: si e' qui per installare, si apre l'installatore
+if grep -q 'resurgo.vivo=' /proc/cmdline; then resurgo-installa & else resurgo-benvenuto & fi

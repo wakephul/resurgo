@@ -1,0 +1,133 @@
+#!/bin/sh
+# motore finto dell'installatore: risponde come resurgo-installa-disco (docs/installazione-progetto.md)
+# senza toccare nessun disco. serve a provare la finestra:
+#   RESURGO_MOTORE=/usr/local/bin/motore-finto MOTORE_CASO=win7 resurgo-installa
+# casi (MOTORE_CASO): win7 (windows 7 su mbr, si puo' restringere), vuoto (disco senza niente),
+# piccolo (disco da 4 GB, troppo piccolo), ibernato (windows 10 ibernato; l'installazione fallisce a meta').
+# MOTORE_PASSO: secondi per ogni passo dell'installazione (predefinito 2)
+CASO=${MOTORE_CASO:-win7}
+GIB=1073741824
+CHIAVETTA='{"dev": "/dev/sdb", "modello": "SanDisk Cruzer Blade", "byte": 16008609792, "rimovibile": true,
+ "tabella": "dos", "primarie_libere": 0, "libero_byte": 0, "sistemi": []}'
+
+# dati del caso: disco, grandezza, windows (byte, usati), utenti "nome byte ..."
+case $CASO in
+	win7) FIRMWARE=bios; DISCO=/dev/sda; MODELLO="ST3120813AS"; BYTE=120034123776; TABELLA=dos
+		WIN="Windows 7"; WIN_BYTE=119930000000; WIN_USATI=61000000000; RIDIM=true; MOTIVO=""
+		UTENTI="Mario 4200000000 Lucia 1800000000" ;;
+	ibernato) FIRMWARE=uefi; DISCO=/dev/sda; MODELLO="Samsung SSD 850 EVO"; BYTE=250059350016; TABELLA=gpt
+		WIN="Windows 10"; WIN_BYTE=249000000000; WIN_USATI=98000000000; RIDIM=false
+		MOTIVO="Windows non è stato spento del tutto (è in ibernazione o ha l'avvio rapido). Accendi Windows e spegnilo tenendo premuto il tasto Maiusc mentre clicchi Arresta."
+		UTENTI="Anna 23000000000" ;;
+	vuoto) FIRMWARE=uefi; DISCO=/dev/sda; MODELLO="WDC WD800JD"; BYTE=80026361856; TABELLA=""; WIN="" ;;
+	piccolo) FIRMWARE=bios; DISCO=/dev/mmcblk0; MODELLO="eMMC 4 GB"; BYTE=4026531840; TABELLA=dos; WIN="" ;;
+	*) echo "caso sconosciuto: $CASO" >&2; exit 2 ;;
+esac
+
+utenti_json() {
+	set -- $UTENTI; s=""
+	while [ $# -ge 2 ]; do s="$s${s:+, }{\"nome\": \"$1\", \"documenti_byte\": $2}"; shift 2; done
+	echo "[$s]"
+}
+documenti_byte() { set -- $UTENTI; t=0; while [ $# -ge 2 ]; do t=$((t + $2)); shift 2; done; echo $t; }
+# byte -> "120 GB", "4,2 GB" (come la finestra)
+gb() { awk -v b="$1" 'BEGIN { g = b / 1e9; if (g < 10) { s = sprintf("%.1f", g); sub(/\./, ",", s) } else s = sprintf("%.0f", g); print s " GB" }'; }
+
+elenca() {
+	sistemi="[]"
+	# cedibili come il motore vero: windows tiene quello che usa piu' il margine (10 GiB o il 15%)
+	CED=0
+	if [ -n "$WIN" ] && [ "$RIDIM" = true ]; then
+		margine=$((WIN_USATI * 15 / 100)); [ $margine -lt $((10 * GIB)) ] && margine=$((10 * GIB))
+		CED=$((WIN_BYTE - WIN_USATI - margine))
+	fi
+	[ -n "$WIN" ] && sistemi="[{\"tipo\": \"windows\", \"nome\": \"$WIN\", \"partizione\": \"${DISCO}2\",
+  \"byte\": $WIN_BYTE, \"usati_byte\": $WIN_USATI, \"cedibili_byte\": $CED, \"ridimensionabile\": $RIDIM, \"motivo\": \"$MOTIVO\",
+  \"utenti\": $(utenti_json)}]"
+	cat <<-FINE
+	{"firmware": "$FIRMWARE", "dal_vivo": "chiavetta", "disco_di_avvio": "/dev/sdb", "ram_mb": 1024,
+	 "dischi": [
+	  {"dev": "$DISCO", "modello": "$MODELLO", "byte": $BYTE, "rimovibile": false, "tabella": "$TABELLA",
+	   "primarie_libere": 2, "libero_byte": 0, "sistemi": $sistemi},
+	  $CHIAVETTA
+	 ]}
+	FINE
+}
+
+# il piano: riempie OK, MOTIVO_PIANO, RESURGO, WIN_DOPO, DOC e i passi (uno per riga in PASSI)
+piano() {
+	OK=true; MOTIVO_PIANO=""; DOC=0; WIN_DOPO=0; PASSI=""
+	passo() { PASSI="$PASSI$*
+"; }
+	[ "$DOCUMENTI" = 1 ] && [ -n "$WIN" ] && DOC=$(documenti_byte)
+	if [ "$BYTE" -lt $((5 * GIB)) ]; then
+		OK=false; MOTIVO_PIANO="Il disco è troppo piccolo: Resurgo ha bisogno di almeno 5,4 GB."; RESURGO=0; return
+	fi
+	case $MODO in
+		accanto)
+			RESURGO=$((GB * 1000000000)); WIN_DOPO=$((WIN_BYTE - RESURGO))
+			margine=$((WIN_USATI * 15 / 100)); [ $margine -lt $((10 * GIB)) ] && margine=$((10 * GIB))
+			if [ "$RIDIM" != true ]; then OK=false; MOTIVO_PIANO=$MOTIVO; return; fi
+			if [ $WIN_DOPO -lt $((WIN_USATI + margine)) ]; then
+				OK=false; MOTIVO_PIANO="A Windows resterebbe troppo poco spazio: deve tenere almeno $(gb $((WIN_USATI + margine)))."; return
+			fi
+			passo "Controllo che Windows sia in ordine"
+			passo "Windows passa da $(gb $WIN_BYTE) a $(gb $WIN_DOPO)"
+			passo "Resurgo prende $(gb $RESURGO)"
+			passo "Copio Resurgo sul disco"
+			[ $DOC -gt 0 ] && passo "Copio i documenti di Windows ($(gb $DOC)) nella cartella Da Windows"
+			passo "Preparo l'avvio: all'accensione scegli Resurgo o Windows" ;;
+		tutto)
+			RESURGO=$((BYTE - 1048576))
+			if [ $DOC -gt 12000000000 ]; then
+				OK=false; MOTIVO_PIANO="I documenti ($(gb $DOC)) non stanno sulla chiavetta, che ha 12 GB liberi. Usa una chiavetta più grande, oppure non copiarli."; return
+			fi
+			[ $DOC -gt 0 ] && passo "Copio i documenti di Windows ($(gb $DOC)) sulla chiavetta"
+			passo "Cancello tutto il disco $MODELLO"
+			passo "Resurgo prende tutto il disco: $(gb $RESURGO)"
+			passo "Copio Resurgo sul disco"
+			[ $DOC -gt 0 ] && passo "Rimetto i documenti nella cartella Da Windows"
+			passo "Preparo l'avvio" ;;
+		*) OK=false; MOTIVO_PIANO="Su questo disco non c'è spazio libero da usare."; RESURGO=0 ;;
+	esac
+}
+
+COMANDO=${1:-}; [ $# -gt 0 ] && shift
+MODO=""; GB=0; DOCUMENTI=0
+while [ $# -gt 0 ]; do
+	case $1 in
+		--disco) shift ;;
+		--modo) MODO=$2; shift ;;
+		--resurgo-gb) GB=$2; shift ;;
+		--documenti) DOCUMENTI=1 ;;
+	esac
+	shift
+done
+
+case $COMANDO in
+	elenca) sleep 1; elenca ;;
+	piano)
+		sleep 1; piano
+		passi=$(printf '%s' "$PASSI" | sed 's/.*/"&"/' | paste -sd, -)
+		printf '{"ok": %s, "motivo": "%s", "resurgo_byte": %s, "windows_byte_prima": %s, "windows_byte_dopo": %s, "dati_byte": %s, "documenti_byte": %s, "passi": [%s]}\n' \
+			"$OK" "$MOTIVO_PIANO" "$RESURGO" "${WIN_BYTE:-0}" "$WIN_DOPO" $((RESURGO > 0 ? RESURGO - 2 * GIB - 134217728 : 0)) "$DOC" "$passi" ;;
+	installa)
+		piano
+		if [ "$OK" != true ]; then echo "ERRORE $MOTIVO_PIANO Non ho toccato niente."; exit 1; fi
+		n=$(printf '%s' "$PASSI" | grep -c .); i=0
+		printf '%s' "$PASSI" | while read -r p; do
+			i=$((i + 1))
+			echo "PASSO $i $n $p"
+			if [ "$CASO" = ibernato ] && [ $i -eq 3 ]; then
+				sleep "${MOTORE_PASSO:-2}"
+				echo "ERRORE Non riesco a scrivere sul disco. Il disco è già stato cancellato: Windows non c'è più e Resurgo non è installato. Riprova l'installazione, se succede ancora il disco potrebbe essere guasto."
+				exit 1
+			fi
+			for q in 1 2 3 4; do
+				sleep "$(awk -v s="${MOTORE_PASSO:-2}" 'BEGIN { print s / 4 }')"
+				echo "PERCENTO $(( ((i - 1) * 4 + q) * 100 / (n * 4) ))"
+			done
+		done || exit 1
+		echo "FATTO Resurgo è installato. Togli la chiavetta e riavvia." ;;
+	*) echo "uso: $0 elenca | piano ... | installa ..." >&2; exit 2 ;;
+esac

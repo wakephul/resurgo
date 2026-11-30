@@ -3,6 +3,12 @@
 # gira dentro un container alpine:3.24 (con --device /dev/kvm se c'e'):
 #   docker run --rm --device /dev/kvm -v "$PWD/out":/out alpine:3.24 /resurgo/build/prova-qemu.sh x86_64
 # lascia in /out: avvio-<arch>.log (console seriale) e schermo-<arch>.png
+# per le prove dell'installatore:
+#   AVVIA=/out/file.img          avvia quel disco (senza copiarlo) invece dell'immagine costruita
+#   DISCHI_IN_PIU="/out/a.img:24 /out/b.img"   dischi in piu', creati vuoti coi GB dati se non ci sono;
+#                                 ognuno ha come numero di serie il nome del file senza .img
+#   SCATTI="4:menu"              foto a tempo (secondi dall'accensione), per esempio del menu di grub
+#   VARIABILI=/out/variabili.fd  variabili uefi che restano da una prova all'altra (le voci di efibootmgr)
 set -eu
 
 ARCH=${1:?"architettura"}
@@ -49,18 +55,38 @@ case $ARCH in
 		if [ "${FIRMWARE:-}" = uefi ]; then
 			# edk2 va passato come flash (con -bios qemu non lo carica), con la flash delle variabili scrivibile
 			E=x86_64; [ "$ARCH" = x86 ] && E=i386
-			cp /usr/share/qemu/edk2-i386-vars.fd /tmp/variabili.fd
-			MACCHINA="-drive if=pflash,unit=0,format=raw,readonly=on,file=/usr/share/qemu/edk2-$E-code.fd -drive if=pflash,unit=1,format=raw,file=/tmp/variabili.fd"
+			V=${VARIABILI:-/tmp/variabili.fd}
+			[ -f "$V" ] && [ -n "${VARIABILI:-}" ] || cp /usr/share/qemu/edk2-i386-vars.fd "$V"
+			MACCHINA="-drive if=pflash,unit=0,format=raw,readonly=on,file=/usr/share/qemu/edk2-$E-code.fd -drive if=pflash,unit=1,format=raw,file=$V"
 		fi
 		VIDEO=virtio-vga ;;
 esac
 # RISOLUZIONE=1024x600 per provare gli schermi dei netbook
 if [ -n "${RISOLUZIONE:-}" ]; then VIDEO="$VIDEO,xres=${RISOLUZIONE%x*},yres=${RISOLUZIONE#*x}"; fi
-cp "$IMG" /tmp/disco.img
-# un disco da 4 GB, come la chiavetta piu' piccola: al primo avvio resurgo allarga i dati fino alla fine
-[ "$(stat -c %s /tmp/disco.img)" -lt 4294967296 ] && truncate -s 4G /tmp/disco.img
+if [ -n "${AVVIA:-}" ]; then
+	PRIMO=$AVVIA
+else
+	PRIMO=/tmp/disco.img
+	cp "$IMG" $PRIMO
+	# un disco da 4 GB, come la chiavetta piu' piccola: al primo avvio resurgo allarga i dati fino alla fine
+	[ "$(stat -c %s $PRIMO)" -lt 4294967296 ] && truncate -s 4G $PRIMO
+fi
+# DISCO=usb: il disco attaccato come chiavetta usb (per provare le cose che si vedono solo dal vivo)
+DISCO_QEMU="-drive file=$PRIMO,format=raw,if=none,id=primo -device virtio-blk-pci,drive=primo,bootindex=0"
+if [ "${DISCO:-}" = usb ]; then
+	case $ARCH in x86|x86_64) DISCO_QEMU="-device qemu-xhci" ;; *) DISCO_QEMU="" ;; esac
+	DISCO_QEMU="$DISCO_QEMU -drive file=$PRIMO,format=raw,if=none,id=chiavetta -device usb-storage,drive=chiavetta,bootindex=0"
+fi
+ALTRI=""; k=1
+for d in ${DISCHI_IN_PIU:-}; do
+	f=${d%%:*}
+	[ -f "$f" ] || truncate -s "${d#*:}G" "$f"
+	s=$(basename "$f" .img | cut -c1-20)
+	ALTRI="$ALTRI -drive file=$f,format=raw,if=none,id=altro$k -device virtio-blk-pci,drive=altro$k,serial=$s"
+	k=$((k + 1))
+done
 $QEMU $ACC $MACCHINA -m ${RAM:-1024} -smp 2 \
-	-drive file=/tmp/disco.img,format=raw,if=virtio \
+	$DISCO_QEMU $ALTRI \
 	-device $VIDEO -display none \
 	-nic user,model=virtio-net-pci \
 	-serial file:/out/avvio-$ARCH$SIGLA.log \
@@ -73,6 +99,7 @@ tasti() { for k in $1; do echo "sendkey $k" | socat - UNIX-CONNECT:/tmp/monitor 
 fatte=0; premuti=0; t=0
 while [ "$t" -lt "$ATTESA" ]; do
 	sleep 1; t=$((t + 1))
+	for s in ${SCATTI:-}; do [ "${s%%:*}" = "$t" ] && foto "${s#*:}"; done
 	gruppi=$(grep -a "MISURA tasti " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA tasti //' | tr -dc 'a-z0-9 \n-')
 	n=$(printf '%s\n' "$gruppi" | grep -c . || true)
 	while [ "$premuti" -lt "$n" ]; do premuti=$((premuti + 1)); tasti "$(printf '%s\n' "$gruppi" | sed -n "${premuti}p")"; done
@@ -88,5 +115,5 @@ magick /tmp/schermo.ppm /out/schermo-$ARCH$SIGLA.png
 kill $PID; wait $PID 2>/dev/null || true
 # i rapporti sull'hardware che resurgo ha scritto nella partizione AVVIO (la prima, a 1 MiB)
 rm -rf "/out/rapporti-$ARCH$SIGLA"
-mcopy -s -n -i /tmp/disco.img@@1M ::/rapporti "/out/rapporti-$ARCH$SIGLA" 2>/dev/null || true
+[ -n "${AVVIA:-}" ] || mcopy -s -n -i /tmp/disco.img@@1M ::/rapporti "/out/rapporti-$ARCH$SIGLA" 2>/dev/null || true
 echo "fatto: /out/schermo-$ARCH$SIGLA.png"

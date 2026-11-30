@@ -101,3 +101,20 @@ stacksidebar row { border-bottom: none; padding: 8px 12px; }
 .titolo { font-size: 20px; font-weight: 600; }
 .sottotitolo { font-size: 15px; font-weight: 600; }
 .nota { color: @cenere; }
+.pericolo { color: @rosso; font-weight: 600; }
+
+/* caselle, cursori e barre col rosso del marchio invece del blu di adwaita */
+radio:checked, check:checked {
+	background-image: none;
+	background-color: @rosso;
+	border-color: @rosso;
+	color: #FFFFFF;
+}
+radio:checked:disabled, check:checked:disabled { background-color: @linea; border-color: @linea; }
+scale highlight, progressbar progress {
+	background-image: none;
+	background-color: @rosso;
+	border-color: @rosso;
+}
+progressbar trough, progressbar progress { min-height: 10px; }
+progressbar text { color: @cenere; }

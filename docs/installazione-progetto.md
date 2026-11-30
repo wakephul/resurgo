@@ -24,7 +24,13 @@ Quattro partizioni, come sulla chiavetta:
 | dati | ext4: `/var`, con le case | il resto |
 
 - **Tabella**: GPT sui PC UEFI, MBR sui PC col BIOS, come la tabella che il disco ha già quando ci sono altri sistemi. Su MBR con Windows le partizioni primarie possono non bastare (sono al massimo quattro): allora Resurgo va in una partizione estesa, con le sue quattro come logiche.
-- **Riconoscere le proprie partizioni**: con la chiavetta ancora attaccata ci sono due AVVIO, due sistemaA, due dati. Le etichette non bastano più. `grubenv` contiene `parteA` e `parteB` (PARTUUID dei due sistemi) e `avvio` (UUID della FAT di AVVIO). GRUB cerca AVVIO per UUID e passa al kernel `root=PARTUUID=...`. `resurgo-aggiorna` trova la partizione da scrivere con `parte$NUOVO`. Se queste variabili mancano (immagini vecchie) si torna al comportamento di prima.
+- **Riconoscere le proprie partizioni**: con la chiavetta ancora attaccata ci sono due AVVIO, due sistemaA, due dati. Le etichette non bastano più. `grubenv` contiene `parteA` e `parteB` (PARTUUID dei due sistemi) e `avvio` (UUID della FAT di AVVIO). GRUB cerca AVVIO per UUID. `resurgo-aggiorna` trova la partizione da scrivere con `parte$NUOVO`. Se queste variabili mancano (immagini vecchie) si torna al comportamento di prima.
+- **Cambiato rispetto al primo progetto (30/11, motore):** `root=PARTUUID=` non funziona con l'initramfs di Alpine. `nlplug-findfs` trova il dispositivo, ma poi l'init fa `mount PARTUUID=... /sysroot` con il `mount` di busybox, che conosce solo `LABEL=` e `UUID=` (anche `findfs` di busybox). Allora:
+  - ogni sistema scritto su un disco riceve un **UUID erofs nuovo** (16 byte a 1024+48 nel superblocco, come l'etichetta: si può perché il sistema è fatto con `nosbcrc`). Lo scrivono `costruisci.sh` (sistema A dell'immagine), il motore (sistema A del disco installato) e `resurgo-aggiorna` (il sistema che scrive). Va in `grubenv` come `uuidA`/`uuidB`, e GRUB passa `root=UUID=$uuidX`. Due dischi aggiornati alla stessa versione non si confondono;
+  - `grubenv` ha anche `dati` (UUID dell'ext4 dei dati). GRUB passa `resurgo.avvio=UUID=... resurgo.dati=UUID=...`. Il servizio `resurgo-dischi` (sysinit, prima di localmount) li trova con `findfs` e fa `/dev/resurgo/dati` e `/dev/resurgo/avvio`, che sono in `fstab` al posto delle etichette. Senza queste variabili usa ancora le etichette;
+  - `parteA`/`parteB` restano PARTUUID: servono a `resurgo-aggiorna` per trovare la partizione da scrivere, che può essere vuota. Prima di scrivere controlla anche che `parte$ATTIVO` sia proprio la partizione montata su `/`: se no, AVVIO non è la sua e si ferma;
+  - sul disco installato `grubenv` ha `installato=1` (così il motore sa che `dal_vivo` è `installato`), e `windows=<UUID NTFS>` (BIOS) o `windows_efi=<UUID della ESP>` (UEFI) quando c'è Windows. `grub.cfg` è lo stesso per immagine e disco installato (`/usr/share/resurgo/grub.cfg` nel sistema): con `windows` o `windows_efi` mostra il menu di cinque secondi.
+- **Chi usa `/var` in memoria** (`resurgo.vivo=file:` e `nbd:`): `fstab` monta `/dev/resurgo/dati`. Se l'initramfs monta `/var` da solo, `resurgo-dischi` non serve, ma localmount proverà a montare `/dev/resurgo/dati` se il collegamento c'è: senza `resurgo.dati=` cerca `LABEL=dati`, e con una chiavetta Resurgo attaccata la troverebbe. In quei modi conviene passare `resurgo.dati=none` (non si trova, niente collegamento) o togliere la riga.
 - **GRUB**: il motore genera GRUB per quel disco con `grub-mkimage`/`grub-mkstandalone`, con dentro la ricerca per UUID. Sul BIOS: `boot.img` nell'MBR e `core.img` nel buco dopo l'MBR. Su UEFI senza Windows: AVVIO è la partizione di sistema EFI e GRUB va in `EFI/BOOT/BOOTX64.EFI` (o `BOOTIA32.EFI`). Su UEFI con Windows: GRUB va nella partizione EFI di Windows, in `EFI/Resurgo/`, e si aggiunge una voce di avvio con `efibootmgr`, messa prima di Windows. Il menu di GRUB allora mostra anche Windows.
 - **Con Windows sul BIOS**: GRUB nell'MBR, con un menu di cinque secondi: Resurgo (predefinito) e Windows (che riparte dal settore di avvio della partizione di Windows).
 
@@ -65,7 +71,7 @@ Gira come root (la finestra lo chiama con `doas -n`). Tre comandi.
       "libero_byte": 0,
       "sistemi": [
         {"tipo": "windows", "nome": "Windows 7", "partizione": "/dev/sda2",
-         "byte": 499000000000, "usati_byte": 61000000000,
+         "byte": 499000000000, "usati_byte": 61000000000, "cedibili_byte": 420000000000,
          "ridimensionabile": true, "motivo": "",
          "utenti": [{"nome": "Mario", "documenti_byte": 4200000000}]}
       ]
@@ -74,7 +80,7 @@ Gira come root (la finestra lo chiama con `doas -n`). Tre comandi.
 }
 ```
 
-`motivo` spiega in italiano, con parole normali, perché un sistema non si può ridimensionare. Il disco da cui Resurgo sta girando c'è, ma con `"rimovibile": true` e senza la possibilità di installarci sopra.
+`cedibili_byte` è il massimo che Windows può dare a Resurgo (0 se non si può restringere). `motivo` spiega in italiano, con parole normali, perché un sistema non si può ridimensionare. Il disco da cui Resurgo sta girando c'è, ma con `"rimovibile": true` e senza la possibilità di installarci sopra.
 
 `resurgo-installa-disco piano --disco /dev/sda --modo tutto|accanto|libero [--resurgo-gb N] [--documenti]` non tocca niente e scrive:
 
@@ -105,6 +111,21 @@ ERRORE Windows non si è ristretto: è ancora tutto com'era.
 ```
 
 Esce con 0 se è andata. Ogni ERRORE dice anche in che stato è rimasto il disco. Prima di scrivere qualsiasi cosa il motore rifà i controlli del piano.
+
+## La finestra: `resurgo-installa`
+
+Sta in `shell/installa.c`, nel pacchetto resurgo-shell. Pagine: dove (i dischi, senza `disco_di_avvio`), come (accanto, libero, tutto), spazio (solo accanto), documenti (solo se Windows ha utenti con documenti), riepilogo (i `passi` del piano), avanzamento, fine. Da tastiera: Alt+A avanti, Alt+D indietro, Alt+I installa, frecce sul cursore dello spazio.
+
+Cose decise scrivendola, che il motore deve rispettare:
+
+- `--resurgo-gb N` è in GB da 1000³, gli stessi che la finestra mostra, sempre con una cifra dopo la virgola sotto i 10 GB. Il cursore va a GB interi, da 6 (i 5 GiB minimi arrotondati in su).
+- Il massimo del cursore è `cedibili_byte` di Windows; la proposta è quella del motore, metà di `cedibili_byte` e almeno 20 GB se ci sono. Poi chiede il piano: se il piano dice `"ok": false`, mostra `motivo` in rosso e Installa resta spento.
+- `motivo` (di un sistema e del piano) viene mostrato così com'è: deve dire anche cosa fare, per esempio "Accendi Windows e spegnilo tenendo premuto Maiusc mentre clicchi Arresta".
+- La riga `FATTO` viene mostrata così com'è: deve dire cosa fare dopo (dalla chiavetta "Togli la chiavetta e riavvia", dalla rete o da Windows qualcos'altro).
+- Una riga `ERRORE` vale come esito anche se il motore poi esce con 0; senza `FATTO` né `ERRORE`, o con un'uscita diversa da 0, la finestra dice che l'installazione non è riuscita. Tutte le righe del motore finiscono in `/tmp/resurgo-installa.log`.
+- La finestra chiama `doas -n /usr/sbin/resurgo-installa-disco` (regola in `/etc/doas.d/resurgo-installa.conf`, scritta da `build/costruisci.sh` insieme al motore, senza password e con qualsiasi argomento). L'utente non ha password nemmeno sul sistema installato: il motore deve rifiutare `installa` quando `dal_vivo` è `installato`, e scrivere solo sul disco indicato, mai su quello da cui gira.
+- La voce di menu "Installa Resurgo" e il pulsante nel benvenuto compaiono solo dal vivo: `resurgo.vivo=` nella riga del kernel, oppure `/` su un disco usb o rimovibile (`shell/dal-vivo.h`; `RESURGO_DAL_VIVO=1` o `0` lo forza). Con `resurgo.vivo=` la finestra parte da sola al posto del benvenuto (`shell/labwc/autostart`).
+- `RESURGO_MOTORE=percorso` fa usare un altro motore, senza doas. Il motore finto per le prove è `build/prova/motore-finto` (casi `MOTORE_CASO=win7|ibernato|vuoto|piccolo`), la prova è `PROVA=installa` con `DISCO=usb` in `prova-qemu.sh`.
 
 ## Resurgo che gira da un file o dalla rete
 

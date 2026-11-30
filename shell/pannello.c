@@ -12,6 +12,7 @@
 #include <net/if.h>
 #include <arpa/inet.h>
 #include <string.h>
+#include "dal-vivo.h"
 
 static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria;
 
@@ -154,6 +155,8 @@ static void riempi_elenco(void) {
 		const char *id = g_app_info_get_id(app);
 		gboolean nascosto = !g_app_info_should_show(app);
 		for (int k = 0; nascosti[k] && id; k++) if (!strcmp(id, nascosti[k])) nascosto = TRUE;
+		/* l'installazione solo quando resurgo gira dalla chiavetta, da un file o dalla rete */
+		if (id && !strcmp(id, "resurgo-installa.desktop") && !dal_vivo()) nascosto = TRUE;
 		if (nascosto) continue;
 		GtkWidget *riga = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 		GIcon *icona = g_app_info_get_icon(app);
