@@ -55,9 +55,10 @@ static struct {
 
 /* ---------- piccoli attrezzi ---------- */
 
-/* byte -> "120 GB" o "4,2 GB": GB da 10^9 come sulle etichette dei dischi, una cifra sotto i 10 */
+/* byte -> "120 GB", "4,2 GB" o "5 MB": GB da 10^9 come sulle etichette dei dischi, una cifra sotto i 10 */
 static char *gb(double byte) {
 	double g = byte / 1e9;
+	if (g < 1) return g_strdup_printf("%.0f MB", byte / 1e6);
 	char *t = g < 10 ? g_strdup_printf("%.1f GB", g) : g_strdup_printf("%.0f GB", g);
 	for (char *c = t; *c; c++) if (*c == '.') *c = ',';
 	return t;
@@ -404,39 +405,41 @@ static void prepara_come(void) {
 
 static void spazio_cambiato(GtkRange *r, gpointer d) {
 	(void)d;
-	double resurgo = gtk_range_get_value(r) * GB, win = numero(s.windows, "byte"), usati = numero(s.windows, "usati_byte");
-	char *w = gb(win), *u = gb(usati), *dopo = gb(win - resurgo), *rg = gb(resurgo);
-	/* "ne usa 61": i GB usati senza unita', che si ripetono */
-	char *u_num = g_strndup(u, strlen(u) - 3);
-	char *t = g_strdup_printf("Windows: %s (ne usa %s)  →  %s", w, u_num, dopo);
+	/* resurgo prende quello che toglie a windows piu' lo spazio gia' libero del disco */
+	double tolti = gtk_range_get_value(r) * GB, libero = numero(s.disco, "libero_byte");
+	double win = numero(s.windows, "byte"), usati = numero(s.windows, "usati_byte");
+	char *w = gb(win), *u = gb(usati), *dopo = gb(win - tolti), *rg = gb(tolti + libero), *tg = gb(tolti), *lg = gb(libero);
+	char *t = g_strdup_printf("Windows: %s, ne usa %s  →  %s", w, u, dopo);
 	gtk_label_set_text(GTK_LABEL(s.n_windows), t);
 	g_free(t);
-	t = g_strdup_printf("Resurgo: %s", rg);
+	t = libero >= 1e8 ? g_strdup_printf("Resurgo: %s  (%s tolti a Windows e %s già liberi)", rg, tg, lg)
+		: g_strdup_printf("Resurgo: %s", rg);
 	gtk_label_set_text(GTK_LABEL(s.n_resurgo), t);
 	g_free(t);
-	char *libero = gb(win - resurgo - usati);
-	char *tu = g_strdup_printf("Windows usa %s", u), *tl = g_strdup_printf("libero %s", libero), *tr = g_strdup_printf("Resurgo %s", rg);
-	barra_metti(&s.dopo, 0, tu, usati, C_WIN_USATO);
-	barra_metti(&s.dopo, 1, tl, win - resurgo - usati, C_WIN_LIBERO);
-	barra_metti(&s.dopo, 2, tr, resurgo, C_RESURGO);
+	char *tw = g_strdup_printf("Windows %s", dopo), *tr = g_strdup_printf("Resurgo %s", rg);
+	barra_metti(&s.dopo, 0, "", usati, C_WIN_USATO);
+	barra_metti(&s.dopo, 1, tw, win - tolti - usati, C_WIN_LIBERO);
+	barra_metti(&s.dopo, 2, tr, tolti + libero, C_RESURGO);
 	gtk_widget_queue_draw(s.barra_dopo);
-	g_free(w); g_free(u); g_free(dopo); g_free(rg); g_free(u_num); g_free(tl); g_free(tr); g_free(tu); g_free(libero);
+	g_free(w); g_free(u); g_free(dopo); g_free(rg); g_free(tg); g_free(lg); g_free(tw); g_free(tr);
 }
 
 static void prepara_spazio(void) {
-	double win = numero(s.windows, "byte"), usati = numero(s.windows, "usati_byte");
-	char *u = gb(usati), *l = gb(win - usati);
-	char *tu = g_strdup_printf("Windows usa %s", u), *tl = g_strdup_printf("libero %s", l);
-	barra_metti(&s.adesso, 0, tu, usati, C_WIN_USATO);
-	barra_metti(&s.adesso, 1, tl, win - usati, C_WIN_LIBERO);
-	g_free(u); g_free(l); g_free(tu); g_free(tl);
+	double win = numero(s.windows, "byte"), usati = numero(s.windows, "usati_byte"), libero = numero(s.disco, "libero_byte");
+	char *w = gb(win), *l = gb(libero);
+	char *tw = g_strdup_printf("Windows %s", w), *tl = g_strdup_printf("libero %s", l);
+	s.adesso.n = 0;
+	barra_metti(&s.adesso, 0, "", usati, C_WIN_USATO);
+	barra_metti(&s.adesso, 1, tw, win - usati, C_WIN_LIBERO);
+	if (libero > 0) barra_metti(&s.adesso, 2, tl, libero, C_ALTRO);
+	g_free(w); g_free(l); g_free(tw); g_free(tl);
 	gtk_range_set_range(GTK_RANGE(s.cursore), MINIMO_GB, s.gb_max);
 	gtk_scale_clear_marks(GTK_SCALE(s.cursore));
 	/* proposta, come il motore: la meta' di quello che si puo' dare, almeno 20 GB se ci stanno */
 	gtk_range_set_value(GTK_RANGE(s.cursore), MIN(s.gb_max, MAX(20, s.gb_max / 2)));
 	char *min = gb(MINIMO_GB * GB), *max = gb(s.gb_max * GB), *cons = gb(20 * GB);
-	char *t = g_strdup_printf("Puoi dare a Resurgo da %s a %s. Windows tiene sempre lo spazio che usa, più un margine. "
-		"Per Resurgo consiglio almeno %s.", min, max, cons);
+	char *t = g_strdup_printf("A Windows puoi togliere da %s a %s: tiene sempre lo spazio che usa, più un margine.%s%s%s",
+		min, max, s.gb_max >= 20 ? " Per Resurgo consiglio almeno " : "", s.gb_max >= 20 ? cons : "", s.gb_max >= 20 ? "." : "");
 	gtk_label_set_text(GTK_LABEL(s.n_limiti), t);
 	g_free(t); g_free(min); g_free(max); g_free(cons);
 	spazio_cambiato(GTK_RANGE(s.cursore), NULL);
@@ -514,10 +517,12 @@ static void prepara_riepilogo(void) {
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(s.r_capito), FALSE);
 	if (tutto) {
 		char *g = gb(numero(s.disco, "byte"));
-		const char *modello = *testo_di(s.disco, "modello") ? testo_di(s.disco, "modello") : "scelto";
+		const char *modello = testo_di(s.disco, "modello");
+		char *disco = *modello ? g_strdup_printf("il disco %s (%s)", modello, g) : g_strdup_printf("il disco da %s", g);
 		char *t = s.windows
-			? g_strdup_printf("Verrà cancellato tutto il disco %s (%s): %s e tutti i file che ci sono sopra.", modello, g, testo_di(s.windows, "nome"))
-			: g_strdup_printf("Verrà cancellato tutto il disco %s (%s), con tutto quello che c'è sopra.", modello, g);
+			? g_strdup_printf("Verrà cancellato tutto %s: %s e tutti i file che ci sono sopra.", disco, testo_di(s.windows, "nome"))
+			: g_strdup_printf("Verrà cancellato tutto %s, con tutto quello che c'è sopra.", disco);
+		g_free(disco);
 		gtk_label_set_text(GTK_LABEL(s.r_cancella), t);
 		g_free(t); g_free(g);
 	}

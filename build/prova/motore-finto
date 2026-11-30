@@ -35,8 +35,14 @@ gb() { awk -v b="$1" 'BEGIN { g = b / 1e9; if (g < 10) { s = sprintf("%.1f", g);
 
 elenca() {
 	sistemi="[]"
+	# cedibili come il motore vero: windows tiene quello che usa piu' il margine (10 GiB o il 15%)
+	CED=0
+	if [ -n "$WIN" ] && [ "$RIDIM" = true ]; then
+		margine=$((WIN_USATI * 15 / 100)); [ $margine -lt $((10 * GIB)) ] && margine=$((10 * GIB))
+		CED=$((WIN_BYTE - WIN_USATI - margine))
+	fi
 	[ -n "$WIN" ] && sistemi="[{\"tipo\": \"windows\", \"nome\": \"$WIN\", \"partizione\": \"${DISCO}2\",
-  \"byte\": $WIN_BYTE, \"usati_byte\": $WIN_USATI, \"ridimensionabile\": $RIDIM, \"motivo\": \"$MOTIVO\",
+  \"byte\": $WIN_BYTE, \"usati_byte\": $WIN_USATI, \"cedibili_byte\": $CED, \"ridimensionabile\": $RIDIM, \"motivo\": \"$MOTIVO\",
   \"utenti\": $(utenti_json)}]"
 	cat <<-FINE
 	{"firmware": "$FIRMWARE", "dal_vivo": "chiavetta", "disco_di_avvio": "/dev/sdb", "ram_mb": 1024,
@@ -59,7 +65,7 @@ piano() {
 	fi
 	case $MODO in
 		accanto)
-			RESURGO=$((GB * GIB)); WIN_DOPO=$((WIN_BYTE - RESURGO))
+			RESURGO=$((GB * 1000000000)); WIN_DOPO=$((WIN_BYTE - RESURGO))
 			margine=$((WIN_USATI * 15 / 100)); [ $margine -lt $((10 * GIB)) ] && margine=$((10 * GIB))
 			if [ "$RIDIM" != true ]; then OK=false; MOTIVO_PIANO=$MOTIVO; return; fi
 			if [ $WIN_DOPO -lt $((WIN_USATI + margine)) ]; then
