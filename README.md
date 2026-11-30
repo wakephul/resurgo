@@ -35,6 +35,8 @@ You need at least 512 MB of RAM (1 GB is comfortable) and 4 GB of disk. CPUs wit
 
 ## How to install
 
+Three ways: from a USB stick, from inside Windows (Resurgo goes next to it and you pick one at power-on) or over the network, to install many PCs. The step-by-step guide is in [docs/installare.md](docs/installare.md) (Italian for now). Below, how to boot a PC from the stick.
+
 I want anyone to manage it, including people who have never installed an operating system.
 
 When it is ready, installing will work like this.

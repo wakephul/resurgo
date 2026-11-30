@@ -377,7 +377,9 @@ static void prepara_come(void) {
 	const char *perche = NULL;
 	if (s.windows && (!vero(s.windows, "ridimensionabile") || s.gb_max < MINIMO_GB))
 		perche = *testo_di(s.windows, "motivo") ? testo_di(s.windows, "motivo") : "Windows non si può restringere.";
-	gboolean accanto = s.windows != NULL, puo_accanto = accanto && !perche;
+	/* partiti da windows lo spazio e' gia' stato liberato: "accanto" confonderebbe (windows e' aperto da noi) */
+	gboolean da_windows = s.elenco && !strcmp(testo_di(json_node_get_object(s.elenco), "dal_vivo"), "windows");
+	gboolean accanto = s.windows != NULL && !da_windows, puo_accanto = accanto && !perche;
 	gtk_widget_set_visible(s.r_accanto, accanto);
 	gtk_widget_set_visible(s.d_accanto, accanto);
 	gtk_widget_set_sensitive(s.r_accanto, puo_accanto);

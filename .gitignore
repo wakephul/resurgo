@@ -2,3 +2,4 @@
 out/
 xcuserdata/
 *.xcworkspace/xcuserdata/
+.claude/

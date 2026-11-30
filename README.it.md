@@ -35,6 +35,8 @@ Servono almeno 512 MB di RAM (con 1 GB si sta comodi) e 4 GB di disco. Non funzi
 
 ## Come si installa
 
+Tre modi: dalla chiavetta, da dentro Windows (Resurgo si mette accanto, e all'accensione scegli quale usare) o dalla rete, per installare tanti PC. La guida passo per passo è in [docs/installare.md](docs/installare.md). Qui sotto, come far partire il PC dalla chiavetta.
+
 L'ho pensato perché ci riesca chiunque, anche chi non ha mai installato un sistema operativo.
 
 Quando sarà pronto, si installerà così.
