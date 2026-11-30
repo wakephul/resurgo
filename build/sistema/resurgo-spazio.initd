@@ -13,10 +13,12 @@ depend() {
 start() {
 	FATTO=/var/lib/resurgo/spazio-allargato
 	[ -e "$FATTO" ] && return 0
+	# partito da un file o dalla rete: /var e' in memoria, non c'e' niente da allargare
+	grep -q resurgo.vivo= /proc/cmdline && return 0
 	ebegin "Resurgo allarga lo spazio per i dati"
 	# quella montata su /var, non la prima con l'etichetta: con un'altra chiavetta resurgo attaccata
 	# allargherei la sua
-	DATI=$(awk '$2 == "/var" {print $1; exit}' /proc/mounts)
+	DATI=$(readlink -f "$(awk '$2 == "/var" {print $1; exit}' /proc/mounts)")
 	[ -b "$DATI" ] || { eend 1 "partizione dei dati non trovata"; return 0; }
 	P=${DATI#/dev/}
 	N=$(cat "/sys/class/block/$P/partition")

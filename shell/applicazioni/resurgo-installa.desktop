@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Installa Resurgo
+Comment=Metti Resurgo sul disco di questo computer
+Exec=resurgo-installa
+Icon=drive-harddisk
+Categories=System;

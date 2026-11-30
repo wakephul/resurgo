@@ -1,0 +1,80 @@
+#!/bin/sh
+# prova della finestra dell'installatore col motore vero: i dischi finti li prepara motore.start (accanto:
+# windows ntfs da 20 GiB su 24, ibernato: windows ibernato). la finestra si guida con la tastiera (alt+a avanti,
+# alt+d indietro, alt+i installa) e si fotografa ogni pagina. l'installazione accanto a windows e' vera.
+# alla fine le pagine d'avanzamento e d'errore col motore finto. da provare con DISCO=usb in prova-qemu.sh, cosi' resurgo
+# parte da una chiavetta e la voce di menu compare:
+#   DISCO=usb DISCHI_IN_PIU="/out/accanto.img:24 /out/ibernato.img:14" PROVA=installa prova-qemu.sh x86_64
+SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $*" > "$SER"; }
+scatta() { sleep 2; dici "scatta $1"; sleep 3; }
+tasti() { dici "tasti $*"; sleep $(( $# / 3 + 2 )); }
+apri() { pkill -f resurgo-installa; sleep 1; resurgo-installa 2>> /tmp/installa-errori.log & sleep ${1:-10}; }
+
+# sul disco installato prova-pronta non arriva: li' fa tutto motore.start
+k=0; while [ ! -e /run/prova-pronta ] && [ $k -lt 120 ]; do sleep 1; k=$((k + 1)); done
+[ -e /run/prova-pronta ] || exit 0
+sleep 8
+scatta installa-benvenuto
+pkill -f resurgo-benvenuto
+pkill -USR1 -f resurgo-pannello
+scatta installa-menu
+pkill -USR1 -f resurgo-pannello
+
+# windows ibernato: accanto non si puo', resta tutto il disco con la casella
+apri 15
+tasti down
+scatta installa-dove-ibernato
+tasti alt-a
+scatta installa-come-ibernato
+tasti alt-a
+tasti alt-a
+sleep 5
+scatta installa-riepilogo-tutto
+
+# l'installazione vera accanto a windows
+apri 15
+scatta installa-dove
+tasti alt-a
+scatta installa-come
+tasti alt-a
+scatta installa-spazio
+tasti left left left
+scatta installa-spazio-mosso
+tasti alt-a
+scatta installa-documenti
+tasti alt-a
+sleep 6
+scatta installa-riepilogo
+t0=$(date +%s)
+tasti alt-i
+k=0; while ! grep -q '^FATTO\|^ERRORE' /tmp/resurgo-installa.log 2>/dev/null && [ $k -lt 1200 ]; do sleep 2; k=$((k + 2)); done
+dici "installa durata $(( $(date +%s) - t0 )) s"
+scatta installa-fine
+dici "registro_motore $(grep -v PERCENTO /tmp/resurgo-installa.log | tr '\n' '|')"
+
+# col motore vero l'installazione dura pochi secondi: la pagina d'avanzamento si fotografa col motore finto
+export RESURGO_MOTORE=/usr/local/bin/motore-finto MOTORE_CASO=win7 MOTORE_PASSO=6
+apri 6
+tasti alt-a alt-a alt-a alt-a alt-a
+sleep 3
+tasti alt-i
+sleep 12
+scatta installa-avanzamento
+
+# la pagina d'errore col motore finto
+export MOTORE_CASO=ibernato MOTORE_PASSO=2
+apri 6
+tasti alt-a
+tasti alt-a
+tasti alt-a
+tasti alt-d
+tasti alt-c alt-a
+tasti alt-h alt-i
+sleep 4
+scatta installa-errore
+pkill -f resurgo-installa
+
+dici "errori_installa $(grep -c . /tmp/installa-errori.log 2>/dev/null) $(head -5 /tmp/installa-errori.log 2>/dev/null | tr '\n' '|')"
+dici "errori_gtk $(grep -c -i -E 'critical|warning' /tmp/labwc.log 2>/dev/null)"
+dici fine

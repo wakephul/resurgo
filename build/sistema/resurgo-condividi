@@ -1,0 +1,115 @@
+#!/bin/sh
+# condivide in rete il sistema in uso, per far partire resurgo (e installarlo) sugli altri pc della rete:
+#   resurgo-condividi avvia|ferma
+# di solito lo usa il servizio resurgo-condividi, acceso e spento dalle impostazioni.
+# - dnsmasq fa da proxy dhcp: risponde solo ai pc che partono dalla rete, gli indirizzi li da' sempre il router.
+#   e fa da server tftp: grub per la rete (fatto qui, con l'indirizzo di questo pc dentro: grub sa solo il server
+#   dhcp del router, non questo), il kernel e l'initramfs di questo sistema
+# - nbd-server esporta in sola lettura la partizione del sistema in uso
+# l'altro pc parte con resurgo.vivo=nbd:<questo pc>:10809 (vedi initramfs-vivo)
+set -u
+
+D=/run/resurgo-condividi
+ERRORE=/run/resurgo-condividi.errore
+PORTA=10809
+
+ferma() {
+	for p in dnsmasq nbd; do
+		[ -f "$D/$p.pid" ] && kill "$(cat "$D/$p.pid")" 2>/dev/null
+	done
+	rm -rf "$D"
+}
+
+# il motivo va anche in un file: le impostazioni lo mostrano
+errore() {
+	echo "$1" > "$ERRORE"
+	echo "resurgo-condividi: $1" >&2
+	ferma
+	exit 1
+}
+
+avvia() {
+	ferma
+	rm -f "$ERRORE"
+	[ -f /usr/lib/grub/i386-pc/pxe.mod ] || errore "Questa versione di Resurgo non sa partire dalla rete su altri computer."
+	# la scheda della rete di casa: quella della strada verso internet, se no la prima con un indirizzo
+	SCHEDA=$(ip -4 route show default | awk '{for (i = 1; i < NF; i++) if ($i == "dev") {print $(i + 1); exit}}')
+	[ -n "$SCHEDA" ] || SCHEDA=$(ip -4 -o addr show scope global | awk '{print $2; exit}')
+	INDIRIZZO=$(ip -4 -o addr show dev "${SCHEDA:-nessuna}" scope global 2>/dev/null | awk '{print $4; exit}')
+	[ -n "$INDIRIZZO" ] || errore "Questo computer non è collegato a una rete."
+	IP=${INDIRIZZO%/*}
+	RETE=$(ipcalc -n "$INDIRIZZO" | cut -d= -f2)
+
+	# il sistema in uso: il dispositivo montato come radice. se questo pc gira gia' da un file o dalla rete,
+	# la radice e' un overlay e il sistema sta sotto, in /media/root-ro
+	R=/
+	mountpoint -q /media/root-ro && R=/media/root-ro
+	SISTEMA=/dev/$(sed -n 's/^DEVNAME=//p' "/sys/dev/block/$(mountpoint -d "$R")/uevent" 2>/dev/null)
+	[ -b "$SISTEMA" ] || errore "Non trovo la partizione del sistema in uso."
+	KERNEL=$(ls /boot/vmlinuz-* 2>/dev/null | head -n 1)
+	INITRAMFS=$(ls /boot/initramfs-* 2>/dev/null | head -n 1)
+	[ -n "$KERNEL" ] && [ -n "$INITRAMFS" ] || errore "Nel sistema manca il kernel."
+
+	# quello che manda il tftp: grub e la sua configurazione, il kernel e l'initramfs del sistema in uso
+	mkdir -p "$D/tftp/grub"
+	MODULI="net tftp normal linux boot echo test configfile"
+	grub-mkimage -O i386-pc-pxe -p "(tftp,$IP)/grub" -o "$D/tftp/grub/core.0" pxe $MODULI \
+		|| errore "Non riesco a preparare l'avvio dalla rete."
+	for e in x86_64-efi i386-efi; do
+		[ -d "/usr/lib/grub/$e" ] && grub-mkimage -O $e -p "(tftp,$IP)/grub" -o "$D/tftp/grub/efi.0" efinet $MODULI && break
+	done
+	ln -s "$KERNEL" "$D/tftp/vmlinuz"
+	ln -s "$INITRAMFS" "$D/tftp/initramfs"
+	# le console come su questo pc (la seriale serve alle prove)
+	CONSOLE=$(tr ' ' '\n' < /proc/cmdline | grep -E '^(console=|quiet$|psi=)' | tr '\n' ' ')
+	cat > "$D/tftp/grub/grub.cfg" <<-EOF
+	set timeout=0
+	echo "Resurgo parte dalla rete, da $IP. Ci vuole un minuto."
+	linux /vmlinuz resurgo.vivo=nbd:$IP:$PORTA modules=erofs panic=10 $CONSOLE
+	initrd /initramfs
+	boot
+	EOF
+
+	cat > "$D/nbd.conf" <<-EOF
+	[generic]
+	port = $PORTA
+	[resurgo]
+	exportname = $SISTEMA
+	readonly = true
+	EOF
+	nbd-server -C "$D/nbd.conf" -p "$D/nbd.pid" 2>"$D/nbd.log" || errore "Il server del sistema non è partito."
+
+	# port=0: niente dns (c'e' gia' unbound). le schede di rete col loro pxe passano dal menu (pxe-service) e
+	# chiedono il file di avvio sulla porta 4011; ipxe (qemu e altre) la risposta del menu non la riceve, e il
+	# file gli arriva subito (dhcp-boot), riconosciuto dalla classe utente. 6, 7 e 9 sono i pc uefi.
+	# niente bind-interfaces: la domanda sulla porta 4011 puo' arrivare in broadcast.
+	# il registro va in syslog (dnsmasq non scrive in $D, che e' di root)
+	cat > "$D/dnsmasq.conf" <<-EOF
+	port=0
+	interface=$SCHEDA
+	dhcp-range=$RETE,proxy
+	pxe-service=tag:!ipxe,x86PC,"Resurgo",grub/core
+	pxe-service=tag:!ipxe,BC_EFI,"Resurgo",grub/efi
+	pxe-service=tag:!ipxe,X86-64_EFI,"Resurgo",grub/efi
+	pxe-service=tag:!ipxe,IA32_EFI,"Resurgo",grub/efi
+	dhcp-userclass=set:ipxe,iPXE
+	dhcp-match=set:efi,option:client-arch,6
+	dhcp-match=set:efi,option:client-arch,7
+	dhcp-match=set:efi,option:client-arch,9
+	dhcp-boot=tag:ipxe,tag:!efi,grub/core.0,,$IP
+	dhcp-boot=tag:ipxe,tag:efi,grub/efi.0,,$IP
+	enable-tftp
+	tftp-root=$D/tftp
+	log-dhcp
+	pid-file=$D/dnsmasq.pid
+	EOF
+	dnsmasq -C "$D/dnsmasq.conf" || errore "Il server per l'avvio dalla rete non è partito."
+	echo "$IP" > "$D/indirizzo"
+	echo "resurgo-condividi: condivido $SISTEMA da $IP ($SCHEDA)"
+}
+
+case ${1:-} in
+avvia) avvia ;;
+ferma) ferma ;;
+*) echo "uso: resurgo-condividi avvia|ferma" >&2; exit 1 ;;
+esac

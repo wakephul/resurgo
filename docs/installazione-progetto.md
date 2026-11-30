@@ -24,7 +24,13 @@ Quattro partizioni, come sulla chiavetta:
 | dati | ext4: `/var`, con le case | il resto |
 
 - **Tabella**: GPT sui PC UEFI, MBR sui PC col BIOS, come la tabella che il disco ha già quando ci sono altri sistemi. Su MBR con Windows le partizioni primarie possono non bastare (sono al massimo quattro): allora Resurgo va in una partizione estesa, con le sue quattro come logiche.
-- **Riconoscere le proprie partizioni**: con la chiavetta ancora attaccata ci sono due AVVIO, due sistemaA, due dati. Le etichette non bastano più. `grubenv` contiene `parteA` e `parteB` (PARTUUID dei due sistemi) e `avvio` (UUID della FAT di AVVIO). GRUB cerca AVVIO per UUID e passa al kernel `root=PARTUUID=...`. `resurgo-aggiorna` trova la partizione da scrivere con `parte$NUOVO`. Se queste variabili mancano (immagini vecchie) si torna al comportamento di prima.
+- **Riconoscere le proprie partizioni**: con la chiavetta ancora attaccata ci sono due AVVIO, due sistemaA, due dati. Le etichette non bastano più. `grubenv` contiene `parteA` e `parteB` (PARTUUID dei due sistemi) e `avvio` (UUID della FAT di AVVIO). GRUB cerca AVVIO per UUID. `resurgo-aggiorna` trova la partizione da scrivere con `parte$NUOVO`. Se queste variabili mancano (immagini vecchie) si torna al comportamento di prima.
+- **Cambiato rispetto al primo progetto (30/11, motore):** `root=PARTUUID=` non funziona con l'initramfs di Alpine. `nlplug-findfs` trova il dispositivo, ma poi l'init fa `mount PARTUUID=... /sysroot` con il `mount` di busybox, che conosce solo `LABEL=` e `UUID=` (anche `findfs` di busybox). Allora:
+  - ogni sistema scritto su un disco riceve un **UUID erofs nuovo** (16 byte a 1024+48 nel superblocco, come l'etichetta: si può perché il sistema è fatto con `nosbcrc`). Lo scrivono `costruisci.sh` (sistema A dell'immagine), il motore (sistema A del disco installato) e `resurgo-aggiorna` (il sistema che scrive). Va in `grubenv` come `uuidA`/`uuidB`, e GRUB passa `root=UUID=$uuidX`. Due dischi aggiornati alla stessa versione non si confondono;
+  - `grubenv` ha anche `dati` (UUID dell'ext4 dei dati). GRUB passa `resurgo.avvio=UUID=... resurgo.dati=UUID=...`. Il servizio `resurgo-dischi` (sysinit, prima di localmount) li trova con `findfs` e fa `/dev/resurgo/dati` e `/dev/resurgo/avvio`, che sono in `fstab` al posto delle etichette. Senza queste variabili usa ancora le etichette;
+  - `parteA`/`parteB` restano PARTUUID: servono a `resurgo-aggiorna` per trovare la partizione da scrivere, che può essere vuota. Prima di scrivere controlla anche che `parte$ATTIVO` sia proprio la partizione montata su `/`: se no, AVVIO non è la sua e si ferma;
+  - sul disco installato `grubenv` ha `installato=1` (così il motore sa che `dal_vivo` è `installato`), e `windows=<UUID NTFS>` (BIOS) o `windows_efi=<UUID della ESP>` (UEFI) quando c'è Windows. `grub.cfg` è lo stesso per immagine e disco installato (`/usr/share/resurgo/grub.cfg` nel sistema): con `windows` o `windows_efi` mostra il menu di cinque secondi.
+- **Chi usa `/var` in memoria** (`resurgo.vivo=file:` e `nbd:`): `fstab` monta `/dev/resurgo/dati`. Se l'initramfs monta `/var` da solo, `resurgo-dischi` non serve, ma localmount proverà a montare `/dev/resurgo/dati` se il collegamento c'è: senza `resurgo.dati=` cerca `LABEL=dati`, e con una chiavetta Resurgo attaccata la troverebbe. In quei modi conviene passare `resurgo.dati=none` (non si trova, niente collegamento) o togliere la riga.
 - **GRUB**: il motore genera GRUB per quel disco con `grub-mkimage`/`grub-mkstandalone`, con dentro la ricerca per UUID. Sul BIOS: `boot.img` nell'MBR e `core.img` nel buco dopo l'MBR. Su UEFI senza Windows: AVVIO è la partizione di sistema EFI e GRUB va in `EFI/BOOT/BOOTX64.EFI` (o `BOOTIA32.EFI`). Su UEFI con Windows: GRUB va nella partizione EFI di Windows, in `EFI/Resurgo/`, e si aggiunge una voce di avvio con `efibootmgr`, messa prima di Windows. Il menu di GRUB allora mostra anche Windows.
 - **Con Windows sul BIOS**: GRUB nell'MBR, con un menu di cinque secondi: Resurgo (predefinito) e Windows (che riparte dal settore di avvio della partizione di Windows).
 
@@ -65,7 +71,7 @@ Gira come root (la finestra lo chiama con `doas -n`). Tre comandi.
       "libero_byte": 0,
       "sistemi": [
         {"tipo": "windows", "nome": "Windows 7", "partizione": "/dev/sda2",
-         "byte": 499000000000, "usati_byte": 61000000000,
+         "byte": 499000000000, "usati_byte": 61000000000, "cedibili_byte": 420000000000,
          "ridimensionabile": true, "motivo": "",
          "utenti": [{"nome": "Mario", "documenti_byte": 4200000000}]}
       ]
@@ -74,7 +80,7 @@ Gira come root (la finestra lo chiama con `doas -n`). Tre comandi.
 }
 ```
 
-`motivo` spiega in italiano, con parole normali, perché un sistema non si può ridimensionare. Il disco da cui Resurgo sta girando c'è, ma con `"rimovibile": true` e senza la possibilità di installarci sopra.
+`cedibili_byte` è il massimo che Windows può dare a Resurgo (0 se non si può restringere). `motivo` spiega in italiano, con parole normali, perché un sistema non si può ridimensionare. Il disco da cui Resurgo sta girando c'è, ma con `"rimovibile": true` e senza la possibilità di installarci sopra.
 
 `resurgo-installa-disco piano --disco /dev/sda --modo tutto|accanto|libero [--resurgo-gb N] [--documenti]` non tocca niente e scrive:
 
@@ -106,6 +112,21 @@ ERRORE Windows non si è ristretto: è ancora tutto com'era.
 
 Esce con 0 se è andata. Ogni ERRORE dice anche in che stato è rimasto il disco. Prima di scrivere qualsiasi cosa il motore rifà i controlli del piano.
 
+## La finestra: `resurgo-installa`
+
+Sta in `shell/installa.c`, nel pacchetto resurgo-shell. Pagine: dove (i dischi, senza `disco_di_avvio`), come (accanto, libero, tutto), spazio (solo accanto), documenti (solo se Windows ha utenti con documenti), riepilogo (i `passi` del piano), avanzamento, fine. Da tastiera: Alt+A avanti, Alt+D indietro, Alt+I installa, frecce sul cursore dello spazio.
+
+Cose decise scrivendola, che il motore deve rispettare:
+
+- `--resurgo-gb N` è in GB da 1000³, gli stessi che la finestra mostra, sempre con una cifra dopo la virgola sotto i 10 GB. Il cursore va a GB interi, da 6 (i 5 GiB minimi arrotondati in su).
+- Il massimo del cursore è `cedibili_byte` di Windows; la proposta è quella del motore, metà di `cedibili_byte` e almeno 20 GB se ci sono. Poi chiede il piano: se il piano dice `"ok": false`, mostra `motivo` in rosso e Installa resta spento.
+- `motivo` (di un sistema e del piano) viene mostrato così com'è: deve dire anche cosa fare, per esempio "Accendi Windows e spegnilo tenendo premuto Maiusc mentre clicchi Arresta".
+- La riga `FATTO` viene mostrata così com'è: deve dire cosa fare dopo (dalla chiavetta "Togli la chiavetta e riavvia", dalla rete o da Windows qualcos'altro).
+- Una riga `ERRORE` vale come esito anche se il motore poi esce con 0; senza `FATTO` né `ERRORE`, o con un'uscita diversa da 0, la finestra dice che l'installazione non è riuscita. Tutte le righe del motore finiscono in `/tmp/resurgo-installa.log`.
+- La finestra chiama `doas -n /usr/sbin/resurgo-installa-disco` (regola in `/etc/doas.d/resurgo-installa.conf`, scritta da `build/costruisci.sh` insieme al motore, senza password e con qualsiasi argomento). L'utente non ha password nemmeno sul sistema installato: il motore deve rifiutare `installa` quando `dal_vivo` è `installato`, e scrivere solo sul disco indicato, mai su quello da cui gira.
+- La voce di menu "Installa Resurgo" e il pulsante nel benvenuto compaiono solo dal vivo: `resurgo.vivo=` nella riga del kernel, oppure `/` su un disco usb o rimovibile (`shell/dal-vivo.h`; `RESURGO_DAL_VIVO=1` o `0` lo forza). Con `resurgo.vivo=` la finestra parte da sola al posto del benvenuto (`shell/labwc/autostart`).
+- `RESURGO_MOTORE=percorso` fa usare un altro motore, senza doas. Il motore finto per le prove è `build/prova/motore-finto` (casi `MOTORE_CASO=win7|ibernato|vuoto|piccolo`), la prova è `PROVA=installa` con `DISCO=usb` in `prova-qemu.sh`.
+
 ## Resurgo che gira da un file o dalla rete
 
 L'initramfs di Resurgo sa far partire il sistema anche da:
@@ -115,6 +136,21 @@ L'initramfs di Resurgo sa far partire il sistema anche da:
 
 In questi casi `/var` è in memoria (tmpfs), parte da una copia di `/var` presa quando l'immagine è stata costruita (`/usr/share/resurgo/var-iniziale.tar`), e al desktop parte da sola la finestra dell'installatore. Dalla chiavetta invece Resurgo gira normalmente, e l'installatore si apre dal benvenuto o dal menu.
 
+Come funziona: `build/sistema/initramfs-vivo` è letto dall'init di Alpine prima di cercare la radice. Prepara il dispositivo (loop sul file, o `nbd-client` dopo il DHCP) e lo passa come `root=`, con `overlaytmpfs`: il sistema erofs sta in `/media/root-ro` e sopra c'è un overlay in memoria. Prima di `switch_root` monta `/var` in tmpfs e toglie da `fstab` le partizioni di Resurgo (con un altro Resurgo attaccato monterebbe le sue); anche `resurgo-dischi` non fa niente. Il motore vede il sistema in `/media/root-ro` e dice `dal_vivo` `windows` o `rete`.
+
+Con `file:` la partizione è montata in sola lettura (`ntfs3`, o `vfat`) e resta in `/media/vivo`: lì, accanto a `sistema.img`, il programma per Windows lascia `scelte.json`. L'UUID è quello che mostra `blkid` (per NTFS sono 16 cifre esadecimali, il numero di serie del volume, maiuscole o minuscole va bene), il percorso parte dalla radice della partizione con `/`, per esempio `resurgo.vivo=file:0772DAF97D08D769:/Resurgo/sistema.img`.
+
+GRUB 2.14 non sa caricare un kernel da NTFS: le letture fino a 64 byte di un file non residente falliscono con `run offset out of range` (`fs/ntfs.c`, `read_data`). Per questo kernel e initramfs stanno in un'immagine FAT, `avvio.img`, che GRUB apre con `loopback` e legge a settori interi:
+
+```
+loopback avvio /Resurgo/avvio.img
+linux (avvio)/vmlinuz resurgo.vivo=file:<UUID>:/Resurgo/sistema.img modules=erofs quiet
+initrd (avvio)/initramfs
+boot
+```
+
+La prova è `build/prova-vivo.sh file` (vedi lì come si fanno `avvio.img` e GRUB nell'MBR).
+
 ## La rete
 
 Sul PC che condivide: `resurgo-condividi` (anche come pulsante nelle impostazioni) avvia:
@@ -123,7 +159,9 @@ Sul PC che condivide: `resurgo-condividi` (anche come pulsante nelle impostazion
 - un server TFTP con GRUB per la rete (BIOS e UEFI), il kernel e l'initramfs;
 - nbd-server, che esporta in sola lettura la partizione del sistema in uso.
 
-Il PC da installare va acceso "dalla rete" (di solito F12 o una voce nel BIOS).
+Il PC da installare va acceso "dalla rete" (di solito F12 o una voce nel BIOS). GRUB per la rete (`/usr/share/resurgo/rete/core.0` per il BIOS, `efi.0` per UEFI) è fatto da `costruisci.sh` con i moduli dentro, e legge `grub/grub.cfg` che `resurgo-condividi` scrive quando parte, con `resurgo.vivo=nbd:<questo pc>:10809`. Il servizio non parte da solo: lo accendono le impostazioni (pagina "Altri computer") con `doas rc-service resurgo-condividi start|stop`. La prova è `build/prova-vivo.sh rete`: un router finto, il server, e un PC che parte dalla rete, installa Resurgo sul suo disco vuoto col motore e riparte da lì. Provato in QEMU il 30/11 (BIOS, kernel virt, 1 GB di RAM): il client arriva al desktop con l'installatore aperto 19,6 secondi dopo l'avvio del kernel (53 secondi dall'accensione alla fine della prova, installazione compresa), usa 138 MB di RAM con `/var` in memoria; l'installazione sul disco vuoto (modo `tutto`) dura 3,4 secondi, e il disco poi parte da solo (desktop a 14,3 secondi). Da un file: desktop a 18,8 secondi, 134 MB di RAM. Foto: `foto/vivo-file.png`, `foto/rete-client.png`.
+
+Due cose trovate provando. GRUB per la rete legge la configurazione dal server TFTP che gli dice il DHCP del router, non da questo PC: per questo `resurgo-condividi` fa GRUB quando parte, con `(tftp,<indirizzo>)/grub` dentro. E iPXE (QEMU e alcune schede) non riceve la risposta del menu PXE sulla porta 4011: a lui dnsmasq dà subito il file di avvio (`dhcp-boot`, riconosciuto dalla classe utente `iPXE`). UEFI dalla rete non è provato: l'OVMF di Alpine non parte dalla rete.
 
 ## Il programma per Windows
 
@@ -132,7 +170,7 @@ Sta in `windows/`, e funziona da Windows 7 SP1 a Windows 11. È uno script Power
 1. **Controlla:** che ci sia abbastanza spazio, che il disco non sia cifrato con BitLocker, che tipo di avvio ha il PC, e se l'avvio rapido o l'ibernazione sono attivi. Se lo sono, li spegne, ma solo col permesso dell'utente.
 2. **Fa scegliere quanto spazio dare a Resurgo,** con le stesse regole di sopra.
 3. **Restringe C:** con gli strumenti di Windows (`diskpart shrink`), che lo fanno anche col disco in uso.
-4. **Copia** kernel, initramfs, `sistema.img` e GRUB in `C:\Resurgo\`, e scrive lì le scelte fatte (`scelte.json`).
+4. **Copia** `avvio.img` (kernel e initramfs in FAT, vedi sopra perché), `sistema.img` e GRUB in `C:\Resurgo\`, e scrive lì le scelte fatte (`scelte.json`).
 5. **Aggiunge Resurgo all'avvio:**
    - BIOS: una voce nel menu di Windows che carica GRUB (`bcdedit`, applicazione `bootsector` con `lnxboot.img` più `core.img`);
    - UEFI: GRUB nella partizione EFI e una voce di avvio.

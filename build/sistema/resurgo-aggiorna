@@ -30,11 +30,21 @@ ATTUALE=$(cat /etc/resurgo-versione)
 [ "$VERSIONE" -gt "$ATTUALE" ] || errore "la versione $VERSIONE non e' piu' nuova della $ATTUALE"
 if grep -qx "$VERSIONE" "$FALLITE" 2>/dev/null; then errore "la versione $VERSIONE non partiva gia' una volta, la salto"; fi
 
-# quale partizione e' in uso e quale e' libera: la 2 e la 3 dello stesso disco
+# quale partizione e' in uso (quella montata su /) e quale e' libera: grubenv ha i PARTUUID dei due sistemi
+# (parteA, parteB). con la chiavetta attaccata le etichette sono doppie: per etichetta si sbaglierebbe disco.
+# senza (dischi vecchi) la libera e' la 3 se quella in uso e' la 2, e viceversa
 ATTIVO=$(sed -n 's/.*resurgo\.slot=\([AB]\).*/\1/p' /proc/cmdline)
 [ -n "$ATTIVO" ] || errore "non so quale sistema e' in uso"
-IN_USO=$(findfs "LABEL=sistema$ATTIVO")
-if [ "$ATTIVO" = A ]; then NUOVO=B; LIBERA=$(echo "$IN_USO" | sed 's/2$/3/'); else NUOVO=A; LIBERA=$(echo "$IN_USO" | sed 's/3$/2/'); fi
+IN_USO=/dev/$(basename "$(readlink -f "/sys/dev/block/$(mountpoint -d /)")")
+if [ "$ATTIVO" = A ]; then NUOVO=B; else NUOVO=A; fi
+ambiente() { grub-editenv "$AMBIENTE" list | sed -n "s/^$1=//p"; }
+partuuid() { d=$(readlink -f "/dev/disk/by-partuuid/$1" 2>/dev/null); [ -b "$d" ] || d=$(blkid -t PARTUUID="$1" -o device 2>/dev/null | head -1); echo "$d"; }
+PN=$(ambiente "parte$NUOVO"); PA=$(ambiente "parte$ATTIVO")
+if [ -n "$PN" ] && [ -n "$PA" ]; then
+	[ "$(partuuid "$PA")" = "$IN_USO" ] || errore "AVVIO non e' quella di questo sistema ($AMBIENTE dice $PA, in uso $IN_USO)"
+	LIBERA=$(partuuid "$PN")
+elif [ "$ATTIVO" = A ]; then LIBERA=$(echo "$IN_USO" | sed 's/2$/3/')
+else LIBERA=$(echo "$IN_USO" | sed 's/3$/2/'); fi
 [ "$LIBERA" != "$IN_USO" ] && [ -b "$LIBERA" ] || errore "partizione libera non trovata (in uso: $IN_USO)"
 SPAZIO=$(( $(cat "/sys/class/block/${LIBERA#/dev/}/size") * 512 ))
 [ "$BYTE" -le "$SPAZIO" ] || errore "il sistema nuovo ($BYTE byte) non sta in $LIBERA ($SPAZIO byte)"
@@ -51,6 +61,10 @@ MAGICO=$(dd if="$LIBERA" bs=1 skip=1024 count=4 2>/dev/null | od -An -tx1 | tr -
 [ $(( $(dd if="$LIBERA" bs=1 skip=1032 count=4 2>/dev/null | od -An -tu4 | tr -d ' ') & 1 )) = 0 ] \
 	|| errore "il sistema nuovo ha la somma di controllo del superblocco: niente cambia, resta la versione $ATTUALE"
 printf "sistema$NUOVO" | dd of="$LIBERA" bs=1 seek=1088 conv=notrunc,fsync 2>/dev/null
+# e un uuid nuovo (a 1024+48), che grub passa al kernel: due dischi aggiornati alla stessa versione non si confondono
+UUID=$(cat /proc/sys/kernel/random/uuid)
+for h in $(echo "$UUID" | tr -d '-' | sed 's/../& /g'); do printf "\\$(printf %03o "0x$h")"; done |
+	dd of="$LIBERA" bs=1 seek=1072 conv=notrunc,fsync 2>/dev/null
 sync
 
 # grub non legge erofs compresso: kernel e initramfs vanno in AVVIO. prima con un nome provvisorio, poi
@@ -75,6 +89,6 @@ mv "/avvio/$NUOVO/initramfs.nuovo" "/avvio/$NUOVO/initramfs"
 sync
 
 # un'unica scrittura di grubenv: da qui in poi grub provera' la versione nuova
-grub-editenv "$AMBIENTE" set attivo="$NUOVO" precedente="$ATTIVO" prova=1 tentativi=3 tornato=0 versione_prova="$VERSIONE"
+grub-editenv "$AMBIENTE" set attivo="$NUOVO" precedente="$ATTIVO" prova=1 tentativi=3 tornato=0 versione_prova="$VERSIONE" "uuid$NUOVO=$UUID"
 sync
 dici "aggiornamento pronto: al riavvio parte la versione $VERSIONE"

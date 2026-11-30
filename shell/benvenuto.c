@@ -7,6 +7,7 @@
  */
 #include <gtk/gtk.h>
 #include <string.h>
+#include "dal-vivo.h"
 
 #define FATTO "/var/lib/mantice/fatto"
 #define DISATTIVATI "/var/lib/mantice/disattivati"
@@ -55,6 +56,11 @@ static gboolean cambia(GtkSwitch *interruttore, gboolean acceso, gpointer area) 
 	gtk_widget_hide(avviso);
 	gtk_switch_set_state(interruttore, acceso);
 	return TRUE;
+}
+
+static void installa(GtkButton *b, gpointer d) {
+	(void)b; (void)d;
+	g_spawn_command_line_async("resurgo-installa", NULL);
 }
 
 static void inizia(GtkButton *b, GtkWidget *finestra) {
@@ -147,11 +153,25 @@ int main(int argc, char **argv) {
 	gtk_label_set_line_wrap(GTK_LABEL(avviso), TRUE);
 	gtk_box_pack_start(GTK_BOX(scatola), avviso, FALSE, FALSE, 0);
 
+	GtkWidget *sotto = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+	/* dalla chiavetta: si puo' installare da qui (e dal menu) */
+	if (dal_vivo()) {
+		GtkWidget *nota = gtk_label_new("Resurgo sta girando dalla chiavetta. Per tenerlo, installalo sul disco.");
+		gtk_style_context_add_class(gtk_widget_get_style_context(nota), "nota");
+		gtk_label_set_xalign(GTK_LABEL(nota), 0);
+		gtk_label_set_line_wrap(GTK_LABEL(nota), TRUE);
+		GtkWidget *metti = gtk_button_new_with_label("Installa Resurgo");
+		gtk_widget_set_valign(metti, GTK_ALIGN_CENTER);
+		g_signal_connect(metti, "clicked", G_CALLBACK(installa), NULL);
+		gtk_box_pack_start(GTK_BOX(sotto), nota, TRUE, TRUE, 0);
+		gtk_box_pack_start(GTK_BOX(sotto), metti, FALSE, FALSE, 0);
+	}
 	GtkWidget *via = gtk_button_new_with_label("Inizia");
 	gtk_style_context_add_class(gtk_widget_get_style_context(via), "suggested-action");
-	gtk_widget_set_halign(via, GTK_ALIGN_END);
+	gtk_widget_set_valign(via, GTK_ALIGN_CENTER);
 	g_signal_connect(via, "clicked", G_CALLBACK(inizia), finestra);
-	gtk_box_pack_start(GTK_BOX(scatola), via, FALSE, FALSE, 0);
+	gtk_box_pack_end(GTK_BOX(sotto), via, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), sotto, FALSE, FALSE, 0);
 
 	gtk_container_add(GTK_CONTAINER(finestra), scatola);
 	gtk_widget_show_all(finestra);

@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+# condivide resurgo in rete, per farlo partire sugli altri pc (resurgo-condividi). non parte da solo:
+# lo accendono e lo spengono le impostazioni
+
+description="condivide resurgo in rete per installarlo su altri computer"
+
+depend() {
+	after net iwd
+}
+
+start() {
+	ebegin "Resurgo si condivide in rete"
+	/usr/sbin/resurgo-condividi avvia >/dev/null
+	eend $?
+}
+
+stop() {
+	ebegin "Resurgo smette di condividersi in rete"
+	/usr/sbin/resurgo-condividi ferma
+	eend 0
+}
