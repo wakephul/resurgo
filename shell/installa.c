@@ -207,7 +207,7 @@ static double documenti_byte(void) {
 
 static gboolean serve(const char *nome) {
 	if (!strcmp(nome, "spazio")) return s.modo && !strcmp(s.modo, "accanto");
-	if (!strcmp(nome, "documenti")) return s.windows && s.modo && strcmp(s.modo, "libero") && documenti_byte() > 0;
+	if (!strcmp(nome, "documenti")) return s.windows && s.modo && documenti_byte() > 0;
 	return TRUE;
 }
 
@@ -289,11 +289,15 @@ static char *cosa_ce(JsonObject *d) {
 static void riempi_dischi(JsonObject *el) {
 	JsonArray *dd = json_object_has_member(el, "dischi") ? json_object_get_array_member(el, "dischi") : NULL;
 	const char *avvio = testo_di(el, "disco_di_avvio");
+	/* partito dai file che il programma per windows ha messo in C:\Resurgo: si installa proprio su quel disco,
+	 * nello spazio liberato (il modo libero, proposto da prepara_come) */
+	gboolean da_windows = !strcmp(testo_di(el, "dal_vivo"), "windows");
 	GtkListBoxRow *primo = NULL;
 	int buoni = 0;
 	for (guint k = 0; dd && k < json_array_get_length(dd); k++) {
 		JsonObject *d = json_array_get_object_element(dd, k);
-		if (!strcmp(testo_di(d, "dev"), avvio)) continue;
+		gboolean e_avvio = !strcmp(testo_di(d, "dev"), avvio);
+		if (e_avvio && !da_windows) continue;
 		char *grande = gb(numero(d, "byte"));
 		char *nome = *testo_di(d, "modello") ? g_strdup_printf("%s  (%s)", testo_di(d, "modello"), grande)
 			: g_strdup_printf("Disco da %s", grande);
@@ -313,12 +317,20 @@ static void riempi_dischi(JsonObject *el) {
 		gtk_widget_set_sensitive(r, basta);
 		gtk_list_box_row_set_selectable(GTK_LIST_BOX_ROW(r), basta);
 		gtk_list_box_insert(GTK_LIST_BOX(s.dischi), r, -1);
-		if (basta) { buoni++; if (!primo) primo = GTK_LIST_BOX_ROW(r); }
+		if (basta) { buoni++; if (!primo || (e_avvio && da_windows)) primo = GTK_LIST_BOX_ROW(r); }
 		g_free(grande); g_free(nome); g_free(dice);
 	}
 	GString *nota = g_string_new("");
 	if (!buoni) g_string_append(nota, "Non trovo un disco dove installare Resurgo. ");
 	if (!strcmp(testo_di(el, "dal_vivo"), "chiavetta")) g_string_append(nota, "La chiavetta da cui sta partendo Resurgo non è in elenco.");
+	if (da_windows) {
+		/* le scelte fatte in windows (C:\Resurgo\scelte.json): per ora solo se copiare i documenti */
+		JsonParser *p = json_parser_new();
+		if (json_parser_load_from_file(p, "/media/vivo/Resurgo/scelte.json", NULL) && JSON_NODE_HOLDS_OBJECT(json_parser_get_root(p)))
+			gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(s.copia), vero(json_node_get_object(json_parser_get_root(p)), "documenti"));
+		g_object_unref(p);
+		g_string_append(nota, "Resurgo sta partendo dai file messi da Windows: installalo sullo stesso disco, nello spazio che hai liberato.");
+	}
 	gtk_label_set_text(GTK_LABEL(s.dove_nota), nota->str);
 	g_string_free(nota, TRUE);
 	gtk_widget_show_all(s.dischi);

@@ -36,6 +36,8 @@
         <OSImage>
           <InstallFrom><MetaData wcm:action="add"><Key>/IMAGE/INDEX</Key><Value>1</Value></MetaData></InstallFrom>
           <InstallTo><DiskID>0</DiskID><PartitionID>2</PartitionID></InstallTo>
+          <!-- windows compresso: sta in meno spazio, come conviene sui pc vecchi (e sul disco delle prove) -->
+          <Compact>true</Compact>
         </OSImage>
       </ImageInstall>
       <UserData>

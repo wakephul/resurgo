@@ -3,7 +3,8 @@
 # lo lancia "Installa Resurgo.cmd", come amministratore. i file di resurgo stanno nella stessa cartella
 # (li prepara build/pacchetto-windows.sh). il registro di quello che fa va in %TEMP%\resurgo-installa.txt
 # RESURGO_PROVA=installa:GB, installa:GB:riavvia o togli fa tutto da solo e senza domande, scrivendo
-# "MISURA ..." su COM1 (le prove in qemu, build/prova-windows.sh)
+# "MISURA ..." su COM1 (le prove in qemu, build/prova-windows.sh). RESURGO_GUASTO=voce fa fallire la voce di
+# avvio dopo aver ristretto C:, per provare che si torna indietro
 
 $qui = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $qui 'pulisci.ps1')
@@ -27,7 +28,7 @@ function Scrivi([string]$t) {
 function Foto([string]$nome) {
 	if (-not $com) { return }
 	$finestra.Refresh(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 500
-	$com.WriteLine("MISURA scatta windows-$nome"); Start-Sleep -Seconds 3
+	$com.WriteLine("MISURA scatta programma-$nome"); Start-Sleep -Seconds 3
 }
 function Aspetta { [System.Windows.Forms.Application]::DoEvents() }
 
@@ -70,7 +71,7 @@ function Avvisa([string]$testo, [string]$icona) {
 $x64 = $true
 if (Test-Path "$qui\versione.txt") { $x64 = -not ((Get-Content "$qui\versione.txt") -contains 'arch=x86') }
 $FILE_EFI = 'grubx64.efi'; if (-not $x64) { $FILE_EFI = 'grubia32.efi' }
-$FILE = @('sistema.img', 'vmlinuz', 'initramfs', 'grub.cfg', 'resurgo.ldr', $FILE_EFI)
+$FILE = @('sistema.img', 'avvio.img', 'grub.cfg', 'resurgo.ldr', $FILE_EFI)
 $ESP_EFI = '\EFI\Resurgo\dawindows.efi'
 
 # --- i controlli. $s tiene tutto quello che serve alla finestra e all'installazione
@@ -383,6 +384,7 @@ function Installa {
 		$ora = [int64](Get-WmiObject Win32_LogicalDisk -Filter "DeviceID='$C'").Size
 		if ($ora -gt $prima - $quanti * $GB + 64MB) { throw "Windows non è riuscito a restringere C: (è ancora di $(InGB $ora))." }
 		$fatto.ristretto = $mb
+		if ($env:RESURGO_GUASTO -eq 'voce') { throw 'Guasto di prova: la voce di avvio non si aggiunge.' }
 
 		Passo 'Aggiungo Resurgo al menu di avvio...' 80
 		$bcd = Strumento bcdedit

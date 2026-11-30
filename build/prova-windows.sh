@@ -7,6 +7,7 @@
 # pc col bios e disco mbr, come i pc vecchi. FIRMWARE=uefi per l'avvio uefi.
 # la seriale (COM1 in windows, ttyS0 in resurgo) finisce in /vm/seriale.log: come in prova-qemu.sh,
 # "MISURA scatta nome" fa una foto /vm/windows-nome.png, "MISURA tasti ..." manda tasti, "MISURA fine" chiude.
+# RTC=2025-06-01T10:00:00 fa partire l orologio da li' (la valutazione di windows scaduta lo spegne ogni ora).
 # il monitor di qemu resta in /vm/monitor (docker exec resurgo-win monitor "sendkey ret")
 set -eu
 MODO=${1:?"installa, avvia o disco"}
@@ -27,11 +28,11 @@ if [ "$MODO" = disco ]; then
 fi
 
 [ -f $V/windows.qcow2 ] || qemu-img create -q -f qcow2 $V/windows.qcow2 40G
-DISCHI="-device ahci,id=ahci -drive file=$V/windows.qcow2,if=none,id=d0,discard=unmap,cache=unsafe -device ide-hd,drive=d0,bus=ahci.0"
+DISCHI="-device ahci,id=ahci -drive file=$V/windows.qcow2,if=none,id=d0,discard=unmap,cache=unsafe -device ide-hd,drive=d0,bus=ahci.0,rotation_rate=1"
 if [ "$MODO" = installa ]; then
 	mkfs.vfat -C /tmp/floppy.img 1440 >/dev/null
 	mcopy -i /tmp/floppy.img /resurgo/windows/prova/autounattend.xml ::/
-	DISCHI="$DISCHI -drive file=$V/win.iso,media=cdrom,if=none,id=cd -device ide-cd,drive=cd,bus=ide.1 -fda /tmp/floppy.img -boot order=dc"
+	DISCHI="$DISCHI -drive file=${ISO:-$V/win.iso},media=cdrom,if=none,id=cd -device ide-cd,drive=cd,bus=ide.1 -fda /tmp/floppy.img -boot order=dc"
 else
 	[ -f $V/prove.img ] && DISCHI="$DISCHI -drive file=$V/prove.img,format=raw,if=none,id=d1 -device ide-hd,drive=d1,bus=ahci.1"
 fi
@@ -44,7 +45,7 @@ fi
 rm -f $V/monitor
 : > $V/seriale.log
 qemu-system-x86_64 -machine pc -accel kvm -cpu host -m ${RAM:-4096} -smp 4 $FW $DISCHI \
-	-vga std -display none -nic none -rtc base=localtime \
+	-vga std -display none -nic none -rtc base=${RTC:-localtime} \
 	-serial file:$V/seriale.log -monitor unix:$V/monitor,server,nowait &
 PID=$!
 mon() { echo "$1" | socat - UNIX-CONNECT:$V/monitor >/dev/null; }
@@ -63,6 +64,13 @@ while kill -0 $PID 2>/dev/null; do
 	richieste=$(grep -a "MISURA scatta " $V/seriale.log | sed 's/.*MISURA scatta //' | tr -dc 'a-z0-9-\n')
 	n=$(printf '%s\n' "$richieste" | grep -c . || true)
 	while [ "$fatte" -lt "$n" ]; do fatte=$((fatte + 1)); foto "$(printf '%s\n' "$richieste" | sed -n "${fatte}p")"; done
+	# resurgo installato riavvia per far partire windows: frecce giu' finche' compare il menu di grub (le frecce
+	# fermano l'attesa), la foto, poi invio sulla voce di windows
+	if [ "$(grep -a -c "MISURA riavvio verso windows" $V/seriale.log)" -gt "${versowin:-0}" ]; then
+		versowin=$((${versowin:-0} + 1))
+		for i in $(seq 30); do mon "sendkey down"; sleep 1; done
+		foto grub; mon "sendkey ret"
+	fi
 	if grep -a -q "MISURA fine" $V/seriale.log; then mon quit; fi
 done
 echo "qemu chiuso dopo $t secondi"

@@ -1,0 +1,46 @@
+#!/bin/sh
+# prova con windows vero (build/prova-windows.sh): resurgo parte da C:\Resurgo (resurgo.vivo=file:) con
+# l'installatore aperto, che deve proporre lo spazio liberato da windows. la finestra si guida con la tastiera
+# (alt+a avanti, alt+i installa), l'installazione e' vera, poi riavvia. sul disco installato dice cosa vede il motore e riavvia:
+# dall'altra parte prova-windows.sh sceglie windows nel menu di grub
+SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $*" > "$SER"; }
+scatta() { sleep 2; dici "scatta $1"; sleep 4; }
+tasti() { dici "tasti $*"; sleep $(( $# / 3 + 3 )); }
+motore() { pgrep -f "resurgo-installa-disco installa" >/dev/null; }
+VIVO=$(sed -n 's/.*resurgo\.vivo=\([^ ]*\).*/\1/p' /proc/cmdline)
+
+if [ -z "$VIVO" ]; then
+	sleep 10
+	dici "installato: desktop a $(cut -d' ' -f1 /proc/uptime) s"
+	dici "installato: $(doas -n /usr/sbin/resurgo-installa-disco elenca | tr -d '\n\t' | cut -c1-700)"
+	dici "installato: $(df -h / /var 2>/dev/null | awk 'NR > 1 {print $1, $2, $6}' | tr '\n' ';')"
+	scatta resurgo-installato
+	dici "riavvio verso windows"
+	sleep 2
+	doas -n /sbin/reboot
+	exit 0
+fi
+
+sleep 20
+dici "vivo $VIVO, desktop a $(cut -d' ' -f1 /proc/uptime) s"
+dici "scelte $(tr -d '\n' < /media/vivo/Resurgo/scelte.json)"
+dici "motore $(doas -n /usr/sbin/resurgo-installa-disco elenca | tr -d '\n\t' | cut -c1-900)"
+scatta resurgo-dove
+tasti alt-a
+scatta resurgo-come
+tasti alt-a
+scatta resurgo-pagina3
+tasti alt-a
+sleep 3
+# se c'era la pagina dei documenti, ora siamo al riepilogo: li' il pulsante e' Installa (alt+i)
+if ! motore; then scatta resurgo-riepilogo; tasti alt-i; fi
+sleep 5
+motore && dici "installazione partita" || dici "installazione non partita"
+t=0
+while motore && [ $t -lt 900 ]; do sleep 5; t=$((t + 5)); [ $t = 20 ] && scatta resurgo-avanzamento; done
+dici "installazione finita dopo $t s: $(tail -n 4 /tmp/resurgo-installa.log 2>/dev/null | tr '\n' '|')"
+dici "C:\\Resurgo ora: $(ls /media/vivo/Resurgo | tr '\n' ' ')"
+scatta resurgo-fine
+# il pulsante della pagina finale (Riavvia) ha il fuoco
+tasti ret

@@ -217,10 +217,10 @@ elenca() {
 		[ "$(cat "$EB/size")" -gt 0 ] || continue
 		ED=/dev/$EN
 		modello=$(cat "$EB/device/model" 2>/dev/null | sed 's/ *$//')
+		# la chiavetta da cui gira resurgo e' rimovibile anche quando il kernel non lo sa (i dischi usb). il disco
+		# di un resurgo installato o di windows (partito da file) no
 		rimovibile=false
-		{ [ "$(cat "$EB/removable")" = 1 ] || [ "$ED" = "$AVVIATO" ]; } && rimovibile=true
-		# da windows si installa proprio sul disco da cui si e' partiti
-		[ "$VIVO" = windows ] && [ "$ED" = "$AVVIATO" ] && rimovibile=false
+		{ [ "$(cat "$EB/removable")" = 1 ] || { [ "$ED" = "$AVVIATO" ] && [ "$VIVO" = chiavetta ]; }; } && rimovibile=true
 		SISTEMI=""
 		[ "$ED" = "$AVVIATO" ] && [ "$VIVO" != windows ] || esamina "$ED"
 		[ $primo = 1 ] || printf ','
@@ -636,7 +636,23 @@ installa() {
 	fi
 	sync
 	echo "PERCENTO 100"
-	if [ "$VIVO" = chiavetta ]; then echo "FATTO Resurgo è installato. Togli la chiavetta e riavvia."
+	if [ "$VIVO" = windows ]; then
+		# partito da C:\Resurgo: la pulizia del programma per windows (pulisci.ps1, a ogni avvio di windows) toglie
+		# la cartella e la voce nel menu di windows quando sistema.img non c'e' piu'. qui lo si rinomina e basta:
+		# cambia solo il nome nella tabella di ntfs, i dati del file (ancora la radice di questo sistema) non si muovono.
+		# ntfs3 si rimonta in scrittura solo se windows e' spento del tutto (niente ibernazione): se no resta tutto
+		# e la cartella si toglie da windows
+		f=$(sed -n 's/.*resurgo\.vivo=file:[^:]*:\([^ ]*\).*/\1/p' /proc/cmdline)
+		if [ -n "$f" ] && mount -o remount,rw /media/vivo 2>/dev/null; then
+			mv "/media/vivo$f" "/media/vivo$f.installato" 2>/dev/null; sync
+			mount -o remount,ro /media/vivo 2>/dev/null
+		fi
+		if [ -n "$f" ] && [ ! -e "/media/vivo$f" ]; then
+			echo "FATTO Resurgo è installato. Riavvia il computer. La prima volta che riaccendi Windows, la cartella C:\Resurgo sparisce da sola."
+		else
+			echo "FATTO Resurgo è installato. Riavvia il computer. In Windows, togli la cartella C:\Resurgo con il programma di Resurgo (Togli Resurgo)."
+		fi
+	elif [ "$VIVO" = chiavetta ]; then echo "FATTO Resurgo è installato. Togli la chiavetta e riavvia."
 	else echo "FATTO Resurgo è installato. Riavvia il computer."; fi
 }
 
