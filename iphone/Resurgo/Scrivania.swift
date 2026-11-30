@@ -197,11 +197,11 @@ final class Scrivania: UIViewController, WKNavigationDelegate {
 	/// la nuova scheda: le app web, cioe' siti che si aprono come programmi
 	func casa() {
 		esciIndirizzo()
-		let app = [("Gmail", "https://mail.google.com", "#FCEBEB", "#A32D2D"),
-			("YouTube", "https://www.youtube.com", "#FCEBEB", "#A32D2D"),
-			("Documenti", "https://docs.google.com", "#E6F1FB", "#0C447C"),
-			("WhatsApp", "https://web.whatsapp.com", "#EAF3DE", "#27500A"),
-			("Wikipedia", "https://it.wikipedia.org", "#F1EFE8", "#444441"),
+		let app = [("Wikipedia", "https://it.wikipedia.org", "#F1EFE8", "#444441"),
+			("Mappe", "https://www.openstreetmap.org", "#EAF3DE", "#27500A"),
+			("Documenti", "https://cryptpad.fr", "#E6F1FB", "#0C447C"),
+			("Libri", "https://www.liberliber.it", "#FCEBEB", "#A32D2D"),
+			("Dizionario", "https://it.wiktionary.org", "#F1EFE8", "#444441"),
 			("Meteo", "https://www.ilmeteo.it", "#E6F1FB", "#0C447C")]
 		let icone = app.map { n, u, f, t in
 			"<a href=\"\(u)\"><span style=\"background:\(f);color:\(t)\">\(n.prefix(1))</span>\(n)</a>"
