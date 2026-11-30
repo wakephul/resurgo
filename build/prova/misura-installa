@@ -1,67 +1,73 @@
 #!/bin/sh
-# prova della finestra dell'installatore col motore finto (build/prova/motore-finto): apre la finestra per
-# ogni caso, va avanti con la tastiera (alt+a avanti, alt+d indietro, alt+i installa) e fotografa ogni pagina.
-# da provare con DISCO=usb in prova-qemu.sh: cosi' resurgo parte da una chiavetta e la voce di menu compare
+# prova della finestra dell'installatore col motore vero: i dischi finti li prepara motore.start (accanto:
+# windows ntfs da 20 GiB su 24, ibernato: windows ibernato). la finestra si guida con la tastiera (alt+a avanti,
+# alt+d indietro, alt+i installa) e si fotografa ogni pagina. l'installazione accanto a windows e' vera.
+# alla fine la pagina d'errore col motore finto. da provare con DISCO=usb in prova-qemu.sh, cosi' resurgo
+# parte da una chiavetta e la voce di menu compare:
+#   DISCO=usb DISCHI_IN_PIU="/out/accanto.img:24 /out/ibernato.img:14" PROVA=installa prova-qemu.sh x86_64
 SER=$(cat /etc/resurgo-seriale)
 dici() { echo "MISURA $*" > "$SER"; }
 scatta() { sleep 2; dici "scatta $1"; sleep 3; }
-tasti() { dici "tasti $*"; sleep $(( $# / 4 + 2 )); }
-export RESURGO_MOTORE=/usr/local/bin/motore-finto
-apri() { pkill -f resurgo-installa; sleep 1; MOTORE_CASO=$1 MOTORE_PASSO=${2:-1} resurgo-installa 2>> /tmp/installa-errori.log & sleep 5; }
-sleep 12
-dici "radice $(awk '$2 == "/" {print $1, $3}' /proc/mounts) sys=$(readlink -f /sys/dev/block/$(mountpoint -d /))"
+tasti() { dici "tasti $*"; sleep $(( $# / 3 + 2 )); }
+apri() { pkill -f resurgo-installa; sleep 1; resurgo-installa 2>> /tmp/installa-errori.log & sleep ${1:-10}; }
+
+# sul disco installato prova-pronta non arriva: li' fa tutto motore.start
+k=0; while [ ! -e /run/prova-pronta ] && [ $k -lt 120 ]; do sleep 1; k=$((k + 1)); done
+[ -e /run/prova-pronta ] || exit 0
+sleep 8
 scatta installa-benvenuto
 pkill -f resurgo-benvenuto
 pkill -USR1 -f resurgo-pannello
 scatta installa-menu
 pkill -USR1 -f resurgo-pannello
 
-# windows 7 su mbr: accanto a windows, con i documenti
-apri win7 4
+# windows ibernato: accanto non si puo', resta tutto il disco con la casella
+apri 15
+tasti down
+scatta installa-dove-ibernato
+tasti alt-a
+scatta installa-come-ibernato
+tasti alt-a
+tasti alt-a
+sleep 5
+scatta installa-riepilogo-tutto
+
+# l'installazione vera accanto a windows
+apri 15
 scatta installa-dove
 tasti alt-a
 scatta installa-come
 tasti alt-a
 scatta installa-spazio
-tasti right right right right right right right right right right
+tasti left left left
 scatta installa-spazio-mosso
 tasti alt-a
 scatta installa-documenti
 tasti alt-a
+sleep 6
 scatta installa-riepilogo
+t0=$(date +%s)
 tasti alt-i
-sleep 2
+sleep 15
 scatta installa-avanzamento
-sleep 22
+k=0; while ! grep -q '^FATTO\|^ERRORE' /tmp/resurgo-installa.log 2>/dev/null && [ $k -lt 1200 ]; do sleep 2; k=$((k + 2)); done
+dici "installa durata $(( $(date +%s) - t0 )) s"
 scatta installa-fine
+dici "registro_motore $(grep -v PERCENTO /tmp/resurgo-installa.log | tr '\n' '|')"
 
-# windows 10 ibernato: accanto non si puo', resta tutto il disco; i documenti non stanno sulla chiavetta
-apri ibernato
+# la pagina d'errore col motore finto
+export RESURGO_MOTORE=/usr/local/bin/motore-finto MOTORE_CASO=ibernato
+apri 6
 tasti alt-a
-scatta installa-come-ibernato
 tasti alt-a
 tasti alt-a
-scatta installa-riepilogo-documenti-troppi
 tasti alt-d
 tasti alt-c alt-a
-scatta installa-riepilogo-tutto
-# installa senza la casella: non deve partire
-tasti alt-i
-scatta installa-riepilogo-senza-casella
 tasti alt-h alt-i
-sleep 3
+sleep 4
 scatta installa-errore
-
-# disco vuoto e disco troppo piccolo
-apri vuoto
-scatta installa-dove-vuoto
-tasti alt-a
-scatta installa-come-vuoto
-apri piccolo
-scatta installa-dove-piccolo
 pkill -f resurgo-installa
 
-dici "registro_motore $(tr '\n' '|' < /tmp/resurgo-installa.log)"
 dici "errori_installa $(grep -c . /tmp/installa-errori.log 2>/dev/null) $(head -5 /tmp/installa-errori.log 2>/dev/null | tr '\n' '|')"
 dici "errori_gtk $(grep -c -i -E 'critical|warning' /tmp/labwc.log 2>/dev/null)"
 dici fine

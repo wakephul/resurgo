@@ -118,12 +118,12 @@ Sta in `shell/installa.c`, nel pacchetto resurgo-shell. Pagine: dove (i dischi, 
 
 Cose decise scrivendola, che il motore deve rispettare:
 
-- `--resurgo-gb N` è in GiB (come nell'esempio sopra: 60 GiB = 64424509440 byte). La finestra mostra sempre GB da 10^9, come le etichette dei dischi, con una cifra dopo la virgola sotto i 10 GB.
-- I limiti del cursore la finestra li calcola da sola dall'elenco: da 5 GiB fino a `byte - usati_byte - margine` di Windows, col margine qui sopra. Poi chiede il piano: se il piano dice `"ok": false`, mostra `motivo` in rosso e Installa resta spento.
+- `--resurgo-gb N` è in GB da 1000³, gli stessi che la finestra mostra, sempre con una cifra dopo la virgola sotto i 10 GB. Il cursore va a GB interi, da 6 (i 5 GiB minimi arrotondati in su).
+- Il massimo del cursore è `cedibili_byte` di Windows; la proposta è quella del motore, metà di `cedibili_byte` e almeno 20 GB se ci sono. Poi chiede il piano: se il piano dice `"ok": false`, mostra `motivo` in rosso e Installa resta spento.
 - `motivo` (di un sistema e del piano) viene mostrato così com'è: deve dire anche cosa fare, per esempio "Accendi Windows e spegnilo tenendo premuto Maiusc mentre clicchi Arresta".
 - La riga `FATTO` viene mostrata così com'è: deve dire cosa fare dopo (dalla chiavetta "Togli la chiavetta e riavvia", dalla rete o da Windows qualcos'altro).
 - Una riga `ERRORE` vale come esito anche se il motore poi esce con 0; senza `FATTO` né `ERRORE`, o con un'uscita diversa da 0, la finestra dice che l'installazione non è riuscita. Tutte le righe del motore finiscono in `/tmp/resurgo-installa.log`.
-- La finestra chiama `doas -n /usr/sbin/resurgo-installa-disco` (regola in `shell/doas-resurgo.conf`, senza password e con qualsiasi argomento). L'utente non ha password nemmeno sul sistema installato: il motore deve rifiutare `installa` quando `dal_vivo` è `installato`, e scrivere solo sul disco indicato, mai su quello da cui gira.
+- La finestra chiama `doas -n /usr/sbin/resurgo-installa-disco` (regola in `/etc/doas.d/resurgo-installa.conf`, scritta da `build/costruisci.sh` insieme al motore, senza password e con qualsiasi argomento). L'utente non ha password nemmeno sul sistema installato: il motore deve rifiutare `installa` quando `dal_vivo` è `installato`, e scrivere solo sul disco indicato, mai su quello da cui gira.
 - La voce di menu "Installa Resurgo" e il pulsante nel benvenuto compaiono solo dal vivo: `resurgo.vivo=` nella riga del kernel, oppure `/` su un disco usb o rimovibile (`shell/dal-vivo.h`; `RESURGO_DAL_VIVO=1` o `0` lo forza). Con `resurgo.vivo=` la finestra parte da sola al posto del benvenuto (`shell/labwc/autostart`).
 - `RESURGO_MOTORE=percorso` fa usare un altro motore, senza doas. Il motore finto per le prove è `build/prova/motore-finto` (casi `MOTORE_CASO=win7|ibernato|vuoto|piccolo`), la prova è `PROVA=installa` con `DISCO=usb` in `prova-qemu.sh`.
 

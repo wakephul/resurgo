@@ -12,7 +12,10 @@
 
 #define MOTORE "/usr/sbin/resurgo-installa-disco"
 #define GIB 1073741824.0
-#define MINIMO_GIB 5
+#define GB 1e9
+/* resurgo vuole almeno 5 GiB; il cursore va a GB interi (da 10^9, come --resurgo-gb), quindi parte da 6 */
+#define MINIMO (5 * GIB)
+#define MINIMO_GB 6
 #define REGISTRO "/tmp/resurgo-installa.log"
 
 /* colori del disco disegnato */
@@ -44,7 +47,7 @@ static struct {
 	JsonNode *elenco;
 	JsonObject *disco, *windows;
 	const char *modo;
-	int gib_max;
+	int gb_max;
 	gboolean scrivendo, riuscito, finito;
 	char *ultimo_errore;
 	GString *passi_fatti;
@@ -274,8 +277,8 @@ static char *cosa_ce(JsonObject *d) {
 	if (numero(d, "libero_byte") > 0) { char *l = gb(numero(d, "libero_byte")); g_string_append_printf(t, "Spazio libero: %s. ", l); g_free(l); }
 	if (!n && !numero(d, "libero_byte"))
 		g_string_append(t, !*testo_di(d, "tabella") ? "Il disco è vuoto." : "Non c'è un sistema che conosco.");
-	if (numero(d, "byte") < MINIMO_GIB * GIB) {
-		char *m = gb(MINIMO_GIB * GIB);
+	if (numero(d, "byte") < MINIMO) {
+		char *m = gb(MINIMO);
 		g_string_printf(t, "Troppo piccolo: Resurgo ha bisogno di almeno %s.", m);
 		g_free(m);
 	}
@@ -291,7 +294,8 @@ static void riempi_dischi(JsonObject *el) {
 		JsonObject *d = json_array_get_object_element(dd, k);
 		if (!strcmp(testo_di(d, "dev"), avvio)) continue;
 		char *grande = gb(numero(d, "byte"));
-		char *nome = g_strdup_printf("%s  (%s)", *testo_di(d, "modello") ? testo_di(d, "modello") : "Disco", grande);
+		char *nome = *testo_di(d, "modello") ? g_strdup_printf("%s  (%s)", testo_di(d, "modello"), grande)
+			: g_strdup_printf("Disco da %s", grande);
 		char *dice = cosa_ce(d);
 		GtkWidget *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
 		gtk_container_set_border_width(GTK_CONTAINER(testi), 6);
@@ -304,7 +308,7 @@ static void riempi_dischi(JsonObject *el) {
 		GtkWidget *r = gtk_list_box_row_new();
 		gtk_container_add(GTK_CONTAINER(r), riga);
 		g_object_set_data(G_OBJECT(r), "disco", d);
-		gboolean basta = numero(d, "byte") >= MINIMO_GIB * GIB;
+		gboolean basta = numero(d, "byte") >= MINIMO;
 		gtk_widget_set_sensitive(r, basta);
 		gtk_list_box_row_set_selectable(GTK_LIST_BOX_ROW(r), basta);
 		gtk_list_box_insert(GTK_LIST_BOX(s.dischi), r, -1);
@@ -355,22 +359,11 @@ static GtkWidget *scelta(GtkWidget *scatola, GtkWidget *gruppo, const char *tito
 }
 
 static void prepara_come(void) {
-	/* quanto si puo' togliere a windows: tiene quello che usa piu' il margine (10 GiB o il 15%) */
-	s.gib_max = 0;
+	/* quanto si puo' togliere a windows lo dice il motore (cedibili_byte, 0 se non si restringe) */
+	s.gb_max = s.windows ? (int)(numero(s.windows, "cedibili_byte") / GB) : 0;
 	const char *perche = NULL;
-	char *tmp = NULL;
-	if (s.windows) {
-		double usati = numero(s.windows, "usati_byte"), margine = MAX(10 * GIB, usati * 0.15);
-		s.gib_max = (int)((numero(s.windows, "byte") - usati - margine) / GIB);
-		if (!vero(s.windows, "ridimensionabile"))
-			perche = *testo_di(s.windows, "motivo") ? testo_di(s.windows, "motivo") : "Windows non si può restringere.";
-		else if (s.gib_max < MINIMO_GIB) {
-			char *serve_gb = gb(MINIMO_GIB * GIB + margine);
-			perche = tmp = g_strdup_printf("Su Windows c'è troppo poco spazio libero. Per fare posto a Resurgo, "
-				"Windows dovrebbe avere almeno %s liberi: cancella o sposta qualche file da Windows.", serve_gb);
-			g_free(serve_gb);
-		}
-	}
+	if (s.windows && (!vero(s.windows, "ridimensionabile") || s.gb_max < MINIMO_GB))
+		perche = *testo_di(s.windows, "motivo") ? testo_di(s.windows, "motivo") : "Windows non si può restringere.";
 	gboolean accanto = s.windows != NULL, puo_accanto = accanto && !perche;
 	gtk_widget_set_visible(s.r_accanto, accanto);
 	gtk_widget_set_visible(s.d_accanto, accanto);
@@ -382,14 +375,13 @@ static void prepara_come(void) {
 		gtk_label_set_text(GTK_LABEL(s.perche_accanto), t);
 		g_free(t);
 	}
-	g_free(tmp);
 	const char *nome = s.windows && *testo_di(s.windows, "nome") ? testo_di(s.windows, "nome") : "Windows";
 	char *t = g_strdup_printf("%s resta con i suoi programmi e i suoi file. All'accensione scegli quale dei due far partire.", nome);
 	gtk_label_set_text(GTK_LABEL(s.d_accanto), t);
 	g_free(t);
 
 	double libero = numero(s.disco, "libero_byte");
-	gboolean puo_libero = libero >= MINIMO_GIB * GIB;
+	gboolean puo_libero = libero >= MINIMO;
 	gtk_widget_set_visible(s.r_libero, puo_libero);
 	gtk_widget_set_visible(s.d_libero, puo_libero);
 	char *l = gb(libero);
@@ -412,7 +404,7 @@ static void prepara_come(void) {
 
 static void spazio_cambiato(GtkRange *r, gpointer d) {
 	(void)d;
-	double resurgo = gtk_range_get_value(r) * GIB, win = numero(s.windows, "byte"), usati = numero(s.windows, "usati_byte");
+	double resurgo = gtk_range_get_value(r) * GB, win = numero(s.windows, "byte"), usati = numero(s.windows, "usati_byte");
 	char *w = gb(win), *u = gb(usati), *dopo = gb(win - resurgo), *rg = gb(resurgo);
 	/* "ne usa 61": i GB usati senza unita', che si ripetono */
 	char *u_num = g_strndup(u, strlen(u) - 3);
@@ -438,11 +430,11 @@ static void prepara_spazio(void) {
 	barra_metti(&s.adesso, 0, tu, usati, C_WIN_USATO);
 	barra_metti(&s.adesso, 1, tl, win - usati, C_WIN_LIBERO);
 	g_free(u); g_free(l); g_free(tu); g_free(tl);
-	gtk_range_set_range(GTK_RANGE(s.cursore), MINIMO_GIB, s.gib_max);
+	gtk_range_set_range(GTK_RANGE(s.cursore), MINIMO_GB, s.gb_max);
 	gtk_scale_clear_marks(GTK_SCALE(s.cursore));
-	/* proposta: la meta' di quello che si puo' dare, almeno 20 GiB se ci stanno */
-	gtk_range_set_value(GTK_RANGE(s.cursore), MIN(s.gib_max, MAX(20, s.gib_max / 2)));
-	char *min = gb(MINIMO_GIB * GIB), *max = gb(s.gib_max * GIB), *cons = gb(20 * GIB);
+	/* proposta, come il motore: la meta' di quello che si puo' dare, almeno 20 GB se ci stanno */
+	gtk_range_set_value(GTK_RANGE(s.cursore), MIN(s.gb_max, MAX(20, s.gb_max / 2)));
+	char *min = gb(MINIMO_GB * GB), *max = gb(s.gb_max * GB), *cons = gb(20 * GB);
 	char *t = g_strdup_printf("Puoi dare a Resurgo da %s a %s. Windows tiene sempre lo spazio che usa, più un margine. "
 		"Per Resurgo consiglio almeno %s.", min, max, cons);
 	gtk_label_set_text(GTK_LABEL(s.n_limiti), t);
@@ -688,7 +680,7 @@ static void costruisci(void) {
 	gtk_box_pack_start(GTK_BOX(b), etichetta("Dopo", "nota"), FALSE, FALSE, 0);
 	s.barra_dopo = nuova_barra(&s.dopo);
 	gtk_box_pack_start(GTK_BOX(b), s.barra_dopo, FALSE, FALSE, 0);
-	s.cursore = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, MINIMO_GIB, MINIMO_GIB + 1, 1);
+	s.cursore = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, MINIMO_GB, MINIMO_GB + 1, 1);
 	gtk_scale_set_draw_value(GTK_SCALE(s.cursore), FALSE);
 	gtk_range_set_increments(GTK_RANGE(s.cursore), 1, 5);
 	g_signal_connect(s.cursore, "value-changed", G_CALLBACK(spazio_cambiato), NULL);
