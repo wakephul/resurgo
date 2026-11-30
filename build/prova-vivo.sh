@@ -6,7 +6,8 @@
 #   file: un disco "come windows", una partizione ntfs con Resurgo/sistema.img, kernel e initramfs, e grub
 #         nell'mbr che parte con resurgo.vivo=file:<uuid>:/Resurgo/sistema.img
 #   rete: un bridge con un router finto (dnsmasq che da' solo gli indirizzi), il server con resurgo dal suo disco
-#         che accende resurgo-condividi, e un pc che parte dalla rete (FIRMWARE=uefi per l'uefi), installa
+#         che accende resurgo-condividi, e un pc che parte dalla rete (FIRMWARE=uefi per l'uefi, ma
+#         l'ovmf di alpine non parte dalla rete), installa
 #         resurgo sul suo disco vuoto e poi riparte da li'
 # lascia in /out: vivo-<modo>[-server].log (seriali), schermo-vivo-<modo>-*.png (foto chieste con "MISURA scatta")
 set -eu
