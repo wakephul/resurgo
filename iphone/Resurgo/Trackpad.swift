@@ -121,8 +121,13 @@ final class Trackpad: UIViewController, UITextFieldDelegate {
 	}
 
 	@objc private func clic() {
-		scrivania.clic()
-		if scrivania.scriviIndirizzo { tastiera() }
+		// la tastiera del telefono si apre da sola su un campo di testo e si chiude altrove. con una
+		// tastiera bluetooth quella del telefono non compare, ma i tasti arrivano lo stesso al campo
+		scrivania.clic { [weak self] scrive in
+			guard let self else { return }
+			if scrive { if !self.campo.isFirstResponder { self.campo.becomeFirstResponder() } }
+			else if self.campo.isFirstResponder { self.campo.resignFirstResponder(); self.becomeFirstResponder() }
+		}
 	}
 
 	@objc private func indietro() { scrivania.indietroNellaStoria() }

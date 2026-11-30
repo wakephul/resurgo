@@ -97,20 +97,24 @@ final class Scrivania: UIViewController, WKNavigationDelegate {
 		puntatore.frame.origin = punta
 	}
 
-	func clic() {
+	/// il clic; `scrittura` dice se dopo il clic si scrive da qualche parte (un campo della pagina o
+	/// l'indirizzo), cosi' il telefono apre o chiude la sua tastiera
+	func clic(scrittura: @escaping (Bool) -> Void) {
 		if barra.frame.contains(punta) {
-			if punta.x < indirizzo.frame.minX { esciIndirizzo(); web.goBack(); return }
+			if punta.x < indirizzo.frame.minX { esciIndirizzo(); web.goBack(); scrittura(false); return }
 			scriviIndirizzo = true
 			testoIndirizzo = ""
 			mostraIndirizzo()
+			scrittura(true)
 			return
 		}
 		esciIndirizzo()
 		if striscia.frame.contains(punta) {
 			if punta.x < 60 { casa() }
+			scrittura(false)
 			return
 		}
-		guard web.frame.contains(punta) else { return }
+		guard web.frame.contains(punta) else { scrittura(false); return }
 		// il clic nella pagina: nelle coordinate css della pagina, sull'elemento sotto la punta
 		let p = CGPoint(x: punta.x - web.frame.minX, y: punta.y - web.frame.minY)
 		web.callAsyncJavaScript("""
@@ -124,7 +128,11 @@ final class Scrivania: UIViewController, WKNavigationDelegate {
 			e.dispatchEvent(new PointerEvent('pointerup', o));
 			e.dispatchEvent(new MouseEvent('mouseup', o));
 			e.click();
-			""", arguments: ["px": p.x, "py": p.y, "larghezza": web.bounds.width], in: nil, in: .page) { _ in }
+			const a = document.activeElement;
+			return !!a && (a.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName));
+			""", arguments: ["px": p.x, "py": p.y, "larghezza": web.bounds.width], in: nil, in: .page) { r in
+			if case .success(let v) = r { scrittura((v as? Bool) == true) } else { scrittura(false) }
+		}
 	}
 
 	func scorri(_ dx: CGFloat, _ dy: CGFloat) {

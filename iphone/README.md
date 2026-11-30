@@ -10,6 +10,7 @@ Dentro non c'è Linux. Su iPhone non si può virtualizzare, ed emulare Resurgo s
 - un tocco clicca;
 - due dita scorrono la pagina;
 - clic sulla barra dell'indirizzo: si scrive un indirizzo o una ricerca, poi invio;
+- clic su un campo di testo della pagina: la tastiera del telefono si apre da sola, e si chiude cliccando altrove. Con una tastiera Bluetooth si scrive e basta;
 - Indietro, Tastiera e Home sono i tre pulsanti sotto. La r in basso a sinistra sul monitor torna alla Home.
 
 Senza monitor il desktop si vede in piccolo sopra il trackpad, così si può provare anche senza cavo.
@@ -55,4 +56,6 @@ Il 27/11/2026 ho fatto girare Resurgo ARM in QEMU sul Mac (M5), con il JIT, cio�
 - tasto destro, trascinare, selezionare il testo;
 - più finestre o schede;
 - le app web si possono aggiungere solo cambiando il codice;
-- non l'ho ancora provato su un iPhone vero con un monitor vero.
+- non l'ho ancora provato su un iPhone vero con un monitor vero. Nel simulatore, col monitor esterno a 1920×1080, funzionano puntatore, clic, barra dell'indirizzo, scrittura nei campi delle pagine, invio e scorrimento.
+
+![Il monitor esterno nel simulatore: Wikipedia su Roma, con la ricerca "colosseo" scritta dal telefono](../docs/foto/iphone-monitor.png)
