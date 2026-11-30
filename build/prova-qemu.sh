@@ -59,8 +59,14 @@ if [ -n "${RISOLUZIONE:-}" ]; then VIDEO="$VIDEO,xres=${RISOLUZIONE%x*},yres=${R
 cp "$IMG" /tmp/disco.img
 # un disco da 4 GB, come la chiavetta piu' piccola: al primo avvio resurgo allarga i dati fino alla fine
 [ "$(stat -c %s /tmp/disco.img)" -lt 4294967296 ] && truncate -s 4G /tmp/disco.img
+# DISCO=usb: il disco attaccato come chiavetta usb (per provare le cose che si vedono solo dal vivo)
+DISCO_QEMU="-drive file=/tmp/disco.img,format=raw,if=virtio"
+if [ "${DISCO:-}" = usb ]; then
+	case $ARCH in x86|x86_64) DISCO_QEMU="-device qemu-xhci" ;; *) DISCO_QEMU="" ;; esac
+	DISCO_QEMU="$DISCO_QEMU -drive file=/tmp/disco.img,format=raw,if=none,id=chiavetta -device usb-storage,drive=chiavetta,bootindex=0"
+fi
 $QEMU $ACC $MACCHINA -m ${RAM:-1024} -smp 2 \
-	-drive file=/tmp/disco.img,format=raw,if=virtio \
+	$DISCO_QEMU \
 	-device $VIDEO -display none \
 	-nic user,model=virtio-net-pci \
 	-serial file:/out/avvio-$ARCH$SIGLA.log \

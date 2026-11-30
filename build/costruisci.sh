@@ -241,6 +241,8 @@ if [ -n "$PROVA" ]; then
 		(cd "$R" && find usr/lib usr/bin usr/libexec lib -type f -size +0 | sort | xargs md5sum) > "$LAVORO/impronte"
 		install -Dm644 "$LAVORO/impronte" "$R/usr/share/resurgo/impronte"
 	fi
+	# PROVA=installa: il motore finto dell'installatore, che non tocca i dischi
+	if [ "$PROVA" = installa ]; then install -m755 "$QUI/prova/motore-finto" "$R/usr/local/bin/motore-finto"; fi
 	if [ -f "$QUI/prova/$PROVA.pacchetti" ]; then apk --root "$R" --arch "$ARCH" add --no-cache -q $(cat "$QUI/prova/$PROVA.pacchetti"); fi
 	if [ -f "$QUI/prova/misura-$PROVA" ]; then
 		install -m755 "$QUI/prova/misura-$PROVA" "$R/usr/local/bin/misura"

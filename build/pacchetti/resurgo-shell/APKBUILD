@@ -2,26 +2,26 @@
 # il sorgente sta in shell/ nella radice del progetto; compila-pacchetto.sh lo copia in sorgente/.
 pkgname=resurgo-shell
 pkgver=0.1
-pkgrel=10
+pkgrel=11
 pkgdesc="pannello, menu, impostazioni e tema di resurgo"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64 armv7 riscv64"
 license="GPL-3.0-or-later"
-depends="gtk+3.0 gtk-layer-shell font-noto adwaita-icon-theme librsvg doas wlr-randr labwc foot pcmanfm swaybg"
-makedepends="gtk+3.0-dev gtk-layer-shell-dev"
+depends="gtk+3.0 gtk-layer-shell font-noto adwaita-icon-theme librsvg doas wlr-randr labwc foot pcmanfm swaybg json-glib"
+makedepends="gtk+3.0-dev gtk-layer-shell-dev json-glib-dev"
 builddir="$srcdir"
 options="!check"
 
 build() {
 	local s="$startdir/sorgente"
-	for p in pannello impostazioni benvenuto; do
-		${CC:-gcc} $CFLAGS -Wall -o resurgo-$p "$s/$p.c" $(pkg-config --cflags --libs gtk+-3.0 gtk-layer-shell-0) $LDFLAGS
+	for p in pannello impostazioni benvenuto installa; do
+		${CC:-gcc} $CFLAGS -Wall -o resurgo-$p "$s/$p.c" $(pkg-config --cflags --libs gtk+-3.0 gtk-layer-shell-0 json-glib-1.0) $LDFLAGS
 	done
 }
 
 package() {
 	local s="$startdir/sorgente"
-	for p in pannello impostazioni benvenuto; do install -Dm755 resurgo-$p "$pkgdir"/usr/bin/resurgo-$p; done
+	for p in pannello impostazioni benvenuto installa; do install -Dm755 resurgo-$p "$pkgdir"/usr/bin/resurgo-$p; done
 	install -Dm644 "$s"/tema/gtk-3.0/gtk.css "$pkgdir"/usr/share/themes/Resurgo/gtk-3.0/gtk.css
 	install -Dm644 "$s"/tema/openbox-3/themerc "$pkgdir"/usr/share/themes/Resurgo/openbox-3/themerc
 	for f in rc.xml menu.xml autostart environment; do install -Dm644 "$s"/labwc/$f "$pkgdir"/etc/xdg/labwc/$f; done

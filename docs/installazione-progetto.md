@@ -106,6 +106,21 @@ ERRORE Windows non si è ristretto: è ancora tutto com'era.
 
 Esce con 0 se è andata. Ogni ERRORE dice anche in che stato è rimasto il disco. Prima di scrivere qualsiasi cosa il motore rifà i controlli del piano.
 
+## La finestra: `resurgo-installa`
+
+Sta in `shell/installa.c`, nel pacchetto resurgo-shell. Pagine: dove (i dischi, senza `disco_di_avvio`), come (accanto, libero, tutto), spazio (solo accanto), documenti (solo se Windows ha utenti con documenti), riepilogo (i `passi` del piano), avanzamento, fine. Da tastiera: Alt+A avanti, Alt+D indietro, Alt+I installa, frecce sul cursore dello spazio.
+
+Cose decise scrivendola, che il motore deve rispettare:
+
+- `--resurgo-gb N` è in GiB (come nell'esempio sopra: 60 GiB = 64424509440 byte). La finestra mostra sempre GB da 10^9, come le etichette dei dischi, con una cifra dopo la virgola sotto i 10 GB.
+- I limiti del cursore la finestra li calcola da sola dall'elenco: da 5 GiB fino a `byte - usati_byte - margine` di Windows, col margine qui sopra. Poi chiede il piano: se il piano dice `"ok": false`, mostra `motivo` in rosso e Installa resta spento.
+- `motivo` (di un sistema e del piano) viene mostrato così com'è: deve dire anche cosa fare, per esempio "Accendi Windows e spegnilo tenendo premuto Maiusc mentre clicchi Arresta".
+- La riga `FATTO` viene mostrata così com'è: deve dire cosa fare dopo (dalla chiavetta "Togli la chiavetta e riavvia", dalla rete o da Windows qualcos'altro).
+- Una riga `ERRORE` vale come esito anche se il motore poi esce con 0; senza `FATTO` né `ERRORE`, o con un'uscita diversa da 0, la finestra dice che l'installazione non è riuscita. Tutte le righe del motore finiscono in `/tmp/resurgo-installa.log`.
+- La finestra chiama `doas -n /usr/sbin/resurgo-installa-disco` (regola in `shell/doas-resurgo.conf`, senza password e con qualsiasi argomento). L'utente non ha password nemmeno sul sistema installato: il motore deve rifiutare `installa` quando `dal_vivo` è `installato`, e scrivere solo sul disco indicato, mai su quello da cui gira.
+- La voce di menu "Installa Resurgo" e il pulsante nel benvenuto compaiono solo dal vivo: `resurgo.vivo=` nella riga del kernel, oppure `/` su un disco usb o rimovibile (`shell/dal-vivo.h`; `RESURGO_DAL_VIVO=1` o `0` lo forza). Con `resurgo.vivo=` la finestra parte da sola al posto del benvenuto (`shell/labwc/autostart`).
+- `RESURGO_MOTORE=percorso` fa usare un altro motore, senza doas. Il motore finto per le prove è `build/prova/motore-finto` (casi `MOTORE_CASO=win7|ibernato|vuoto|piccolo`), la prova è `PROVA=installa` con `DISCO=usb` in `prova-qemu.sh`.
+
 ## Resurgo che gira da un file o dalla rete
 
 L'initramfs di Resurgo sa far partire il sistema anche da:
