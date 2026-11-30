@@ -40,7 +40,7 @@
 		e.preventDefault();
 		var t = document.getElementById('testo').value.trim();
 		if (!t) return;
-		location.href = /^[a-z]+:\/\//i.test(t) ? t
+		location.href = /^https?:\/\//i.test(t) ? t
 			: t.indexOf('.') > 0 && t.indexOf(' ') < 0 ? 'https://' + t
 			: 'https://duckduckgo.com/?q=' + encodeURIComponent(t);
 	};

@@ -55,6 +55,8 @@ static char *leggi(const char *percorso) {
 
 static GDesktopAppInfo *info_di(const char *app) {
 	if (!app || !*app) return NULL;
+	/* app_id lo sceglie la finestra stessa: niente percorsi */
+	if (strchr(app, '/') || strchr(app, '\\') || strstr(app, "..")) return NULL;
 	for (guint k = 0; k < G_N_ELEMENTS(fissati); k++)
 		if (!strcmp(app, fissati[k].app)) return g_desktop_app_info_new(fissati[k].desktop);
 	char *id = g_strconcat(app, ".desktop", NULL);
