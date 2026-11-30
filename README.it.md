@@ -80,7 +80,7 @@ Fatte, in macchina virtuale (i numeri sono in `docs/`):
 2. Favilla: a 32 bit JavaScript non ha il JIT, una scheda costa da 40 a 140 MB
 3. Mantice: con sei siti a 512 MB carica tutto, senza si blocca per minuti
 4. Aggiornamenti A/B firmati: con la corrente staccata a metà riparte la versione di prima
-5. Pannello, menu, impostazioni, benvenuto e tema, provati a 1024×600
+5. Pannello, menu, impostazioni, benvenuto e tema, provati a 1024×600; al primo avvio si sceglie il desktop come Windows o come Mac, e il computer completo o solo internet (foto in `docs/foto/shell-*.png`)
 6. Ventole, temperatura e batteria in Mantice; armv7 parte fino al desktop
 7. Sistema completo e compresso: browser, file, sfondo, italiano, i dati su tutto il disco, e il sistema sta in 394 MB a 64 bit e 328 a 32 bit
 

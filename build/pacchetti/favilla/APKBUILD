@@ -3,7 +3,7 @@
 # le liste di blocco si scaricano e si convertono al momento della compilazione.
 pkgname=favilla
 pkgver=0.1
-pkgrel=5
+pkgrel=6
 pkgdesc="browser leggero di resurgo, con blocco della pubblicita'"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64"
@@ -11,7 +11,7 @@ license="GPL-3.0-or-later"
 # senza i plugin di base di gstreamer webkit va in crash alla prima pagina con un video
 depends="webkit2gtk-4.1 gst-plugins-base gst-plugins-good"
 makedepends="gtk+3.0-dev webkit2gtk-4.1-dev python3 curl"
-source="favilla.c converti.py prova-filtro.c"
+source="favilla.c converti.py prova-filtro.c nuova.html"
 builddir="$srcdir"
 options="!check net"
 
@@ -36,6 +36,7 @@ build() {
 package() {
 	install -Dm755 favilla "$pkgdir"/usr/bin/favilla
 	install -Dm644 blocco.json "$pkgdir"/usr/share/favilla/blocco.json
+	install -Dm644 nuova.html "$pkgdir"/usr/share/favilla/nuova.html
 	install -Dm644 filtri/ContentRuleList-resurgo "$pkgdir"/usr/share/favilla/filtri/ContentRuleList-resurgo
 	install -Dm644 dns-blocco.conf "$pkgdir"/usr/share/favilla/dns-blocco.conf
 }

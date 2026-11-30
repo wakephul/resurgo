@@ -100,7 +100,7 @@ fatte=0; premuti=0; t=0
 while [ "$t" -lt "$ATTESA" ]; do
 	sleep 1; t=$((t + 1))
 	for s in ${SCATTI:-}; do [ "${s%%:*}" = "$t" ] && foto "${s#*:}"; done
-	gruppi=$(grep -a "MISURA tasti " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA tasti //' | tr -dc 'a-z0-9 \n-')
+	gruppi=$(grep -a "MISURA tasti " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA tasti //' | tr -dc 'a-z0-9_ \n-')
 	n=$(printf '%s\n' "$gruppi" | grep -c . || true)
 	while [ "$premuti" -lt "$n" ]; do premuti=$((premuti + 1)); tasti "$(printf '%s\n' "$gruppi" | sed -n "${premuti}p")"; done
 	richieste=$(grep -a "MISURA scatta " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA scatta //' | tr -dc 'a-z0-9-\n')

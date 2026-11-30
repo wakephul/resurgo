@@ -1,15 +1,18 @@
 /*
  * resurgo-impostazioni: prima versione, solo da leggere.
- * pagine: questo computer (versione e rapporto di mantice), rete, privacy, aggiornamenti, schermo,
+ * pagine: questo computer (versione e regolazioni di mantice), aspetto, rete, privacy, aggiornamenti, schermo,
  * altri computer (condividere resurgo in rete per installarlo), informazioni.
  * le cose da cambiare arriveranno pagina per pagina, ognuna con il suo controllo dei permessi.
  * la prima e' il wi-fi, nella pagina rete: parla con iwd sul bus di sistema (l'utente e' nel gruppo netdev).
+ * aspetto: stile (windows o mac) e modo (completo o solo internet), si applicano subito (aspetto.h).
+ * questo computer: le regolazioni di mantice, area per area, con un interruttore per spegnerle (via doas).
  */
 #include <gtk/gtk.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <arpa/inet.h>
 #include <string.h>
+#include "aspetto.h"
 
 static char *leggi(const char *percorso) {
 	char *testo = NULL;
@@ -67,15 +70,112 @@ static void testo(GtkWidget *pagina, const char *contenuto) {
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(pagina), "scatola")), l, FALSE, FALSE, 0);
 }
 
+#define FATTO "/var/lib/mantice/fatto"
+#define DISATTIVATI "/var/lib/mantice/disattivati"
+
+static const struct { const char *area, *nome; } aree[] = {
+	{"memoria", "Memoria"},
+	{"processore", "Processore"},
+	{"disco", "Disco"},
+	{"grafica", "Grafica"},
+	{"batteria", "Batteria"},
+	{"ventole", "Ventole e temperatura"},
+};
+
+static gboolean disattivata(const char *area) {
+	char *elenco = NULL;
+	gboolean si = FALSE;
+	if (g_file_get_contents(DISATTIVATI, &elenco, NULL, NULL)) {
+		char **righe = g_strsplit(elenco, "\n", -1);
+		for (int k = 0; righe[k]; k++) if (!strcmp(g_strstrip(righe[k]), area)) si = TRUE;
+		g_strfreev(righe);
+		g_free(elenco);
+	}
+	return si;
+}
+
+static GtkWidget *avviso_mantice;
+
+/* il file e' di root: si passa da doas, con una regola per ogni comando esatto (shell/doas-resurgo.conf) */
+static gboolean regolazione(GtkSwitch *interruttore, gboolean acceso, gpointer area) {
+	char *argv[] = {"doas", "-n", "/usr/bin/mantice", acceso ? "riattiva" : "disattiva", area, NULL};
+	int stato = 0;
+	gboolean partito = g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL
+		| G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL, &stato, NULL);
+	if (!partito || !g_spawn_check_wait_status(stato, NULL)) {
+		gtk_label_set_text(GTK_LABEL(avviso_mantice), "Non sono riuscito a salvare la scelta: resta com'era.");
+		gtk_widget_show(avviso_mantice);
+		return TRUE; /* l'interruttore resta com'era */
+	}
+	gtk_widget_hide(avviso_mantice);
+	gtk_switch_set_state(interruttore, acceso);
+	return TRUE;
+}
+
+/* la versione, poi cosa ha regolato mantice, area per area: ogni regolazione si spegne dal prossimo avvio */
 static GtkWidget *computer(void) {
 	GtkWidget *g, *p = nuova_pagina("Questo computer", &g);
 	char *versione = leggi("/etc/resurgo-versione");
 	char *v = g_strdup_printf("Resurgo %s", versione ? versione : "?");
 	riga(g, "Sistema", v);
 	g_free(v); g_free(versione);
-	char *rapporto = esegui("mantice mostra");
-	testo(p, rapporto && *rapporto ? rapporto : "Mantice non ha ancora scritto il suo rapporto.");
-	g_free(rapporto);
+	testo(p, "Resurgo ha guardato questo computer e l'ha regolato. Se una regolazione non ti va, "
+		"spegnila: vale dal prossimo avvio.");
+
+	char *fatto = NULL;
+	g_file_get_contents(FATTO, &fatto, NULL, NULL);
+	char **righe = g_strsplit(fatto ? fatto : "", "\n", -1);
+	GtkWidget *elenco = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(elenco), GTK_SELECTION_NONE);
+	for (guint k = 0; k < G_N_ELEMENTS(aree); k++) {
+		/* le righe del rapporto di questa area */
+		GString *dettagli = g_string_new("");
+		for (int j = 0; righe[j]; j++) {
+			char **parti = g_strsplit(righe[j], "\t", 2);
+			if (parti[0] && parti[1] && !strcmp(parti[0], aree[k].area))
+				g_string_append_printf(dettagli, "%s%s", dettagli->len ? "\n" : "", parti[1]);
+			g_strfreev(parti);
+		}
+		GtkWidget *r = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
+		gtk_container_set_border_width(GTK_CONTAINER(r), 6);
+		GtkWidget *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+		GtkWidget *nome = gtk_label_new(aree[k].nome);
+		gtk_label_set_xalign(GTK_LABEL(nome), 0);
+		GtkWidget *cosa = gtk_label_new(dettagli->len ? dettagli->str : "niente da regolare su questo computer");
+		gtk_style_context_add_class(gtk_widget_get_style_context(cosa), "nota");
+		gtk_label_set_xalign(GTK_LABEL(cosa), 0);
+		gtk_label_set_line_wrap(GTK_LABEL(cosa), TRUE);
+		gtk_label_set_max_width_chars(GTK_LABEL(cosa), 52);
+		gtk_box_pack_start(GTK_BOX(testi), nome, FALSE, FALSE, 0);
+		gtk_box_pack_start(GTK_BOX(testi), cosa, FALSE, FALSE, 0);
+		GtkWidget *interruttore = gtk_switch_new();
+		gtk_switch_set_active(GTK_SWITCH(interruttore), !disattivata(aree[k].area));
+		gtk_widget_set_valign(interruttore, GTK_ALIGN_CENTER);
+		g_signal_connect(interruttore, "state-set", G_CALLBACK(regolazione), (gpointer)aree[k].area);
+		gtk_box_pack_start(GTK_BOX(r), testi, TRUE, TRUE, 0);
+		gtk_box_pack_end(GTK_BOX(r), interruttore, FALSE, FALSE, 0);
+		gtk_list_box_insert(GTK_LIST_BOX(elenco), r, -1);
+		g_string_free(dettagli, TRUE);
+	}
+	g_strfreev(righe);
+	g_free(fatto);
+	GtkWidget *scatola = g_object_get_data(G_OBJECT(p), "scatola");
+	gtk_box_pack_start(GTK_BOX(scatola), elenco, FALSE, FALSE, 0);
+	avviso_mantice = gtk_label_new("");
+	gtk_label_set_xalign(GTK_LABEL(avviso_mantice), 0);
+	gtk_style_context_add_class(gtk_widget_get_style_context(avviso_mantice), "pericolo");
+	gtk_widget_set_no_show_all(avviso_mantice, TRUE);
+	gtk_box_pack_start(GTK_BOX(scatola), avviso_mantice, FALSE, FALSE, 0);
+	return p;
+}
+
+/* stile e modo, come nel benvenuto: qui ogni clic si applica subito */
+static GtkWidget *aspetto(void) {
+	GtkWidget *g, *p = nuova_pagina("Aspetto", &g);
+	GtkWidget *d = aspetto_domande(TRUE);
+	gtk_widget_set_size_request(d, 480, -1);
+	gtk_widget_set_halign(d, GTK_ALIGN_START);
+	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), d, FALSE, FALSE, 0);
 	return p;
 }
 
@@ -646,6 +746,7 @@ int main(int argc, char **argv) {
 	GtkWidget *pile = gtk_stack_new();
 	gtk_stack_set_transition_type(GTK_STACK(pile), GTK_STACK_TRANSITION_TYPE_NONE);
 	gtk_stack_add_titled(GTK_STACK(pile), computer(), "computer", "Questo computer");
+	gtk_stack_add_titled(GTK_STACK(pile), aspetto(), "aspetto", "Aspetto");
 	gtk_stack_add_titled(GTK_STACK(pile), rete(), "rete", "Rete");
 	gtk_stack_add_titled(GTK_STACK(pile), privacy(), "privacy", "Privacy");
 	gtk_stack_add_titled(GTK_STACK(pile), aggiornamenti(), "aggiornamenti", "Aggiornamenti");

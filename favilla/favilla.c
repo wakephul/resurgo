@@ -8,6 +8,9 @@
  *                                          (al massimo 60 s) e scrive i risultati su stdout
  *   favilla --senza-blocco ...             senza filtro dei contenuti
  *   favilla --con-media ...                con il video dentro la pagina (spento di default)
+ *   favilla --grande ...                   finestra a tutto schermo (modo "solo internet" di resurgo)
+ *
+ * senza indirizzi la scheda nuova apre /usr/share/favilla/nuova.html: ricerca e le app web (siti).
  *
  * schede addormentate: oltre il limite scritto da mantice in /run/mantice/favilla (schede_attive=N,
  * 0 = nessun limite) la scheda usata meno di recente si chiude, ricordando l'indirizzo, e si
@@ -24,6 +27,9 @@
 #define FILTRO_JSON "/usr/share/favilla/blocco.json"
 #define FILTRO_PRONTO "/usr/share/favilla/filtri" /* compilato gia' nel pacchetto */
 #define FILTRO_ID "resurgo"
+/* la pagina della nuova scheda: ricerca e le app web (siti) piu' usate */
+#define NUOVA_SCHEDA "file:///usr/share/favilla/nuova.html"
+#define CERCA "https://duckduckgo.com/?q="
 
 typedef struct {
 	WebKitWebView *vista;      /* NULL quando la scheda dorme */
@@ -44,7 +50,7 @@ static WebKitUserContentFilter *filtro;
 static GPtrArray *schede;
 /* il video dentro la pagina e' spento di default: fa cadere webkit su siti come repubblica.it e sulle
  * macchine vecchie costa troppo. i video andranno aperti in mpv con la decodifica hardware. */
-static int misura, scadenza, senza_blocco, senza_media = 1;
+static int misura, scadenza, senza_blocco, senza_media = 1, grande;
 static int schede_attive; /* 0 = nessun limite */
 static gint64 avvio;
 
@@ -131,6 +137,11 @@ static void controlla_fine(void) {
 
 static void controlla_sonno(void);
 
+/* nella barra l'indirizzo della pagina; per la nuova scheda niente, si vede "Cerca o scrivi un indirizzo" */
+static void mostra_indirizzo(const char *uri) {
+	gtk_entry_set_text(GTK_ENTRY(indirizzo), uri && strcmp(uri, NUOVA_SCHEDA) ? uri : "");
+}
+
 static void caricamento(WebKitWebView *v, WebKitLoadEvent evento, gpointer dati) {
 	Scheda *s = dati;
 	if (evento == WEBKIT_LOAD_STARTED) s->inizio = g_get_monotonic_time();
@@ -139,7 +150,7 @@ static void caricamento(WebKitWebView *v, WebKitLoadEvent evento, gpointer dati)
 		s->secondi = (g_get_monotonic_time() - s->inizio) / 1e6;
 		controlla_fine();
 	}
-	if (v == vista_corrente()) gtk_entry_set_text(GTK_ENTRY(indirizzo), webkit_web_view_get_uri(v) ? webkit_web_view_get_uri(v) : "");
+	if (v == vista_corrente()) mostra_indirizzo(webkit_web_view_get_uri(v));
 	if (evento == WEBKIT_LOAD_FINISHED) controlla_sonno();
 }
 
@@ -187,7 +198,7 @@ static void crea_vista(Scheda *s) {
 	g_list_free(figli);
 	gtk_box_pack_start(GTK_BOX(s->contenitore), GTK_WIDGET(v), TRUE, TRUE, 0);
 	gtk_widget_show_all(s->contenitore);
-	if (s->url) webkit_web_view_load_uri(v, s->url);
+	webkit_web_view_load_uri(v, s->url ? s->url : NUOVA_SCHEDA);
 }
 
 /* chiude la vista (e il suo processo, con la memoria) e lascia una scritta al suo posto */
@@ -242,7 +253,7 @@ static void scheda_scelta(GtkNotebook *q, GtkWidget *pagina, guint n, gpointer d
 	if (!s) return;
 	s->uso = g_get_monotonic_time();
 	if (!s->vista) crea_vista(s);
-	gtk_entry_set_text(GTK_ENTRY(indirizzo), s->url ? s->url : "");
+	mostra_indirizzo(s->url);
 	controlla_sonno();
 }
 
@@ -256,6 +267,7 @@ static WebKitWebView *nuova_scheda(const char *url) {
 
 	s->etichetta = gtk_label_new("Nuova scheda");
 	gtk_label_set_max_width_chars(GTK_LABEL(s->etichetta), 24);
+	gtk_label_set_width_chars(GTK_LABEL(s->etichetta), 12);
 	gtk_label_set_ellipsize(GTK_LABEL(s->etichetta), PANGO_ELLIPSIZE_END);
 	/* aggiungere la prima scheda la sceglie subito, e scheda_scelta crea gia' la vista: niente doppioni */
 	gtk_notebook_append_page(GTK_NOTEBOOK(quaderno), s->contenitore, s->etichetta);
@@ -269,12 +281,29 @@ static void vai(GtkEntry *e, gpointer dati) {
 	char *schema = g_uri_parse_scheme(testo);
 	int noto = schema && (!g_ascii_strcasecmp(schema, "http") || !g_ascii_strcasecmp(schema, "https")
 		|| !g_ascii_strcasecmp(schema, "file") || !g_ascii_strcasecmp(schema, "about"));
-	char *url = noto ? g_strdup(testo) : g_strconcat("https://", testo, NULL);
+	/* senza punto o con spazi non e' un indirizzo: si cerca */
+	char *chiave = g_uri_escape_string(testo, NULL, TRUE);
+	char *url = noto ? g_strdup(testo) : !strchr(testo, '.') || strchr(testo, ' ') ? g_strconcat(CERCA, chiave, NULL)
+		: g_strconcat("https://", testo, NULL);
+	g_free(chiave);
 	g_free(schema);
 	g_free(testo);
 	WebKitWebView *v = vista_corrente();
 	if (v) webkit_web_view_load_uri(v, url); else nuova_scheda(url);
 	g_free(url);
+}
+
+/* "+" e ctrl+t: una scheda nuova, gia' davanti */
+static void scheda_vuota(void) {
+	nuova_scheda(NULL);
+	gtk_notebook_set_current_page(GTK_NOTEBOOK(quaderno), -1);
+	gtk_widget_grab_focus(indirizzo);
+}
+
+static gboolean tasto(GtkWidget *w, GdkEventKey *ev, gpointer dati) {
+	(void)w; (void)dati;
+	if ((ev->state & GDK_CONTROL_MASK) && (ev->keyval == GDK_KEY_t || ev->keyval == GDK_KEY_T)) { scheda_vuota(); return TRUE; }
+	return FALSE;
 }
 
 static void apri_schede(char **urls) {
@@ -343,6 +372,7 @@ int main(int argc, char **argv) {
 		if (!strcmp(argv[i], "--misura") && i + 1 < argc) { misura = 1; scadenza = atoi(argv[++i]); }
 		else if (!strcmp(argv[i], "--senza-blocco")) senza_blocco = 1;
 		else if (!strcmp(argv[i], "--con-media")) senza_media = 0;
+		else if (!strcmp(argv[i], "--grande")) grande = 1;
 		else break;
 	}
 	char **urls = argv + i;
@@ -361,14 +391,22 @@ int main(int argc, char **argv) {
 	gtk_window_set_title(GTK_WINDOW(finestra), "Favilla");
 	gtk_window_set_default_size(GTK_WINDOW(finestra), 1024, 700);
 	g_signal_connect(finestra, "destroy", G_CALLBACK(gtk_main_quit), NULL);
+	g_signal_connect(finestra, "key-press-event", G_CALLBACK(tasto), NULL);
+	if (grande) gtk_window_maximize(GTK_WINDOW(finestra));
 
 	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	indirizzo = gtk_entry_new();
-	gtk_entry_set_placeholder_text(GTK_ENTRY(indirizzo), "Indirizzo o ricerca");
+	gtk_entry_set_placeholder_text(GTK_ENTRY(indirizzo), "Cerca o scrivi un indirizzo");
 	g_signal_connect(indirizzo, "activate", G_CALLBACK(vai), NULL);
 	quaderno = gtk_notebook_new();
 	gtk_notebook_set_scrollable(GTK_NOTEBOOK(quaderno), TRUE);
 	g_signal_connect(quaderno, "switch-page", G_CALLBACK(scheda_scelta), NULL);
+	GtkWidget *piu = gtk_button_new_from_icon_name("list-add-symbolic", GTK_ICON_SIZE_BUTTON);
+	gtk_button_set_relief(GTK_BUTTON(piu), GTK_RELIEF_NONE);
+	gtk_widget_set_tooltip_text(piu, "Nuova scheda (Ctrl+T)");
+	g_signal_connect_swapped(piu, "clicked", G_CALLBACK(scheda_vuota), NULL);
+	gtk_notebook_set_action_widget(GTK_NOTEBOOK(quaderno), piu, GTK_PACK_END);
+	gtk_widget_show(piu);
 	gtk_box_pack_start(GTK_BOX(scatola), indirizzo, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(scatola), quaderno, TRUE, TRUE, 0);
 	gtk_container_add(GTK_CONTAINER(finestra), scatola);

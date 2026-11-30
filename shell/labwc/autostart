@@ -1,5 +1,6 @@
 # lo sfondo: un colore pieno, niente immagine da caricare
 swaybg -c "#5A6B70" &
-resurgo-pannello &
+# il pannello (e favilla nel modo solo internet), con lo stile scelto
+resurgo-aspetto &
 # partito da un file (programma per windows) o dalla rete: si e' qui per installare, si apre l'installatore
 if grep -q 'resurgo.vivo=' /proc/cmdline; then resurgo-installa & else resurgo-benvenuto & fi

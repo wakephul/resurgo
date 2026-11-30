@@ -3,7 +3,7 @@ border.width: 1
 padding.height: 4
 window.active.border.color: #DCDCDC
 window.inactive.border.color: #DCDCDC
-window.active.title.bg.color: #F2F2F2
+window.active.title.bg.color: #F3F3F3
 window.inactive.title.bg.color: #FFFFFF
 window.active.label.text.color: #141414
 window.inactive.label.text.color: #5E5E5E

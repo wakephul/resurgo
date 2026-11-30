@@ -1,0 +1,66 @@
+#!/bin/sh
+# prova dell'aspetto (stile windows o mac, modo completo o solo internet): una foto per ognuno.
+# le foto le fa prova-qemu.sh quando legge "MISURA scatta NOME", i tasti con "MISURA tasti ...".
+SER=$(cat /etc/resurgo-seriale)
+scrivi() { echo "MISURA $*" > "$SER"; }
+scatta() { sleep 3; scrivi "scatta $1"; sleep 3; }
+quanti() { pgrep -f "^$1" | wc -l; }
+sleep 15
+scatta primo-avvio
+pkill -f resurgo-benvenuto
+RESURGO_DAL_VIVO=1 resurgo-benvenuto --sempre & scatta primo-avvio-chiavetta
+pkill -f resurgo-benvenuto
+
+# windows: favilla e file aperti, poi il menu
+favilla & sleep 16
+pcmanfm & sleep 4
+scatta windows
+pkill -USR1 -f resurgo-pannello
+scatta windows-menu
+pkill -USR1 -f resurgo-pannello
+# super+spazio apre il menu con la ricerca, super+q chiude la finestra attiva (file)
+scrivi "tasti meta_l-spc"
+sleep 2
+scrivi "tasti f a v"
+scatta windows-ricerca
+scrivi "tasti esc"
+sleep 1
+scrivi "tasti meta_l-q"
+sleep 3
+scrivi "super_q file_aperti=$(quanti pcmanfm) (deve essere 0)"
+pcmanfm & sleep 4
+
+# mac: barra in alto, dock in basso, pulsanti delle finestre a sinistra
+resurgo-aspetto mac completo
+sleep 5
+scatta mac
+scrivi "aspetto [$(tr '\n' ' ' < ~/.config/resurgo/aspetto)] layout=[$(grep -o '<layout>[^<]*' ~/.config/labwc/rc.xml)]"
+scrivi "pannelli $(quanti resurgo-pannello) (deve essere 1)"
+pkill -USR1 -f resurgo-pannello
+scatta mac-menu
+pkill -USR1 -f resurgo-pannello
+resurgo-impostazioni aspetto & scatta impostazioni-aspetto
+pkill -f resurgo-impostazioni
+resurgo-impostazioni computer & scatta impostazioni-computer
+pkill -f resurgo-impostazioni
+
+# solo internet: favilla grande con la nuova scheda e la striscia minima, nei due stili
+pkill favilla; pkill pcmanfm; sleep 2
+resurgo-aspetto windows web
+sleep 12
+scatta web-windows
+pkill -USR1 -f resurgo-pannello
+scatta web-windows-menu
+pkill -USR1 -f resurgo-pannello
+resurgo-aspetto mac web
+sleep 5
+scatta web-mac
+scrivi "favilla $(quanti favilla) pannelli $(quanti resurgo-pannello) layout_windows=$([ -f ~/.config/labwc/rc.xml ] && echo no || echo si)"
+
+# di nuovo come al primo avvio
+resurgo-aspetto windows completo
+sleep 3
+scrivi "pannelli_alla_fine $(quanti resurgo-pannello)"
+scrivi "errori_gtk $(grep -c -i -E 'critical|warning' /tmp/labwc.log 2>/dev/null)"
+grep -i -E 'critical|warning|error' /tmp/labwc.log 2>/dev/null | grep -v -i mesa | tail -8 | while read -r r; do scrivi "log $r"; done
+scrivi fine

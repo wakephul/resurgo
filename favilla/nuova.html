@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- la nuova scheda di favilla: una barra per cercare o andare a un indirizzo e le app web piu' usate.
+     niente loghi di marca: un cerchio colorato con l'iniziale. si aprono nella stessa scheda. -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Nuova scheda</title>
+<style>
+	html, body { margin: 0; height: 100%; background: #FFFFFF; color: #141414; font-family: "Noto Sans", sans-serif; }
+	main { max-width: 640px; margin: 0 auto; padding: 12vh 24px 24px; }
+	form { display: flex; }
+	input {
+		flex: 1; font: inherit; font-size: 16px; padding: 11px 16px; color: #141414;
+		border: 1px solid #DCDCDC; border-radius: 22px; outline: none; background: #F3F3F3;
+	}
+	input:focus { border-color: #C4311B; background: #FFFFFF; }
+	ul { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(auto-fill, 96px); gap: 16px 8px; justify-content: center; }
+	a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; border-radius: 8px; color: #141414; text-decoration: none; font-size: 13px; }
+	a:hover, a:focus { background: #F3F3F3; outline: none; }
+	b { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-size: 20px; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+	<form id="cerca">
+		<input id="testo" type="text" placeholder="Cerca o scrivi un indirizzo" autofocus autocomplete="off">
+	</form>
+	<ul>
+		<li><a href="https://mail.google.com/"><b style="background:#C4311B">G</b>Gmail</a></li>
+		<li><a href="https://www.youtube.com/"><b style="background:#8E2414">Y</b>YouTube</a></li>
+		<li><a href="https://docs.google.com/"><b style="background:#3F6FB5">D</b>Documenti</a></li>
+		<li><a href="https://web.whatsapp.com/"><b style="background:#2E8B57">W</b>WhatsApp</a></li>
+		<li><a href="https://it.wikipedia.org/"><b style="background:#5E5E5E">W</b>Wikipedia</a></li>
+		<li><a href="https://www.ilmeteo.it/"><b style="background:#5A6B70">M</b>Meteo</a></li>
+	</ul>
+</main>
+<script>
+	// con un punto e senza spazi e' un indirizzo, se no si cerca
+	document.getElementById('cerca').onsubmit = function (e) {
+		e.preventDefault();
+		var t = document.getElementById('testo').value.trim();
+		if (!t) return;
+		location.href = /^[a-z]+:\/\//i.test(t) ? t
+			: t.indexOf('.') > 0 && t.indexOf(' ') < 0 ? 'https://' + t
+			: 'https://duckduckgo.com/?q=' + encodeURIComponent(t);
+	};
+</script>
+</body>
+</html>

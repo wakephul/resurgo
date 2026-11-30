@@ -6,7 +6,7 @@
 @define-color inchiostro #141414;
 @define-color cenere #5E5E5E;
 @define-color linea #DCDCDC;
-@define-color pannello #F2F2F2;
+@define-color pannello #F3F3F3;
 @define-color theme_selected_bg_color @rosso;
 @define-color theme_selected_fg_color #FFFFFF;
 @define-color accent_bg_color @rosso;
@@ -79,24 +79,94 @@ switch:checked slider { border-color: @rosso; }
 stacksidebar list { background-color: @pannello; border-right: 1px solid @linea; }
 stacksidebar row { border-bottom: none; padding: 8px 12px; }
 
-/* pezzi della shell di resurgo */
-.resurgo-pannello {
-	background-color: @pannello;
-	border-top: 1px solid @linea;
-}
+/* pezzi della shell di resurgo: barra (in basso per windows, in alto per mac), menu, dock */
+.resurgo-pannello { background-color: @pannello; }
+.resurgo-pannello.in-basso { border-top: 1px solid @linea; }
+.resurgo-pannello.in-alto { border-bottom: 1px solid @linea; }
 .resurgo-pannello button {
 	border: none;
+	border-radius: 4px;
 	background-color: transparent;
-	padding: 2px 10px;
+	padding: 2px 6px;
 	min-height: 0;
+	min-width: 0;
 }
 .resurgo-pannello button:hover { background-color: @linea; }
 .resurgo-pannello label { color: @inchiostro; }
+.resurgo-pannello.in-alto label { font-size: 13px; }
+.resurgo-pannello.in-alto button { padding: 0 6px; }
+.resurgo-pannello .programma { font-weight: bold; }
+.resurgo-pannello .orologio { font-size: 12px; }
+.resurgo-pannello.in-alto .orologio { font-size: 13px; }
+.resurgo-pannello button.cerca,
+.resurgo-pannello button.cerca:hover {
+	background-color: #FFFFFF;
+	border: 1px solid @linea;
+	padding: 2px 10px;
+}
+.resurgo-pannello button.cerca label,
+.resurgo-pannello button.cerca image { color: @cenere; }
+/* le finestre aperte: la attiva e' sottolineata di rosso */
+.resurgo-pannello button.finestra {
+	border-radius: 0;
+	border-bottom: 2px solid transparent;
+	padding: 2px 8px 0 8px;
+}
+.resurgo-pannello button.finestra.attiva {
+	background-color: #FFFFFF;
+	border-bottom-color: @rosso;
+}
+
+/* i programmi come tessere: il simbolo bianco su un colore pieno */
+.tessera { background-color: @cenere; border-radius: 6px; }
+.tessera image { color: #FFFFFF; }
+.tessera.favilla { background-color: @rosso; }
+.tessera.pcmanfm { background-color: #5A6B70; }
+.tessera.foot { background-color: @inchiostro; }
+
+window.resurgo-dock { background-color: transparent; }
+.resurgo-dock .dock {
+	background-color: @pannello;
+	border: 1px solid @linea;
+	border-radius: 14px;
+	padding: 5px 6px 2px 6px;
+}
+.resurgo-dock button { border: none; background-color: transparent; padding: 0 3px; }
+.resurgo-dock button:hover { background-color: @linea; }
+.resurgo-dock .tessera { border-radius: 10px; }
+.resurgo-dock .puntino, .resurgo-dock .senza-puntino { min-width: 4px; min-height: 4px; border-radius: 2px; }
+.resurgo-dock .puntino { background-color: @inchiostro; }
 
 .resurgo-menu {
 	background-color: #FFFFFF;
 	border: 1px solid @linea;
 }
+.resurgo-menu list row { border-bottom: none; padding: 5px 8px; border-radius: 4px; }
+.resurgo-menu .fondo {
+	background-color: @pannello;
+	border-top: 1px solid @linea;
+	padding: 6px 8px;
+	margin-top: 6px;
+}
+.resurgo-menu .fondo button { border: none; background-color: transparent; }
+.resurgo-menu .fondo button:hover { background-color: @linea; }
+
+/* le scelte del benvenuto e della pagina aspetto: pulsanti che restano premuti */
+button.scelta, button.scelta:hover, button.scelta:checked { background-image: none; }
+button.scelta {
+	background-color: #FFFFFF;
+	border: 1px solid @linea;
+	border-radius: 6px;
+	padding: 10px 12px;
+}
+button.scelta:hover { background-color: #FFFFFF; border-color: @cenere; }
+button.scelta:checked {
+	background-color: #FFFFFF;
+	border-color: @rosso;
+	box-shadow: inset 0 0 0 1px @rosso;
+}
+button.scelta label { color: @inchiostro; }
+button.scelta label.nota { color: @cenere; }
 
 .titolo { font-size: 20px; font-weight: 600; }
 .sottotitolo { font-size: 15px; font-weight: 600; }
@@ -118,3 +188,10 @@ scale highlight, progressbar progress {
 }
 progressbar trough, progressbar progress { min-height: 10px; }
 progressbar text { color: @cenere; }
+
+/* le schede (favilla): la scelta sottolineata di rosso invece che di blu */
+notebook > header { background-color: @pannello; border-color: @linea; }
+notebook > header.top > tabs > tab:checked,
+notebook > header.top > tabs > tab:checked:hover { box-shadow: inset 0 -3px @rosso; }
+notebook > header tab label { color: @cenere; }
+notebook > header tab:checked label { color: @inchiostro; }
