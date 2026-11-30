@@ -29,7 +29,7 @@ if [ -z "$VIVO" ]; then
 	scatta impostazioni-condividi
 	dici "condividi acceso"
 	# il registro di dnsmasq, per vedere chi parte dalla rete
-	tail -F /run/resurgo-condividi/dnsmasq.log 2>/dev/null | while read -r r; do dici "dnsmasq $r"; done
+	tail -F /var/log/messages 2>/dev/null | grep --line-buffered -E 'dnsmasq|nbd' | while read -r r; do dici "rete $r"; done
 	exit 0
 fi
 sleep 15

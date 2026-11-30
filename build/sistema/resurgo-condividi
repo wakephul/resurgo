@@ -75,11 +75,12 @@ avvia() {
 	EOF
 	nbd-server -C "$D/nbd.conf" -p "$D/nbd.pid" 2>"$D/nbd.log" || errore "Il server del sistema non è partito."
 
-	# port=0: niente dns (c'e' gia' unbound). pxe-prompt con 0 secondi: si parte subito, senza menu
+	# port=0: niente dns (c'e' gia' unbound). pxe-prompt con 0 secondi: si parte subito, senza menu.
+	# niente bind-interfaces: la richiesta del file di avvio (porta 4011) arriva anche in broadcast.
+	# il registro va in syslog (dnsmasq non scrive in $D, che e' di root)
 	cat > "$D/dnsmasq.conf" <<-EOF
 	port=0
 	interface=$SCHEDA
-	bind-interfaces
 	dhcp-range=$RETE,proxy
 	pxe-prompt="Resurgo",0
 	pxe-service=x86PC,"Resurgo",grub/core
@@ -89,7 +90,6 @@ avvia() {
 	enable-tftp
 	tftp-root=$D/tftp
 	log-dhcp
-	log-facility=$D/dnsmasq.log
 	pid-file=$D/dnsmasq.pid
 	EOF
 	dnsmasq -C "$D/dnsmasq.conf" || errore "Il server per l'avvio dalla rete non è partito."

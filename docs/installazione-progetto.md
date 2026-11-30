@@ -136,6 +136,21 @@ L'initramfs di Resurgo sa far partire il sistema anche da:
 
 In questi casi `/var` è in memoria (tmpfs), parte da una copia di `/var` presa quando l'immagine è stata costruita (`/usr/share/resurgo/var-iniziale.tar`), e al desktop parte da sola la finestra dell'installatore. Dalla chiavetta invece Resurgo gira normalmente, e l'installatore si apre dal benvenuto o dal menu.
 
+Come funziona: `build/sistema/initramfs-vivo` è letto dall'init di Alpine prima di cercare la radice. Prepara il dispositivo (loop sul file, o `nbd-client` dopo il DHCP) e lo passa come `root=`, con `overlaytmpfs`: il sistema erofs sta in `/media/root-ro` e sopra c'è un overlay in memoria. Prima di `switch_root` monta `/var` in tmpfs e toglie da `fstab` le partizioni di Resurgo (con un altro Resurgo attaccato monterebbe le sue); anche `resurgo-dischi` non fa niente. Il motore vede il sistema in `/media/root-ro` e dice `dal_vivo` `windows` o `rete`.
+
+Con `file:` la partizione è montata in sola lettura (`ntfs3`, o `vfat`) e resta in `/media/vivo`: lì, accanto a `sistema.img`, il programma per Windows lascia `scelte.json`. L'UUID è quello che mostra `blkid` (per NTFS sono 16 cifre esadecimali, il numero di serie del volume, maiuscole o minuscole va bene), il percorso parte dalla radice della partizione con `/`, per esempio `resurgo.vivo=file:0772DAF97D08D769:/Resurgo/sistema.img`.
+
+GRUB 2.14 non sa caricare un kernel da NTFS: le letture fino a 64 byte di un file non residente falliscono con `run offset out of range` (`fs/ntfs.c`, `read_data`). Per questo kernel e initramfs stanno in un'immagine FAT, `avvio.img`, che GRUB apre con `loopback` e legge a settori interi:
+
+```
+loopback avvio /Resurgo/avvio.img
+linux (avvio)/vmlinuz resurgo.vivo=file:<UUID>:/Resurgo/sistema.img modules=erofs quiet
+initrd (avvio)/initramfs
+boot
+```
+
+La prova è `build/prova-vivo.sh file` (vedi lì come si fanno `avvio.img` e GRUB nell'MBR).
+
 ## La rete
 
 Sul PC che condivide: `resurgo-condividi` (anche come pulsante nelle impostazioni) avvia:
@@ -144,7 +159,7 @@ Sul PC che condivide: `resurgo-condividi` (anche come pulsante nelle impostazion
 - un server TFTP con GRUB per la rete (BIOS e UEFI), il kernel e l'initramfs;
 - nbd-server, che esporta in sola lettura la partizione del sistema in uso.
 
-Il PC da installare va acceso "dalla rete" (di solito F12 o una voce nel BIOS).
+Il PC da installare va acceso "dalla rete" (di solito F12 o una voce nel BIOS). GRUB per la rete (`/usr/share/resurgo/rete/core.0` per il BIOS, `efi.0` per UEFI) è fatto da `costruisci.sh` con i moduli dentro, e legge `grub/grub.cfg` che `resurgo-condividi` scrive quando parte, con `resurgo.vivo=nbd:<questo pc>:10809`. Il servizio non parte da solo: lo accendono le impostazioni (pagina "Altri computer") con `doas rc-service resurgo-condividi start|stop`. La prova è `build/prova-vivo.sh rete`: un router finto, il server, e un PC che parte dalla rete, installa Resurgo sul suo disco vuoto col motore e riparte da lì.
 
 ## Il programma per Windows
 
@@ -153,7 +168,7 @@ Sta in `windows/`, e funziona da Windows 7 SP1 a Windows 11. È uno script Power
 1. **Controlla:** che ci sia abbastanza spazio, che il disco non sia cifrato con BitLocker, che tipo di avvio ha il PC, e se l'avvio rapido o l'ibernazione sono attivi. Se lo sono, li spegne, ma solo col permesso dell'utente.
 2. **Fa scegliere quanto spazio dare a Resurgo,** con le stesse regole di sopra.
 3. **Restringe C:** con gli strumenti di Windows (`diskpart shrink`), che lo fanno anche col disco in uso.
-4. **Copia** kernel, initramfs, `sistema.img` e GRUB in `C:\Resurgo\`, e scrive lì le scelte fatte (`scelte.json`).
+4. **Copia** `avvio.img` (kernel e initramfs in FAT, vedi sopra perché), `sistema.img` e GRUB in `C:\Resurgo\`, e scrive lì le scelte fatte (`scelte.json`).
 5. **Aggiunge Resurgo all'avvio:**
    - BIOS: una voce nel menu di Windows che carica GRUB (`bcdedit`, applicazione `bootsector` con `lnxboot.img` più `core.img`);
    - UEFI: GRUB nella partizione EFI e una voce di avvio.
