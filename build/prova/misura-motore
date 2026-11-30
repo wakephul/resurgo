@@ -1,0 +1,37 @@
+#!/bin/sh
+# prova dell'installatore dalla chiavetta: gira dal desktop come l'utente resurgo e chiama il motore con doas,
+# come fara' la finestra. i dischi li prepara motore.start; qui si riconoscono dal numero di serie.
+#   piccolo   piano "tutto" rifiutato: disco troppo piccolo
+#   ibernato  piano "accanto" rifiutato: windows in ibernazione
+#   accanto   installa accanto a windows, con i documenti
+#   tutto     installa su tutto il disco
+SER=$(cat /etc/resurgo-seriale)
+m() { echo "MISURA $*" > "$SER"; }
+disco() { for b in /sys/block/vd*; do [ "$(cat "$b/serial" 2>/dev/null)" = "$1" ] && { echo "/dev/${b##*/}"; return 0; }; done; return 1; }
+M="doas -n /usr/sbin/resurgo-installa-disco"
+riga() { tr '\n' ' ' | tr -s ' '; }
+
+# sul disco installato prova-pronta non arriva: li' fa tutto motore.start
+k=0; while [ ! -e /run/prova-pronta ] && [ $k -lt 120 ]; do sleep 1; k=$((k + 1)); done
+[ -e /run/prova-pronta ] || exit 0
+
+$M elenca > /tmp/elenca.json; m "elenca uscita=$? $(riga < /tmp/elenca.json)"
+if d=$(disco piccolo); then
+	$M piano --disco "$d" --modo tutto > /tmp/p.json; m "piano piccolo tutto uscita=$? $(riga < /tmp/p.json)"
+fi
+if d=$(disco ibernato); then
+	$M piano --disco "$d" --modo accanto --resurgo-gb 6 > /tmp/p.json; m "piano ibernato accanto uscita=$? $(riga < /tmp/p.json)"
+fi
+# il disco da cui si e' partiti non si tocca
+$M piano --disco /dev/vda --modo tutto > /tmp/p.json; m "piano chiavetta uscita=$? $(riga < /tmp/p.json)"
+for nome in accanto tutto; do
+	d=$(disco $nome) || continue
+	a="--disco $d --modo $nome"; [ $nome = accanto ] && a="$a --resurgo-gb 8 --documenti"
+	$M piano $a > /tmp/p.json; m "piano $nome uscita=$? $(riga < /tmp/p.json)"
+	t0=$(date +%s)
+	$M installa $a 2>&1 | while read -r r; do
+		case $r in PERCENTO*) case ${r#PERCENTO } in *0|100) m "installa $r" ;; esac ;; *) m "installa $r" ;; esac
+	done
+	m "installa durata $(( $(date +%s) - t0 )) s"
+done
+m "fine"

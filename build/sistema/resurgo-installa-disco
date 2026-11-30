@@ -1,0 +1,663 @@
+#!/bin/sh
+# il motore dell'installatore: guarda i dischi, fa il piano, installa. nessuna interfaccia: la finestra
+# (resurgo-installa) lo chiama con doas -n e legge quello che scrive. il contratto e' in docs/installazione-progetto.md
+#   resurgo-installa-disco elenca
+#   resurgo-installa-disco piano    --disco /dev/sda --modo tutto|accanto|libero [--resurgo-gb N] [--documenti]
+#   resurgo-installa-disco installa --disco /dev/sda --modo tutto|accanto|libero [--resurgo-gb N] [--documenti]
+#
+# il sistema che si installa e' quello che sta girando: la partizione montata su / (copiata com'e', poi con
+# etichetta e uuid nuovi), kernel e initramfs dal suo /boot, /var copiato da quello in uso.
+# --resurgo-gb e' in GB da 1000^3, come quelli che mostra la finestra.
+set -u
+
+GIB=1073741824; MIB=1048576
+MINIMO=$((5 * GIB))
+AVVIO_MB=128; SISTEMA_MB=1024
+LAVORO=/run/resurgo-installa
+UTENTE_UID=1000
+AMBIENTE=/avvio/grub/grubenv
+CARTELLE="Desktop Documents Pictures Music Videos Downloads"
+
+# --- piccoli attrezzi
+
+js() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\n\r\t'; }
+gb() { awk -v b="$1" 'BEGIN { g = b / 1e9; s = (g < 10) ? sprintf("%.1f", g) : sprintf("%.0f", g); sub(/\./, ",", s); print s " GB" }'; }
+# la partizione N di un disco: sda3, nvme0n1p3, mmcblk0p3
+parte() { case $1 in *[0-9]) echo "${1}p$2" ;; *) echo "$1$2" ;; esac; }
+byte_di() { echo $(( $(cat "/sys/class/block/${1#/dev/}/size" 2>/dev/null || echo 0) * 512 )); }
+mib_su() { echo $(( ($1 + MIB - 1) / MIB * MIB )); }
+mib_giu() { echo $(( $1 / MIB * MIB )); }
+leggi_env() { grub-editenv "$AMBIENTE" list 2>/dev/null | sed -n "s/^$1=//p"; }
+nuovo_uuid() { cat /proc/sys/kernel/random/uuid; }
+# dove e' montato un dispositivo (anche se /proc/mounts lo chiama con un collegamento, come /dev/resurgo/dati)
+montata_su() { while read -r d m _; do [ "$(readlink -f "$d" 2>/dev/null)" = "$1" ] && { echo "$m"; return; }; done < /proc/mounts; }
+
+# il disco che contiene un dispositivo a blocchi (sda2 -> /dev/sda). per un loop, il disco del suo file
+disco_di() {
+	n=${1#/dev/}
+	if [ -e "/sys/class/block/$n/partition" ]; then
+		echo "/dev/$(basename "$(readlink -f "/sys/class/block/$n/..")")"; return
+	fi
+	case $n in
+		loop*)
+			f=$(cat "/sys/class/block/$n/loop/backing_file" 2>/dev/null) || return
+			d=$(df "$f" 2>/dev/null | awk 'NR == 2 { print $1 }')
+			[ -b "$d" ] && disco_di "$d" ;;
+		nbd*) ;;
+		*) echo "/dev/$n" ;;
+	esac
+}
+
+# il dispositivo del sistema in uso, da maggiore:minore di / (funziona anche se /proc/mounts dice /dev/root)
+radice() {
+	mm=$(mountpoint -d / 2>/dev/null) || return
+	echo "/dev/$(basename "$(readlink -f "/sys/dev/block/$mm")")"
+}
+
+firmware() { [ -d /sys/firmware/efi ] && echo uefi || echo bios; }
+
+dal_vivo() {
+	case " $(cat /proc/cmdline) " in
+		*" resurgo.vivo=file:"*) echo windows; return ;;
+		*" resurgo.vivo=nbd:"*) echo rete; return ;;
+	esac
+	[ "$(leggi_env installato)" = 1 ] && echo installato || echo chiavetta
+}
+
+tabella() { sfdisk -d "$1" 2>/dev/null | sed -n 's/^label: //p'; }
+settore() { cat "/sys/block/${1#/dev/}/queue/logical_block_size" 2>/dev/null || echo 512; }
+
+# le partizioni di un disco: "numero inizio settori tipo", in settori del disco
+partizioni() {
+	sfdisk -d "$1" 2>/dev/null | sed -n 's|^[^ ]*[^0-9]\([0-9]*\) : start= *\([0-9]*\), size= *\([0-9]*\), type=\([^,]*\).*|\1 \2 \3 \4|p'
+}
+
+# gli spazi liberi di un disco: "inizio settori", dal piu' grande. sotto 2 MiB non contano
+liberi() {
+	sfdisk -F "$1" 2>/dev/null | awk -v min=$((2 * MIB / $(settore "$1"))) '$1 ~ /^[0-9]+$/ && $3 >= min { print $1, $3 }' | sort -k2 -n -r
+}
+
+primarie_libere() {
+	case $(tabella "$1") in
+		dos) echo $((4 - $(partizioni "$1" | awk '$1 <= 4' | wc -l))) ;;
+		gpt) echo $((128 - $(partizioni "$1" | wc -l))) ;;
+		*) echo 4 ;;
+	esac
+}
+
+libero_byte() {
+	if [ -z "$(tabella "$1")" ]; then byte_di "$1"; return; fi
+	s=$(liberi "$1" | head -1 | cut -d' ' -f2)
+	echo $(( ${s:-0} * $(settore "$1") ))
+}
+
+# --- windows
+
+# la cartella dentro m che si chiama come $2, maiuscole o minuscole (ntfs-3g distingue, windows no)
+trova() { ls -1 "$1" 2>/dev/null | grep -i -x -F "$2" | head -1; }
+
+monta_ntfs() { # dev -> cartella (gia' montata o montata ora in sola lettura)
+	m=$(montata_su "$1")
+	if [ -n "$m" ]; then echo "$m"; return 0; fi
+	m=$LAVORO/ntfs-${1##*/}
+	mkdir -p "$m"
+	modprobe fuse 2>/dev/null
+	ntfs-3g -o ro "$1" "$m" 2>/dev/null || { rmdir "$m"; return 1; }
+	echo "$m"
+}
+smonta_ntfs() { case $1 in "$LAVORO"/ntfs-*) umount "$1" 2>/dev/null; rmdir "$1" 2>/dev/null ;; esac; true; }
+
+# guarda una partizione. se e' windows mette in W_* tutto quello che serve e torna 0
+guarda_windows() {
+	W_DEV=$1; W_NOME=Windows; W_BYTE=$(byte_di "$1"); W_USATI=0; W_MIN=0; W_CEDIBILI=0
+	W_RID=false; W_MOTIVO=""; W_UTENTI=""; W_DOC=0; W_AVVIO=""
+	# bitlocker: "-FVE-FS-" al posto del nome del filesystem nel primo settore. dentro non si legge niente
+	if [ "$(dd if="$1" bs=1 skip=3 count=8 2>/dev/null)" = "-FVE-FS-" ]; then
+		W_NOME="Windows (cifrato con BitLocker)"
+		W_MOTIVO="Windows è cifrato con BitLocker e da qui non posso restringerlo. Puoi togliere la cifratura da Windows (Pannello di controllo, Crittografia unità BitLocker) e poi riprovare."
+		return 0
+	fi
+	[ "$(blkid -p -o value -s TYPE "$1" 2>/dev/null)" = ntfs ] || return 1
+	# ntfsresize prima di montare: dice quanto si puo' restringere, e se il disco va controllato
+	in_uso=$(montata_su "$1")
+	info=""; r=1; [ -n "$in_uso" ] || { info=$(ntfsresize --info --no-progress-bar "$1" 2>&1); r=$?; }
+	m=$(monta_ntfs "$1") || return 1
+	w=$(trova "$m" windows)
+	if [ -z "$w" ] || [ -z "$(trova "$m/$w" system32)" ]; then
+		# la partizione di avvio di windows 7 e dopo (bootmgr, niente cartella windows) non e' un sistema
+		smonta_ntfs "$m"; return 1
+	fi
+	W_USATI=$(df -k "$m" | awk 'NR == 2 { print $3 * 1024 }')
+	h=$(trova "$m" hiberfil.sys)
+	if [ -n "$in_uso" ]; then
+		W_MOTIVO="Windows è aperto da Resurgo in questo momento: da qui non lo posso restringere."
+	elif [ -n "$h" ] && dd if="$m/$h" bs=4 count=1 2>/dev/null | grep -q -i '^hibr'; then
+		W_MOTIVO="Windows è in ibernazione, o ha l'avvio rapido attivo. Accendi Windows e spegnilo del tutto: tieni premuto il tasto Maiusc mentre clicchi Arresta il sistema."
+	elif [ "$r" != 0 ] || ! echo "$info" | grep -q "might resize at"; then
+		if echo "$info" | grep -q -i "scheduled for check\|chkdsk"; then
+			W_MOTIVO="Windows ha segnato il disco da controllare. Accendi Windows, fai il controllo del disco (chkdsk) e poi riprova."
+		else
+			W_MOTIVO="Il disco di Windows ha degli errori e non lo posso restringere senza rischi. Accendi Windows, fai il controllo del disco (chkdsk) e poi riprova."
+		fi
+	else
+		minimo=$(echo "$info" | sed -n 's/.*might resize at \([0-9]*\) bytes.*/\1/p')
+		[ "${minimo:-0}" -gt "$W_USATI" ] || minimo=$W_USATI
+		# a windows resta quello che usa piu' un margine: il piu' grande tra 10 GiB e il 15%
+		margine=$((W_USATI * 15 / 100)); [ "$margine" -gt $((10 * GIB)) ] || margine=$((10 * GIB))
+		W_MIN=$(mib_su $((minimo + margine)))
+		W_CEDIBILI=$(( W_BYTE > W_MIN ? $(mib_giu $((W_BYTE - W_MIN))) : 0 ))
+		if [ "$W_CEDIBILI" -ge "$MINIMO" ]; then
+			W_RID=true
+		else
+			W_MOTIVO="Windows ha troppo poco spazio libero: ne può cedere $(gb "$W_CEDIBILI"), a Resurgo ne servono almeno $(gb "$MINIMO"). Puoi liberare spazio in Windows e riprovare."
+		fi
+	fi
+	# gli utenti e i loro documenti. windows xp: "Documents and Settings", con "Documenti" o "My Documents"
+	u=$(trova "$m" users); [ -n "$u" ] || u=$(trova "$m" "documents and settings")
+	if [ -n "$u" ]; then
+		for d in "$m/$u"/*; do
+			[ -d "$d" ] && [ ! -L "$d" ] || continue
+			nome=${d##*/}
+			case $nome in Public|Default|"Default User"|"All Users"|LocalService|NetworkService|defaultuser0|Default.migrated) continue ;; esac
+			k=0; trovate=""
+			for c in $CARTELLE "My Documents" Documenti; do
+				c=$(trova "$d" "$c"); [ -n "$c" ] && [ -d "$d/$c" ] && [ ! -L "$d/$c" ] || continue
+				k=$((k + $(du -sk "$d/$c" 2>/dev/null | cut -f1)))
+				trovate=1
+			done
+			[ -n "$trovate" ] || continue
+			W_DOC=$((W_DOC + k * 1024))
+			W_UTENTI="$W_UTENTI${W_UTENTI:+, }{\"nome\": \"$(js "$nome")\", \"documenti_byte\": $((k * 1024))}"
+		done
+	fi
+	smonta_ntfs "$m"
+	return 0
+}
+
+# la partizione da cui parte windows sul bios: quella con bootmgr (windows 7 e dopo) o ntldr (xp)
+avvio_windows() {
+	for n in $(partizioni "$1" | awk '$1 <= 4 { print $1 }'); do
+		p=$(parte "$1" "$n")
+		[ "$(blkid -p -o value -s TYPE "$p" 2>/dev/null)" = ntfs ] || continue
+		m=$(monta_ntfs "$p") || continue
+		b=$(trova "$m" bootmgr); [ -n "$b" ] || b=$(trova "$m" ntldr)
+		smonta_ntfs "$m"
+		if [ -n "$b" ]; then echo "$p"; return; fi
+	done
+}
+
+# i windows di un disco: il primo (il piu' grande) resta in W_*, tutti finiscono in SISTEMI (json)
+esamina() {
+	SISTEMI=""; WIN=""; WB=0
+	for n in $(partizioni "$1" | awk '{ print $1 }'); do
+		p=$(parte "$1" "$n")
+		guarda_windows "$p" || continue
+		SISTEMI="$SISTEMI${SISTEMI:+, }{\"tipo\": \"windows\", \"nome\": \"$(js "$W_NOME")\", \"partizione\": \"$p\", \"byte\": $W_BYTE, \"usati_byte\": $W_USATI, \"cedibili_byte\": $W_CEDIBILI, \"ridimensionabile\": $W_RID, \"motivo\": \"$(js "$W_MOTIVO")\", \"utenti\": [$W_UTENTI]}"
+		if [ "$W_BYTE" -gt "$WB" ]; then
+			WB=$W_BYTE; WIN=$p
+			S_NOME=$W_NOME; S_USATI=$W_USATI; S_MIN=$W_MIN; S_CEDIBILI=$W_CEDIBILI; S_RID=$W_RID; S_MOTIVO=$W_MOTIVO; S_DOC=$W_DOC
+		fi
+	done
+}
+
+# --- elenca
+
+elenca() {
+	FW=$(firmware); VIVO=$(dal_vivo)
+	R=$(radice); AVVIATO=""; [ -n "$R" ] && AVVIATO=$(disco_di "$R")
+	mkdir -p "$LAVORO"
+	ram=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+	printf '{\n  "firmware": "%s",\n  "dal_vivo": "%s",\n  "disco_di_avvio": "%s",\n  "ram_mb": %s,\n  "dischi": [' "$FW" "$VIVO" "$AVVIATO" "$ram"
+	primo=1
+	for b in /sys/block/*; do
+		n=${b##*/}
+		case $n in loop*|ram*|zram*|sr*|nbd*|fd*|dm-*|md*) continue ;; esac
+		[ "$(cat "$b/size")" -gt 0 ] || continue
+		d=/dev/$n
+		modello=$(cat "$b/device/model" 2>/dev/null | sed 's/ *$//')
+		rimovibile=false
+		{ [ "$(cat "$b/removable")" = 1 ] || [ "$d" = "$AVVIATO" ]; } && rimovibile=true
+		# da windows si installa proprio sul disco da cui si e' partiti
+		[ "$VIVO" = windows ] && [ "$d" = "$AVVIATO" ] && rimovibile=false
+		SISTEMI=""
+		[ "$d" = "$AVVIATO" ] && [ "$VIVO" != windows ] || esamina "$d"
+		[ $primo = 1 ] || printf ','
+		primo=0
+		printf '\n    {"dev": "%s", "modello": "%s", "byte": %s, "rimovibile": %s, "tabella": "%s", "primarie_libere": %s, "libero_byte": %s,\n     "sistemi": [%s]}' \
+			"$d" "$(js "$modello")" "$(byte_di "$d")" "$rimovibile" "$(tabella "$d")" "$(primarie_libere "$d")" "$(libero_byte "$d")" "$SISTEMI"
+	done
+	printf '\n  ]\n}\n'
+}
+
+# --- piano
+
+no() { PIANO_OK=false; PIANO_MOTIVO=$1; }
+passo_piano() { PASSI="$PASSI${PASSI:+, }\"$(js "$1")\""; }
+
+# riempie PIANO_*, e per installa: dove vanno le partizioni (REG_INIZIO, REG_SETTORI), che tabella, che avvio
+piano() {
+	PIANO_OK=true; PIANO_MOTIVO=""; PASSI=""; RESURGO=0; WPRIMA=0; WDOPO=0; DATI=0; DOC=0
+	REG_INIZIO=0; REG_SETTORI=0; NUOVA_TABELLA=""; STILE=""; ESTESA=0; WIN=""; W_NUOVA=0
+	FW=$(firmware); VIVO=$(dal_vivo)
+	R=$(radice); AVVIATO=""; [ -n "$R" ] && AVVIATO=$(disco_di "$R")
+	mkdir -p "$LAVORO"
+	case $MODO in tutto|accanto|libero) ;; *) no "Modo sconosciuto: $MODO."; return ;; esac
+	if [ -z "$DISCO" ] || [ ! -b "$DISCO" ] || [ ! -d "/sys/block/${DISCO#/dev/}" ]; then no "Il disco $DISCO non c'è."; return; fi
+	if [ "$DISCO" = "$AVVIATO" ] && [ "$VIVO" != windows ]; then no "Resurgo sta girando da questo disco: non ci si può installare sopra. Scegli l'altro disco."; return; fi
+	if [ "$DISCO" = "$AVVIATO" ] && [ "$MODO" = tutto ]; then no "Resurgo sta girando da un file su questo disco: non posso cancellarlo tutto. Scegli lo spazio liberato da Windows."; return; fi
+	BYTE=$(byte_di "$DISCO"); SS=$(settore "$DISCO"); T=$(tabella "$DISCO")
+	esamina "$DISCO"
+	[ -n "$WIN" ] && WPRIMA=$WB
+	documenti=0
+	if [ "$CON_DOCUMENTI" = 1 ] && [ -n "$WIN" ]; then
+		case $S_NOME in *BitLocker*) no "Windows è cifrato con BitLocker: non posso leggere i documenti."; return ;; esac
+		DOC=$S_DOC; documenti=1
+	fi
+	case $MODO in
+	tutto)
+		for p in $(partizioni "$DISCO" | awk '{ print $1 }'); do
+			if [ -n "$(montata_su "$(parte "$DISCO" "$p")")" ]; then no "Una parte di questo disco è in uso. Riavvia e riprova."; return; fi
+		done
+		if [ "$BYTE" -lt "$MINIMO" ]; then no "Il disco è troppo piccolo: ha $(gb "$BYTE"), Resurgo ne vuole almeno $(gb "$MINIMO")."; return; fi
+		if [ "$FW" = uefi ]; then NUOVA_TABELLA=gpt; STILE=efi; else NUOVA_TABELLA=dos; STILE=bios; fi
+		# 1 MiB all'inizio, 1 MiB alla fine (la copia della tabella gpt)
+		REG_INIZIO=$((MIB / SS)); REG_SETTORI=$(( (BYTE - 2 * MIB) / SS ))
+		RESURGO=$((REG_SETTORI * SS)); WDOPO=0
+		if [ $documenti = 1 ]; then
+			if [ "$(awk '$2 == "/var" { print $3 }' /proc/mounts)" != ext4 ]; then
+				no "Da qui non posso tenere da parte i documenti di Windows. Avvia Resurgo dalla chiavetta, oppure installalo accanto a Windows."; return
+			fi
+			lib=$(df -k /var | awk 'NR == 2 { print $4 * 1024 }')
+			if [ "$((DOC + 256 * MIB))" -gt "$lib" ]; then
+				no "I documenti di Windows ($(gb "$DOC")) non stanno sulla chiavetta, che ha $(gb "$lib") liberi. Usa una chiavetta più grande, oppure installa Resurgo accanto a Windows."; return
+			fi
+		fi
+		passo_piano "Il disco ($(gb "$BYTE")) viene cancellato tutto"
+		[ -n "$WIN" ] && passo_piano "Windows e i suoi file spariscono"
+		[ $documenti = 1 ] && passo_piano "Prima copio i documenti di Windows ($(gb "$DOC")) sulla chiavetta"
+		;;
+	accanto)
+		if [ -z "$WIN" ]; then no "Su questo disco non c'è Windows."; return; fi
+		if [ -n "$(montata_su "$WIN")" ]; then no "Windows è in uso da Resurgo: non lo posso restringere da qui."; return; fi
+		if [ "$S_RID" != true ]; then no "$S_MOTIVO"; return; fi
+		if [ -n "$GB" ]; then
+			RICHIESTI=$(mib_giu $((GB * 1000000000)))
+		else
+			# senza una scelta: meta' di quello che windows puo' cedere, ma almeno 20 GB se ci sono
+			RICHIESTI=$(mib_giu $((S_CEDIBILI / 2)))
+			[ "$RICHIESTI" -ge 20000000000 ] || RICHIESTI=$(( S_CEDIBILI < 20000000000 ? S_CEDIBILI : $(mib_giu 20000000000) ))
+		fi
+		if [ "$RICHIESTI" -lt "$MINIMO" ]; then no "A Resurgo servono almeno $(gb "$MINIMO")."; return; fi
+		if [ "$RICHIESTI" -gt "$S_CEDIBILI" ]; then no "Windows può cedere al massimo $(gb "$S_CEDIBILI")."; return; fi
+		W_NUOVA=$((WB - RICHIESTI)); WDOPO=$W_NUOVA
+		# lo spazio liberato, piu' quello gia' libero subito dopo windows
+		n=${WIN##*[!0-9]}
+		set -- $(partizioni "$DISCO" | awk -v n="$n" '$1 == n { print $2, $3 }')
+		REG_INIZIO=$(( $1 + W_NUOVA / SS ))
+		dopo=$(liberi "$DISCO" | awk -v f=$(( $1 + $2 )) '$1 == f { print $2 }')
+		REG_SETTORI=$(( RICHIESTI / SS + ${dopo:-0} ))
+		RESURGO=$((REG_SETTORI * SS))
+		passo_piano "Windows passa da $(gb "$WB") a $(gb "$W_NUOVA")"
+		;;
+	libero)
+		if [ -z "$T" ]; then no "Il disco è vuoto: scegli di usare tutto il disco."; return; fi
+		set -- $(liberi "$DISCO" | head -1)
+		if [ $# = 0 ] || [ $(( $2 * SS )) -lt "$MINIMO" ]; then
+			no "Sul disco non c'è abbastanza spazio libero: ce ne sono $(gb "$(( ${2:-0} * SS ))"), a Resurgo ne servono almeno $(gb "$MINIMO")."; return
+		fi
+		REG_INIZIO=$1; REG_SETTORI=$2
+		if [ -n "$GB" ]; then
+			s=$(( $(mib_giu $((GB * 1000000000))) / SS ))
+			if [ $((s * SS)) -lt "$MINIMO" ]; then no "A Resurgo servono almeno $(gb "$MINIMO")."; return; fi
+			[ "$s" -lt "$REG_SETTORI" ] && REG_SETTORI=$s
+		fi
+		RESURGO=$((REG_SETTORI * SS)); WDOPO=$WPRIMA
+		;;
+	esac
+	# il resto della tabella che c'e' gia'
+	if [ "$MODO" != tutto ]; then
+		NUOVA_TABELLA=$T
+		case $T in
+		gpt)
+			if [ "$FW" = bios ]; then no "Il disco ha una tabella GPT ma il computer parte col BIOS: così non lo so avviare."; return; fi
+			STILE=efi ;;
+		dos)
+			# un disco mbr parte col bios (anche su un pc uefi, dove windows parte gia' cosi')
+			STILE=bios
+			lib=$(primarie_libere "$DISCO")
+			if [ "$lib" -lt 4 ]; then
+				if partizioni "$DISCO" | awk '$4 == "5" || $4 == "f" || $4 == "85" { t = 1 } END { exit !t }'; then
+					no "Sul disco c'è già una partizione estesa: per ora non la so usare."; return
+				fi
+				if [ "$lib" -lt 1 ]; then no "Il disco ha già quattro partizioni principali: non c'è posto per Resurgo."; return; fi
+				ESTESA=1
+			fi ;;
+		*) no "Non conosco la tabella di questo disco."; return ;;
+		esac
+		# allineo l'inizio al MiB
+		a=$((MIB / SS)); i=$(( (REG_INIZIO + a - 1) / a * a )); REG_SETTORI=$((REG_SETTORI - (i - REG_INIZIO))); REG_INIZIO=$i
+		RESURGO=$((REG_SETTORI * SS))
+	fi
+	# 1 MiB tra una logica e l'altra (il settore che le descrive)
+	sopra=$(( (AVVIO_MB + 2 * SISTEMA_MB + (ESTESA == 1 ? 4 : 0)) * MIB ))
+	DATI=$(( RESURGO - sopra ))
+	if [ "$RESURGO" -lt "$MINIMO" ]; then no "Per Resurgo ci sono solo $(gb "$RESURGO"), ne servono almeno $(gb "$MINIMO")."; return; fi
+	if [ $documenti = 1 ] && [ "$DOC" -gt $((DATI - 512 * MIB)) ]; then
+		no "I documenti di Windows ($(gb "$DOC")) non stanno nello spazio di Resurgo ($(gb "$DATI") per i file). Dai più spazio a Resurgo, oppure non copiarli."; return
+	fi
+	passo_piano "Resurgo prende $(gb "$RESURGO"), di cui $(gb "$DATI") per i tuoi file"
+	[ $documenti = 1 ] && passo_piano "I documenti di Windows ($(gb "$DOC")) finiscono nella cartella Da Windows"
+	if [ "$STILE" = bios ] && [ -n "$WIN" ] && [ "$MODO" != tutto ]; then passo_piano "All'accensione puoi scegliere tra Resurgo e Windows"; fi
+	if [ "$STILE" = efi ] && [ -n "$WIN" ] && [ "$MODO" != tutto ]; then passo_piano "Resurgo si aggiunge all'avvio del computer, e da lì puoi scegliere anche Windows"; fi
+	true
+}
+
+stampa_piano() {
+	printf '{\n  "ok": %s,\n  "motivo": "%s",\n  "resurgo_byte": %s,\n  "windows_byte_prima": %s,\n  "windows_byte_dopo": %s,\n  "dati_byte": %s,\n  "documenti_byte": %s,\n  "passi": [%s]\n}\n' \
+		"$PIANO_OK" "$(js "$PIANO_MOTIVO")" "$RESURGO" "$WPRIMA" "$WDOPO" "$DATI" "$DOC" "$PASSI"
+	[ "$PIANO_OK" = true ]
+}
+
+# --- installa
+
+I=0; N=1
+passo() { I=$((I + 1)); echo "PASSO $I $N $1"; percento 0; }
+percento() { echo "PERCENTO $(( ((I - 1) * 100 + $1) / N ))"; }
+STATO="Il disco non è stato toccato."
+fallisce() { echo "ERRORE $1 $STATO"; exit 1; }
+pulisci() {
+	for m in $(awk -v l="$LAVORO" 'index($2, l) == 1 { print $2 }' /proc/mounts | sort -r); do umount "$m" 2>/dev/null; done
+}
+
+aspetta_partizione() {
+	k=0; while [ ! -b "$1" ] && [ $k -lt 20 ]; do sleep 0.5; k=$((k + 1)); done
+	[ -b "$1" ]
+}
+
+# scrive l'uuid di un erofs nel superblocco (1024+48, 16 byte, nell'ordine in cui si legge)
+scrivi_uuid() {
+	for h in $(echo "$2" | tr -d '-' | sed 's/../& /g'); do printf "\\$(printf %03o "0x$h")"; done |
+		dd of="$1" bs=1 seek=1072 conv=notrunc 2>/dev/null
+}
+
+copia_documenti() { # cartella windows montata, destinazione (la cartella Da Windows)
+	u=$(trova "$1" users); [ -n "$u" ] || u=$(trova "$1" "documents and settings")
+	[ -n "$u" ] || return 0
+	for d in "$1/$u"/*; do
+		[ -d "$d" ] && [ ! -L "$d" ] || continue
+		nome=${d##*/}
+		case $nome in Public|Default|"Default User"|"All Users"|LocalService|NetworkService|defaultuser0|Default.migrated) continue ;; esac
+		for c in $CARTELLE "My Documents" Documenti; do
+			c=$(trova "$d" "$c"); [ -n "$c" ] && [ -d "$d/$c" ] && [ ! -L "$d/$c" ] || continue
+			mkdir -p "$2/$nome"
+			# un file che non si legge non ferma il resto
+			cp -a "$d/$c" "$2/$nome/" 2>/dev/null || true
+		done
+	done
+}
+
+installa() {
+	trap pulisci EXIT
+	piano
+	[ "$PIANO_OK" = true ] || fallisce "$PIANO_MOTIVO"
+	ARCH=$(cat /etc/apk/arch)
+	SORGENTE=$(radice)
+	[ -b "$SORGENTE" ] || fallisce "Non trovo il sistema che sta girando."
+	K=$(ls /boot/vmlinuz-* 2>/dev/null | head -1); INITRD=$(ls /boot/initramfs-* 2>/dev/null | head -1)
+	[ -n "$K" ] && [ -n "$INITRD" ] || fallisce "Nel sistema che sta girando manca il kernel."
+	# erofs: grandezza vera dal superblocco (blocchi a 1024+36, bit della grandezza del blocco a 1024+12)
+	MAGICO=$(dd if="$SORGENTE" bs=1 skip=1024 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+	[ "$MAGICO" = e2e1f5e0 ] || fallisce "Il sistema che sta girando non è in erofs."
+	BLOCCHI=$(dd if="$SORGENTE" bs=1 skip=1060 count=4 2>/dev/null | od -An -tu4 | tr -d ' ')
+	BITS=$(dd if="$SORGENTE" bs=1 skip=1036 count=1 2>/dev/null | od -An -tu1 | tr -d ' ')
+	SIS_BYTE=$((BLOCCHI << BITS))
+	[ "$SIS_BYTE" -le $((SISTEMA_MB * MIB)) ] || fallisce "Il sistema è più grande della sua partizione."
+	case $ARCH in
+		x86_64) EFI_GRUB=x86_64-efi; EFI_FILE=BOOTX64.EFI; EFI_NOME=grubx64.efi ;;
+		x86) EFI_GRUB=i386-efi; EFI_FILE=BOOTIA32.EFI; EFI_NOME=grubia32.efi ;;
+		aarch64) EFI_GRUB=arm64-efi; EFI_FILE=BOOTAA64.EFI; EFI_NOME=grubaa64.efi ;;
+		*) EFI_GRUB=""; EFI_FILE=""; EFI_NOME="" ;;
+	esac
+	if [ "$STILE" = efi ] && { [ -z "$EFI_GRUB" ] || [ ! -d "/usr/lib/grub/$EFI_GRUB" ]; }; then fallisce "Manca GRUB per UEFI."; fi
+	if [ "$STILE" = bios ] && [ ! -d /usr/lib/grub/i386-pc ]; then fallisce "Manca GRUB per il BIOS."; fi
+	DOCUMENTI=0; [ "$CON_DOCUMENTI" = 1 ] && [ -n "$WIN" ] && DOCUMENTI=1
+	ESP=""
+	if [ "$STILE" = efi ] && [ "$MODO" != tutto ]; then
+		n=$(partizioni "$DISCO" | awk 'toupper($4) == "C12A7328-F81F-11D2-BA4B-00A0C93EC93B" { print $1; exit }')
+		[ -n "$n" ] || fallisce "Non trovo la partizione di sistema EFI."
+		ESP=$(parte "$DISCO" "$n")
+	fi
+	W_BOOT=""
+	[ "$STILE" = bios ] && [ "$MODO" != tutto ] && W_BOOT=$(avvio_windows "$DISCO")
+	# core.img per il bios: deve stare tra l'mbr e la prima partizione
+	if [ "$STILE" = bios ]; then
+		VOLID=$(od -An -N4 -tx4 /dev/urandom | tr -d ' \n')
+		FATUUID=$(echo "$VOLID" | tr a-f A-F | sed 's/^\(....\)/\1-/')
+		printf 'search.fs_uuid %s root\nset prefix=($root)/grub\n' "$FATUUID" > "$LAVORO/primo.cfg"
+		grub-mkimage -O i386-pc -d /usr/lib/grub/i386-pc -o "$LAVORO/core.img" -c "$LAVORO/primo.cfg" -p /grub \
+			biosdisk part_msdos fat search_fs_uuid || fallisce "GRUB non si prepara."
+		CORE=$(( ($(stat -c %s "$LAVORO/core.img") + 511) / 512 ))
+		primo=$(partizioni "$DISCO" | awk '{ print $2 }' | sort -n | head -1)
+		[ "$MODO" = tutto ] && primo=$REG_INIZIO
+		[ $(( ${primo:-$REG_INIZIO} * SS / 512 - 1 )) -ge "$CORE" ] || fallisce "Tra l'inizio del disco e la prima partizione non c'è posto per l'avvio (succede coi dischi preparati da Windows XP)."
+	else
+		VOLID=$(od -An -N4 -tx4 /dev/urandom | tr -d ' \n')
+		FATUUID=$(echo "$VOLID" | tr a-f A-F | sed 's/^\(....\)/\1-/')
+	fi
+
+	N=4; [ "$DOCUMENTI" = 1 ] && N=$((N + 1)); [ "$MODO" = accanto ] && N=$((N + 1))
+
+	# 1. i documenti, se il disco va cancellato: sulla chiavetta, che poi li copia sul disco con il resto di /var
+	if [ "$DOCUMENTI" = 1 ] && [ "$MODO" = tutto ]; then
+		passo "Copio i documenti di Windows sulla chiavetta"
+		m=$(monta_ntfs "$WIN") || fallisce "Non riesco a leggere Windows."
+		mkdir -p "/var/home/resurgo/Da Windows"
+		copia_documenti "$m" "/var/home/resurgo/Da Windows"
+		chown -R "$UTENTE_UID:$UTENTE_UID" "/var/home/resurgo/Da Windows"
+		smonta_ntfs "$m"; sync
+	fi
+
+	# 2. windows piu' piccolo: prima il filesystem, poi la partizione
+	if [ "$MODO" = accanto ]; then
+		passo "Restringo Windows"
+		percento 10
+		if ! out=$(echo y | ntfsresize --no-progress-bar -s "$W_NUOVA" "$WIN" 2>&1); then
+			fallisce "Windows non si è ristretto ($(echo "$out" | grep -i error | head -1))."
+		fi
+		STATO="Windows è stato ristretto e parte come prima. Resurgo non è installato."
+		n=${WIN##*[!0-9]}
+		echo ", $((W_NUOVA / SS))" | sfdisk -q --no-reread --no-tell-kernel -N "$n" "$DISCO" >/dev/null 2>&1 \
+			|| fallisce "La partizione di Windows non si è ristretta."
+	fi
+
+	# 3. le partizioni
+	passo "Preparo le partizioni"
+	A=$((MIB / SS)); SA=$((AVVIO_MB * A)); SS1=$((SISTEMA_MB * A))
+	if [ "$MODO" = tutto ]; then
+		pulisci
+		STATO="Il disco è stato cancellato e Resurgo non è installato: così il disco non parte. Puoi riprovare."
+		if [ "$NUOVA_TABELLA" = gpt ]; then
+			# avvio e' la partizione di sistema efi
+			printf 'label: gpt\nstart=%s, size=%s, type=U, name=AVVIO\nstart=%s, size=%s, type=L, name=sistemaA\nstart=%s, size=%s, type=L, name=sistemaB\nstart=%s, size=%s, type=L, name=dati\n' \
+				$REG_INIZIO $SA $((REG_INIZIO + SA)) $SS1 $((REG_INIZIO + SA + SS1)) $SS1 $((REG_INIZIO + SA + 2 * SS1)) $((REG_SETTORI - SA - 2 * SS1))
+		else
+			printf 'label: dos\nstart=%s, size=%s, type=c, bootable\nstart=%s, size=%s, type=83\nstart=%s, size=%s, type=83\nstart=%s, size=%s, type=83\n' \
+				$REG_INIZIO $SA $((REG_INIZIO + SA)) $SS1 $((REG_INIZIO + SA + SS1)) $SS1 $((REG_INIZIO + SA + 2 * SS1)) $((REG_SETTORI - SA - 2 * SS1))
+		fi > "$LAVORO/tabella"
+		sfdisk -q --wipe always --wipe-partitions always "$DISCO" < "$LAVORO/tabella" >/dev/null 2>&1 || fallisce "La tabella delle partizioni non si scrive."
+		NUMERI="1 2 3 4"
+	else
+		STATO="Windows parte come prima. Resurgo non è installato: lo spazio per lui è rimasto libero."
+		[ "$MODO" = accanto ] && STATO="Windows è stato ristretto e parte come prima. Resurgo non è installato: lo spazio per lui è rimasto libero."
+		usati=$(partizioni "$DISCO" | awk '{ print $1 }')
+		if [ "$ESTESA" = 1 ]; then
+			e=$(for k in 1 2 3 4; do echo "$usati" | grep -q -x "$k" || echo "$k"; done | head -1)
+			ultimo=$(partizioni "$DISCO" | awk '$1 > 4 { print $1 }' | sort -n | tail -1); l=$(( ${ultimo:-4} + 1 ))
+			s=$((REG_INIZIO + A))
+			{
+				printf '%s : start=%s, size=%s, type=f\n' "$(parte "$DISCO" "$e")" $REG_INIZIO $REG_SETTORI
+				printf '%s : start=%s, size=%s, type=c\n' "$(parte "$DISCO" $l)" $s $SA; s=$((s + SA + A))
+				printf '%s : start=%s, size=%s, type=83\n' "$(parte "$DISCO" $((l + 1)))" $s $SS1; s=$((s + SS1 + A))
+				printf '%s : start=%s, size=%s, type=83\n' "$(parte "$DISCO" $((l + 2)))" $s $SS1; s=$((s + SS1 + A))
+				printf '%s : start=%s, size=%s, type=83\n' "$(parte "$DISCO" $((l + 3)))" $s $((REG_INIZIO + REG_SETTORI - s))
+			} > "$LAVORO/tabella"
+			NUMERI="$l $((l + 1)) $((l + 2)) $((l + 3))"
+		else
+			liberi_n=$(if [ "$NUOVA_TABELLA" = gpt ]; then seq 1 128; else seq 1 4; fi | while read -r k; do echo "$usati" | grep -q -x "$k" || echo "$k"; done | head -4 | tr '\n' ' ')
+			set -- $liberi_n
+			if [ "$NUOVA_TABELLA" = gpt ]; then tA=L; tS=L; else tA=c; tS=83; fi
+			{
+				printf '%s : start=%s, size=%s, type=%s\n' "$(parte "$DISCO" $1)" $REG_INIZIO $SA $tA
+				printf '%s : start=%s, size=%s, type=%s\n' "$(parte "$DISCO" $2)" $((REG_INIZIO + SA)) $SS1 $tS
+				printf '%s : start=%s, size=%s, type=%s\n' "$(parte "$DISCO" $3)" $((REG_INIZIO + SA + SS1)) $SS1 $tS
+				printf '%s : start=%s, size=%s, type=%s\n' "$(parte "$DISCO" $4)" $((REG_INIZIO + SA + 2 * SS1)) $((REG_SETTORI - SA - 2 * SS1)) $tS
+			} > "$LAVORO/tabella"
+			NUMERI="$1 $2 $3 $4"
+		fi
+		sfdisk -q --append --no-reread "$DISCO" < "$LAVORO/tabella" >/dev/null 2>&1 || fallisce "Le partizioni di Resurgo non si creano."
+	fi
+	blockdev --rereadpt "$DISCO" 2>/dev/null || { partx -u "$DISCO"; partx -a "$DISCO"; } 2>/dev/null
+	udevadm settle 2>/dev/null
+	set -- $NUMERI
+	P_AVVIO=$(parte "$DISCO" $1); P_A=$(parte "$DISCO" $2); P_B=$(parte "$DISCO" $3); P_DATI=$(parte "$DISCO" $4)
+	# il kernel deve vedere le partizioni nuove
+	for p in "$P_AVVIO" "$P_A" "$P_B" "$P_DATI"; do
+		if ! aspetta_partizione "$p"; then partx -a "$DISCO" 2>/dev/null; aspetta_partizione "$p" || fallisce "Il sistema non vede le partizioni nuove."; fi
+	done
+	if [ "$NUOVA_TABELLA" = gpt ]; then
+		PU_A=$(sfdisk --part-uuid "$DISCO" $2 | tr A-F a-f); PU_B=$(sfdisk --part-uuid "$DISCO" $3 | tr A-F a-f)
+	else
+		id=$(sfdisk --disk-id "$DISCO" | sed 's/^0x//' | tr A-F a-f)
+		PU_A=$(printf '%s-%02x' "$id" $2); PU_B=$(printf '%s-%02x' "$id" $3)
+	fi
+	percento 50
+	UUID_DATI=$(nuovo_uuid); UUID_A=$(nuovo_uuid)
+	mkfs.vfat -F 32 -n AVVIO -i "$VOLID" "$P_AVVIO" >/dev/null 2>&1 || fallisce "La partizione AVVIO non si prepara."
+	mkfs.ext4 -q -F -L dati -U "$UUID_DATI" "$P_DATI" >/dev/null 2>&1 || fallisce "La partizione dei dati non si prepara."
+	# sistemaB resta vuota: niente avanzi di un sistema vecchio
+	dd if=/dev/zero of="$P_B" bs=1M count=1 conv=fsync 2>/dev/null
+
+	# 4. il sistema, a pezzi da 32 MiB per dire a che punto e'
+	passo "Copio il sistema"
+	PEZZO=$((32 * MIB)); pezzi=$(( (SIS_BYTE + PEZZO - 1) / PEZZO )); k=0
+	while [ $k -lt $pezzi ]; do
+		dd if="$SORGENTE" of="$P_A" bs=$PEZZO skip=$k seek=$k count=1 2>/dev/null || fallisce "Il sistema non si copia."
+		k=$((k + 1)); percento $((k * 90 / pezzi))
+	done
+	sync
+	# etichetta e uuid nuovi: con la chiavetta attaccata ci sono due sistemaA, e la scelta va fatta per uuid
+	printf sistemaA | dd of="$P_A" bs=1 seek=1088 conv=notrunc 2>/dev/null
+	scrivi_uuid "$P_A" "$UUID_A"
+	sync
+	[ "$(blkid -p -o value -s UUID "$P_A" 2>/dev/null)" = "$UUID_A" ] || fallisce "Il sistema copiato non si legge."
+
+	# 5. /var: impostazioni, reti salvate, la casa. senza registri, cache e file temporanei
+	passo "Copio le impostazioni e la casa"
+	mkdir -p "$LAVORO/dati"
+	mount -t ext4 "$P_DATI" "$LAVORO/dati" || fallisce "La partizione dei dati non si monta."
+	( cd /var && tar -cf - $(ls -A | grep -v -x -e log -e cache -e tmp -e lost+found) ) | tar -C "$LAVORO/dati" -xpf - \
+		|| fallisce "Le impostazioni non si copiano."
+	( cd /var && find log cache -type d 2>/dev/null ) | while read -r d; do mkdir -p "$LAVORO/dati/$d"; done
+	mkdir -p "$LAVORO/dati/tmp" "$LAVORO/dati/lib/resurgo"; chmod 1777 "$LAVORO/dati/tmp"
+	# la partizione e' gia' grande quanto deve: resurgo-spazio non la deve toccare
+	touch "$LAVORO/dati/lib/resurgo/spazio-allargato"
+	percento 90
+
+	# 6. i documenti di windows, direttamente
+	if [ "$DOCUMENTI" = 1 ] && [ "$MODO" != tutto ]; then
+		passo "Copio i documenti di Windows"
+		m=$(monta_ntfs "$WIN") || fallisce "Non riesco a leggere Windows."
+		mkdir -p "$LAVORO/dati/home/resurgo/Da Windows"
+		copia_documenti "$m" "$LAVORO/dati/home/resurgo/Da Windows"
+		chown -R "$UTENTE_UID:$UTENTE_UID" "$LAVORO/dati/home/resurgo/Da Windows"
+		smonta_ntfs "$m"
+	fi
+	sync; umount "$LAVORO/dati"
+
+	# 7. AVVIO: kernel, initramfs, grub.cfg, grubenv
+	passo "Preparo l'avvio"
+	mkdir -p "$LAVORO/avvio"
+	mount -t vfat "$P_AVVIO" "$LAVORO/avvio" || fallisce "La partizione AVVIO non si monta."
+	V=$LAVORO/avvio
+	mkdir -p "$V/grub" "$V/A" "$V/B"
+	cp "$K" "$V/A/vmlinuz" && cp "$INITRD" "$V/A/initramfs" && cp /usr/share/resurgo/grub.cfg "$V/grub/grub.cfg" \
+		|| fallisce "Il kernel non si copia."
+	grub-editenv "$V/grub/grubenv" create
+	grub-editenv "$V/grub/grubenv" set attivo=A prova=0 installato=1 parteA="$PU_A" parteB="$PU_B" uuidA="$UUID_A" \
+		avvio="$FATUUID" dati="$UUID_DATI"
+	[ -n "$W_BOOT" ] && grub-editenv "$V/grub/grubenv" set windows="$(blkid -p -o value -s UUID "$W_BOOT")"
+	percento 30
+	if [ "$STILE" = bios ]; then
+		# i moduli vanno in AVVIO: core.img resta piccolo e sta anche nel buco dei dischi vecchi
+		mkdir -p "$V/grub/i386-pc"
+		cp /usr/lib/grub/i386-pc/*.mod /usr/lib/grub/i386-pc/*.lst "$V/grub/i386-pc/" || fallisce "GRUB non si copia."
+	fi
+	if [ -n "$EFI_GRUB" ] && [ -d "/usr/lib/grub/$EFI_GRUB" ]; then
+		printf 'insmod part_gpt\ninsmod part_msdos\ninsmod fat\nsearch --no-floppy --fs-uuid --set=root %s\nconfigfile ($root)/grub/grub.cfg\n' "$FATUUID" > "$LAVORO/primo-efi.cfg"
+		grub-mkstandalone -O "$EFI_GRUB" -o "$LAVORO/$EFI_FILE" "boot/grub/grub.cfg=$LAVORO/primo-efi.cfg" >/dev/null 2>&1 \
+			|| { [ "$STILE" = efi ] && fallisce "GRUB per UEFI non si prepara."; }
+		# anche su mbr: se il firmware un giorno parte in uefi, trova grub li'
+		if [ -f "$LAVORO/$EFI_FILE" ] && { [ "$MODO" = tutto ] || [ "$STILE" = bios ]; }; then
+			mkdir -p "$V/EFI/BOOT" && cp "$LAVORO/$EFI_FILE" "$V/EFI/BOOT/$EFI_FILE" || fallisce "GRUB non si copia."
+		fi
+	fi
+	sync; umount "$V"
+	percento 60
+	STATO="Resurgo è copiato, ma il computer non lo sa ancora avviare. Windows parte come prima."
+	[ "$MODO" = tutto ] && STATO="Resurgo è copiato, ma il disco non sa ancora partire. Puoi riprovare."
+	if [ "$STILE" = bios ]; then
+		# come grub-bios-setup: core.img dal settore 1 (con quanti settori seguono, a 508 del primo),
+		# boot.img nei primi 440 byte dell'mbr, la tabella resta. si scrive per ultimo: prima windows parte com'era
+		dd if="$LAVORO/core.img" of="$DISCO" bs=512 seek=1 conv=notrunc,fsync 2>/dev/null || fallisce "L'avvio non si scrive."
+		RESTO=$((CORE - 1))
+		printf "$(printf '\\%03o\\%03o' $((RESTO % 256)) $((RESTO / 256)))" | dd of="$DISCO" bs=1 seek=$((512 + 508)) conv=notrunc,fsync 2>/dev/null
+		dd if=/usr/lib/grub/i386-pc/boot.img of="$DISCO" bs=440 count=1 conv=notrunc,fsync 2>/dev/null || fallisce "L'avvio non si scrive."
+	else
+		mountpoint -q /sys/firmware/efi/efivars || mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null
+		if [ "$MODO" = tutto ]; then
+			n=$1; CARICA="\\EFI\\BOOT\\$EFI_FILE"
+		else
+			# accanto a windows: grub nella partizione efi di windows, con una voce sua prima di windows
+			mkdir -p "$LAVORO/esp"
+			mount -t vfat "$ESP" "$LAVORO/esp" || fallisce "La partizione di sistema EFI non si monta."
+			mkdir -p "$LAVORO/esp/EFI/Resurgo" && cp "$LAVORO/$EFI_FILE" "$LAVORO/esp/EFI/Resurgo/$EFI_NOME" || fallisce "GRUB non si copia nella partizione EFI."
+			sync; umount "$LAVORO/esp"
+			mount -t vfat "$P_AVVIO" "$V" && grub-editenv "$V/grub/grubenv" set windows_efi="$(blkid -p -o value -s UUID "$ESP")" && umount "$V"
+			n=${ESP##*[!0-9]}; CARICA="\\EFI\\Resurgo\\$EFI_NOME"
+		fi
+		# una voce resurgo vecchia (installazione precedente) se ne va
+		for v in $(efibootmgr 2>/dev/null | sed -n 's/^Boot\([0-9A-F]\{4\}\)\* Resurgo.*/\1/p'); do efibootmgr -q -b "$v" -B >/dev/null 2>&1; done
+		if ! efibootmgr -q -c -d "$DISCO" -p "$n" -L Resurgo -l "$CARICA" >/dev/null 2>&1; then
+			# su tutto il disco c'e' comunque EFI/BOOT, che i firmware cercano da soli
+			[ "$MODO" = tutto ] || fallisce "Non riesco ad aggiungere Resurgo all'avvio del computer."
+		fi
+	fi
+	sync
+	echo "PERCENTO 100"
+	if [ "$VIVO" = chiavetta ]; then echo "FATTO Resurgo è installato. Togli la chiavetta e riavvia."
+	else echo "FATTO Resurgo è installato. Riavvia il computer."; fi
+}
+
+# --- argomenti
+
+COMANDO=${1:-}; [ $# -gt 0 ] && shift
+DISCO=""; MODO=""; GB=""; CON_DOCUMENTI=0
+while [ $# -gt 0 ]; do
+	case $1 in
+		--disco) DISCO=${2:-}; shift 2 ;;
+		--modo) MODO=${2:-}; shift 2 ;;
+		--resurgo-gb) GB=${2:-}; shift 2 ;;
+		--documenti) CON_DOCUMENTI=1; shift ;;
+		*) echo "argomento sconosciuto: $1" >&2; exit 2 ;;
+	esac
+done
+case $GB in *[!0-9]*) echo "--resurgo-gb vuole un numero intero" >&2; exit 2 ;; esac
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[ "$(id -u)" = 0 ] || { echo "serve l'amministratore" >&2; exit 2; }
+
+case $COMANDO in
+	elenca) elenca; s=$?; pulisci; exit $s ;;
+	piano) piano; stampa_piano; s=$?; pulisci; exit $s ;;
+	installa) installa ;;
+	*) echo "uso: resurgo-installa-disco elenca | piano ARGOMENTI | installa ARGOMENTI" >&2; exit 2 ;;
+esac
