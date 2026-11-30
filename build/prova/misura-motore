@@ -5,6 +5,7 @@
 #   ibernato  piano "accanto" rifiutato: windows in ibernazione
 #   accanto   installa accanto a windows, con i documenti
 #   tutto     installa su tutto il disco
+#   libero    installa nello spazio libero, accanto a una partizione che resta
 SER=$(cat /etc/resurgo-seriale)
 m() { echo "MISURA $*" > "$SER"; }
 disco() { for b in /sys/block/vd*; do [ "$(cat "$b/serial" 2>/dev/null)" = "$1" ] && { echo "/dev/${b##*/}"; return 0; }; done; return 1; }
@@ -24,7 +25,7 @@ if d=$(disco ibernato); then
 fi
 # il disco da cui si e' partiti non si tocca
 $M piano --disco /dev/vda --modo tutto > /tmp/p.json; m "piano chiavetta uscita=$? $(riga < /tmp/p.json)"
-for nome in accanto tutto; do
+for nome in accanto tutto libero; do
 	d=$(disco $nome) || continue
 	a="--disco $d --modo $nome"; [ $nome = accanto ] && a="$a --resurgo-gb 8 --documenti"
 	$M piano $a > /tmp/p.json; m "piano $nome uscita=$? $(riga < /tmp/p.json)"

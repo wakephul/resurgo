@@ -3,6 +3,7 @@
 # numero di serie che da' prova-qemu.sh (il nome del file):
 #   accanto   windows finto su mbr: partizione riservata con bootmgr, C: con Windows/System32 e i file di Mario
 #   ibernato  windows finto in ibernazione (hiberfil.sys che comincia con HIBR)
+#   libero    mbr con una partizione ntfs da 2 GiB (non windows) e il resto libero
 #   tutto, piccolo   dischi vuoti
 # dalla chiavetta prepara i dischi e lascia fare a misura-installa (desktop, con doas). dal disco installato
 # controlla che sia partito il disco giusto, i documenti copiati e, se c'e' un disco "aggiornamento", aggiorna
@@ -40,6 +41,8 @@ stato "grubenv: $(grub-editenv /avvio/grub/grubenv list | tr '\n' ' ')"
 if [ $VIVO = chiavetta ]; then
 	d=$(disco accanto) && finto_windows "$d" 20 no
 	d=$(disco ibernato) && finto_windows "$d" 12 si
+	# una partizione ntfs che non e' windows, il resto libero
+	d=$(disco libero) && { printf 'label: dos\nstart=2048, size=2GiB, type=7\n' | sfdisk -q "$d"; udevadm settle; mkntfs -Q -q -L Vecchio "${d}1"; stato "disco libero $d pronto"; }
 	touch /run/prova-pronta
 	exit 0
 fi
@@ -47,6 +50,7 @@ fi
 # dal disco installato
 D=/dev/$(basename "$(readlink -f "/sys/class/block/${R#/dev/}/..")")
 stato "disco installato $D: $(sfdisk -d "$D" | grep '^/dev' | sed 's/ *: start= *\([0-9]*\), size= *\([0-9]*\), type=\([^,]*\).*/:\1+\2:\3/' | tr '\n' ' ')"
+[ -d /sys/firmware/efi ] && stato "efi: $(efibootmgr 2>&1 | grep -i 'bootcurrent\|bootorder\|resurgo' | tr '\n' ' ')"
 stato "dati: $(df -h /var | awk 'NR == 2 { print $2 " in tutto, " $4 " liberi" }')"
 if [ -d "/var/home/resurgo/Da Windows" ]; then
 	stato "da windows: $(cd "/var/home/resurgo/Da Windows" && find . -type f | sort | tr '\n' ' ') proprietario $(stat -c %U "/var/home/resurgo/Da Windows/Mario")"

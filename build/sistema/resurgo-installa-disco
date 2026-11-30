@@ -21,7 +21,7 @@ CARTELLE="Desktop Documents Pictures Music Videos Downloads"
 # --- piccoli attrezzi
 
 js() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\n\r\t'; }
-gb() { awk -v b="$1" 'BEGIN { g = b / 1e9; s = (g < 10) ? sprintf("%.1f", g) : sprintf("%.0f", g); sub(/\./, ",", s); print s " GB" }'; }
+gb() { awk -v b="$1" 'BEGIN { if (b < 1e9) { printf "%d MB\n", b / 1e6; exit } g = b / 1e9; s = (g < 10) ? sprintf("%.1f", g) : sprintf("%.0f", g); sub(/\./, ",", s); print s " GB" }'; }
 # la partizione N di un disco: sda3, nvme0n1p3, mmcblk0p3
 parte() { case $1 in *[0-9]) echo "${1}p$2" ;; *) echo "$1$2" ;; esac; }
 byte_di() { echo $(( $(cat "/sys/class/block/${1#/dev/}/size" 2>/dev/null || echo 0) * 512 )); }
@@ -209,22 +209,22 @@ elenca() {
 	ram=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
 	printf '{\n  "firmware": "%s",\n  "dal_vivo": "%s",\n  "disco_di_avvio": "%s",\n  "ram_mb": %s,\n  "dischi": [' "$FW" "$VIVO" "$AVVIATO" "$ram"
 	primo=1
-	for b in /sys/block/*; do
-		n=${b##*/}
-		case $n in loop*|ram*|zram*|sr*|nbd*|fd*|dm-*|md*) continue ;; esac
-		[ "$(cat "$b/size")" -gt 0 ] || continue
-		d=/dev/$n
-		modello=$(cat "$b/device/model" 2>/dev/null | sed 's/ *$//')
+	for EB in /sys/block/*; do
+		EN=${EB##*/}
+		case $EN in loop*|ram*|zram*|sr*|nbd*|fd*|dm-*|md*) continue ;; esac
+		[ "$(cat "$EB/size")" -gt 0 ] || continue
+		ED=/dev/$EN
+		modello=$(cat "$EB/device/model" 2>/dev/null | sed 's/ *$//')
 		rimovibile=false
-		{ [ "$(cat "$b/removable")" = 1 ] || [ "$d" = "$AVVIATO" ]; } && rimovibile=true
+		{ [ "$(cat "$EB/removable")" = 1 ] || [ "$ED" = "$AVVIATO" ]; } && rimovibile=true
 		# da windows si installa proprio sul disco da cui si e' partiti
-		[ "$VIVO" = windows ] && [ "$d" = "$AVVIATO" ] && rimovibile=false
+		[ "$VIVO" = windows ] && [ "$ED" = "$AVVIATO" ] && rimovibile=false
 		SISTEMI=""
-		[ "$d" = "$AVVIATO" ] && [ "$VIVO" != windows ] || esamina "$d"
+		[ "$ED" = "$AVVIATO" ] && [ "$VIVO" != windows ] || esamina "$ED"
 		[ $primo = 1 ] || printf ','
 		primo=0
 		printf '\n    {"dev": "%s", "modello": "%s", "byte": %s, "rimovibile": %s, "tabella": "%s", "primarie_libere": %s, "libero_byte": %s,\n     "sistemi": [%s]}' \
-			"$d" "$(js "$modello")" "$(byte_di "$d")" "$rimovibile" "$(tabella "$d")" "$(primarie_libere "$d")" "$(libero_byte "$d")" "$SISTEMI"
+			"$ED" "$(js "$modello")" "$(byte_di "$ED")" "$rimovibile" "$(tabella "$ED")" "$(primarie_libere "$ED")" "$(libero_byte "$ED")" "$SISTEMI"
 	done
 	printf '\n  ]\n}\n'
 }
