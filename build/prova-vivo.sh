@@ -6,7 +6,8 @@
 #   file: un disco "come windows", una partizione ntfs con Resurgo/sistema.img, kernel e initramfs, e grub
 #         nell'mbr che parte con resurgo.vivo=file:<uuid>:/Resurgo/sistema.img
 #   rete: un bridge con un router finto (dnsmasq che da' solo gli indirizzi), il server con resurgo dal suo disco
-#         che accende resurgo-condividi, e un pc senza disco che parte dalla rete (FIRMWARE=uefi per l'uefi)
+#         che accende resurgo-condividi, e un pc che parte dalla rete (FIRMWARE=uefi per l'uefi), installa
+#         resurgo sul suo disco vuoto e poi riparte da li'
 # lascia in /out: vivo-<modo>[-server].log (seriali), schermo-vivo-<modo>-*.png (foto chieste con "MISURA scatta")
 set -eu
 
@@ -113,6 +114,11 @@ if [ "${FIRMWARE:-}" = uefi ]; then
 	cp /usr/share/qemu/edk2-i386-vars.fd /tmp/variabili.fd
 	FW="-drive if=pflash,unit=0,format=raw,readonly=on,file=/usr/share/qemu/edk2-x86_64-code.fd -drive if=pflash,unit=1,format=raw,file=/tmp/variabili.fd"
 fi
-macchina client $FW -boot n \
+# il client ha un disco vuoto: dalla rete ci installa resurgo (misura-vivo), poi lo si riaccende senza rete
+truncate -s 8G $V/client.img
+macchina client $FW -boot n -drive file=$V/client.img,format=raw,if=virtio \
 	-netdev tap,id=n1,ifname=tap1,script=no,downscript=no -device virtio-net-pci,netdev=n1,mac=52:54:00:77:00:02
 segui client
+kill "$(cat /tmp/pid-client)"; sleep 2
+macchina installato $FW -drive file=$V/client.img,format=raw,if=virtio -nic none
+segui installato

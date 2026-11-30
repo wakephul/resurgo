@@ -1,6 +1,8 @@
 # resurgo che parte da un file o dalla rete, invece che dalla sua partizione:
 #   resurgo.vivo=file:<UUID della partizione>:<percorso>   un sistema.img (erofs) dentro una partizione ntfs o fat
 #   resurgo.vivo=nbd:<ip>:<porta>                          il sistema esportato in rete (resurgo-condividi)
+# la partizione del file resta montata in sola lettura in /media/vivo (la sposta l'init di alpine con le altre):
+# li', accanto a sistema.img, il programma per windows lascia scelte.json
 # non e' uno script: l'init di alpine (initramfs-init) lo legge con "." prima di cercare la radice, cosi'
 # usa le sue funzioni (ebegin, configure_ip, ethernets) e le sue variabili (KOPT_*, sysroot).
 # qui si prepara il dispositivo con il sistema (loop o nbd) e lo si passa all'init come root=, con la
@@ -83,7 +85,7 @@ resurgo_vivo_dopo() {
 	mount -t tmpfs -o mode=0755 tmpfs "$sysroot/var"
 	tar -xf "$sysroot/usr/share/resurgo/var-iniziale.tar" -C "$sysroot/var"
 	# niente partizione dei dati ne' AVVIO: con il disco di un altro resurgo attaccato monterebbe le sue
-	sed -i -e '/LABEL=dati/d' -e '/LABEL=AVVIO/d' "$sysroot/etc/fstab"
+	sed -i -e '\|^/dev/resurgo/|d' -e '/^LABEL=/d' "$sysroot/etc/fstab"
 	# dalla rete: l'indirizzo e' gia' preso, e rifarlo staccherebbe il sistema per un momento
 	case $RESURGO_VIVO in nbd:*) sed -i 's/inet dhcp/inet manual/' "$sysroot/etc/network/interfaces" ;; esac
 }

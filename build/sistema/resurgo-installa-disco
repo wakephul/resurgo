@@ -48,9 +48,11 @@ disco_di() {
 	esac
 }
 
-# il dispositivo del sistema in uso, da maggiore:minore di / (funziona anche se /proc/mounts dice /dev/root)
+# il dispositivo del sistema in uso, da maggiore:minore di / (funziona anche se /proc/mounts dice /dev/root).
+# partito da un file o dalla rete / e' un overlay in memoria, e il sistema sta sotto, in /media/root-ro
 radice() {
-	mm=$(mountpoint -d / 2>/dev/null) || return
+	r=/; mountpoint -q /media/root-ro 2>/dev/null && r=/media/root-ro
+	mm=$(mountpoint -d $r 2>/dev/null) || return
 	echo "/dev/$(basename "$(readlink -f "/sys/dev/block/$mm")")"
 }
 

@@ -11,6 +11,8 @@ depend() {
 }
 
 start() {
+	# partito da un file o dalla rete non ha partizioni sue: quelle trovate sarebbero di un altro resurgo
+	grep -q resurgo.vivo= /proc/cmdline && return 0
 	ebegin "Resurgo cerca le sue partizioni"
 	mkdir -p /dev/resurgo
 	ok=0

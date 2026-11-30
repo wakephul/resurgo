@@ -1,11 +1,21 @@
 #!/bin/sh
 # prova di resurgo da un file (resurgo.vivo=file:) e dalla rete (resurgo.vivo=nbd:).
 # sul pc che condivide (avviato normalmente) accende resurgo-condividi come le impostazioni, con doas, e resta
-# acceso; su quello partito da un file o dalla rete misura memoria e tempi e fa la foto del desktop
+# acceso; su quello partito da un file o dalla rete misura memoria e tempi e fa la foto del desktop con
+# l'installatore aperto. dalla rete, se c'e' un disco vuoto (/dev/vda), ci installa resurgo col motore (modo
+# tutto); quel disco, avviato da solo, dice dove gira e chiude la prova
 SER=$(cat /etc/resurgo-seriale)
 dici() { echo "MISURA $*" > "$SER"; }
 scatta() { sleep 3; dici "scatta $1"; sleep 3; }
 VIVO=$(sed -n 's/.*resurgo\.vivo=\([^ ]*\).*/\1/p' /proc/cmdline)
+if [ -z "$VIVO" ] && doas -n /usr/sbin/resurgo-installa-disco elenca | grep -q '"dal_vivo": "installato"'; then
+	sleep 10
+	dici "installato: desktop a $(cut -d' ' -f1 /proc/uptime) s, $(awk '$2 == "/" || $2 == "/var" || $2 == "/avvio" {print $1, $2, $3}' /proc/mounts | tr '\n' ';')"
+	dici "installato: $(doas -n /usr/sbin/resurgo-installa-disco elenca | tr -d '\n\t' | cut -c1-300)"
+	scatta installato
+	dici fine
+	exit 0
+fi
 if [ -z "$VIVO" ]; then
 	dici "desktop del server a $(cut -d' ' -f1 /proc/uptime) s"
 	sleep 10
@@ -31,5 +41,14 @@ dici "var $(df -m /var | awk 'NR == 2 {print $2 " MB, usati " $3}') casa $(ls -d
 dici "memoria $(free -m | awk '$1 == "Mem:" {print "totale " $2 " MB, usata " $3 " MB, libera " $4 " MB, disponibile " $7 " MB"}')"
 dici "in memoria (tmpfs) $(df -k -t tmpfs 2>/dev/null | awk 'NR > 1 {s += $3} END {print int(s / 1024)}') MB"
 dici "servizi falliti $(rc-status --crashed 2>/dev/null | tr '\n' ' ')"
+dici "installatore $(pgrep -l -x resurgo-installa | tr '\n' ' ')"
+dici "motore $(doas -n /usr/sbin/resurgo-installa-disco elenca | tr -d '\n\t' | cut -c1-400)"
 scatta desktop
+case $VIVO in nbd:*)
+	if [ -b /dev/vda ]; then
+		t0=$(cut -d' ' -f1 /proc/uptime)
+		doas -n /usr/sbin/resurgo-installa-disco installa --disco /dev/vda --modo tutto > /tmp/installa.log 2>&1
+		dici "installa uscita=$? da $t0 a $(cut -d' ' -f1 /proc/uptime) s: $(tail -n 3 /tmp/installa.log | tr '\n' '|')"
+	fi
+esac
 dici fine
