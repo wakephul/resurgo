@@ -1,0 +1,29 @@
+#!/sbin/openrc-run
+# trova la partizione dei dati e AVVIO di questo resurgo e le mette in /dev/resurgo/ per fstab.
+# grub le passa al kernel per uuid (resurgo.dati= e resurgo.avvio=): con la chiavetta attaccata a un disco
+# installato le etichette sono doppie, gli uuid no. senza (dischi vecchi) restano le etichette
+
+description="trova le partizioni di questo resurgo"
+
+depend() {
+	after udev-settle
+	before localmount
+}
+
+start() {
+	ebegin "Resurgo cerca le sue partizioni"
+	mkdir -p /dev/resurgo
+	ok=0
+	for x in dati avvio; do
+		v=$(sed -n "s/.*resurgo\.$x=\([^ ]*\).*/\1/p" /proc/cmdline)
+		case $v in *=) v="" ;; esac
+		if [ -n "$v" ]; then
+			d=$(findfs "$v" 2>/dev/null)
+		else
+			e=dati; [ $x = avvio ] && e=AVVIO
+			d=$(findfs "LABEL=$e" 2>/dev/null)
+		fi
+		if [ -b "$d" ]; then ln -sf "$d" "/dev/resurgo/$x"; else ok=1; logger -t resurgo "dischi: $x non trovata ($v)"; fi
+	done
+	eend $ok
+}

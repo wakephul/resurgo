@@ -86,6 +86,7 @@ apk --root "$R" --arch "$ARCH" add --initdb --no-cache -q \
 	alpine-base linux-$KERNEL eudev seatd labwc foot font-dejavu unbound ca-certificates \
 	iwd dbus wireless-regdb \
 	zstd openssl e2fsprogs e2fsprogs-extra sfdisk partx \
+	blkid dosfstools ntfs-3g ntfs-3g-progs efibootmgr \
 	$(cat "$QUI/pacchetti.txt" 2>/dev/null || true)
 # kernel lts: via i moduli che su un pc vecchio non servono, e il firmware solo per le schede di quegli anni
 if [ "$KERNEL" = lts ]; then
@@ -113,8 +114,9 @@ if [ "$KERNEL" = lts ]; then
 	fi
 fi
 
-# di grub nel sistema serve solo grub-editenv: senza i suoi script, che proverebbero a configurare il disco del container
-apk --root "$R" --arch "$ARCH" add --no-cache --no-scripts -q grub
+# di grub nel sistema servono grub-editenv e, per l'installatore, grub-mkimage coi moduli per bios e uefi:
+# senza i suoi script, che proverebbero a configurare il disco del container
+apk --root "$R" --arch "$ARCH" add --no-cache --no-scripts -q $ATTREZZI
 
 # la shell (pannello, menu, impostazioni, benvenuto, tema): dal repository nostro
 apk --root "$R" --arch "$ARCH" add --no-cache -q resurgo-shell
@@ -166,7 +168,7 @@ if ls "$R"/usr/lib/libLLVM* >/dev/null 2>&1; then echo "attenzione: llvm e' fini
 
 # servizi: link diretti invece di rc-update, cosi' non serve eseguire nulla nella radice
 servizio() { mkdir -p "$R/etc/runlevels/$1"; ln -sf "/etc/init.d/$2" "$R/etc/runlevels/$1/$2"; }
-for s in devfs dmesg udev udev-trigger udev-settle; do servizio sysinit $s; done
+for s in devfs dmesg udev udev-trigger udev-settle resurgo-dischi; do servizio sysinit $s; done
 for s in root localmount modules sysctl hostname bootmisc syslog networking; do servizio boot $s; done
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
 for s in dbus iwd seatd unbound resurgo-spazio resurgo-avvio resurgo-rapporto; do servizio default $s; done
@@ -214,6 +216,70 @@ install -Dm755 "$QUI/sistema/resurgo-spazio.initd" "$R/etc/init.d/resurgo-spazio
 install -Dm755 "$QUI/sistema/resurgo-rapporto" "$R/usr/sbin/resurgo-rapporto"
 install -Dm755 "$QUI/sistema/resurgo-rapporto.initd" "$R/etc/init.d/resurgo-rapporto"
 install -Dm644 /chiavi/resurgo.rsa.pub "$R/usr/share/resurgo/chiave-aggiornamenti.pub"
+# l'installatore: il motore, le partizioni di questo resurgo trovate per uuid, il permesso per la finestra
+install -Dm755 "$QUI/sistema/resurgo-installa-disco" "$R/usr/sbin/resurgo-installa-disco"
+install -Dm755 "$QUI/sistema/resurgo-dischi.initd" "$R/etc/init.d/resurgo-dischi"
+printf '# la finestra dell installatore chiede tutto al motore\npermit nopass :resurgo cmd /usr/sbin/resurgo-installa-disco\n' > "$LAVORO/doas-installa"
+install -Dm400 "$LAVORO/doas-installa" "$R/etc/doas.d/resurgo-installa.conf"
+
+# configurazione di grub, uguale per tutte le architetture e per i dischi installati (l'installatore la prende
+# da /usr/share/resurgo). grubenv dice quale sistema avviare. un sistema nuovo parte "in prova" con tre tentativi:
+# se non viene confermato (servizio resurgo-avvio), al quarto avvio grub torna alla versione di prima e lo segna
+# in "tornato". root e' gia' AVVIO: l'ha trovata per uuid la configurazione dentro grub (core.img o l'applicazione
+# efi). il sistema si passa al kernel per uuid, unico per ogni disco: con la chiavetta attaccata a un disco
+# installato le etichette sono doppie. senza uuid in grubenv (dischi vecchi) restano le etichette.
+# con windows sullo stesso disco (windows o windows_efi in grubenv) c'e' un menu di cinque secondi
+cat > "$LAVORO/grub.cfg" <<'EOF'
+set timeout=0
+insmod part_msdos
+insmod part_gpt
+insmod fat
+set dav=$root
+set ambiente=($dav)/grub/grubenv
+load_env -f $ambiente
+if [ -z "$attivo" ]; then set attivo=A; fi
+if [ "$prova" = "1" ]; then
+	if [ "$tentativi" = "3" ]; then set tentativi=2
+	elif [ "$tentativi" = "2" ]; then set tentativi=1
+	elif [ "$tentativi" = "1" ]; then set tentativi=0
+	else
+		set attivo=$precedente
+		set prova=0
+		set tornato=1
+	fi
+	save_env -f $ambiente attivo prova tentativi tornato
+fi
+if [ "$attivo" = "B" ]; then set sis=$uuidB; else set sis=$uuidA; fi
+if [ -n "$sis" ]; then
+	set radice="root=UUID=$sis resurgo.avvio=UUID=$avvio resurgo.dati=UUID=$dati"
+else
+	set radice="root=LABEL=sistema$attivo"
+fi
+if [ -n "$windows" ]; then set timeout=5; fi
+if [ -n "$windows_efi" ]; then set timeout=5; fi
+export dav attivo radice windows windows_efi
+menuentry "Resurgo" {
+	linux ($dav)/$attivo/vmlinuz $radice rootfstype=erofs ro modules=erofs resurgo.slot=$attivo panic=10 RIGA_SERIALE quiet psi=1
+	initrd ($dav)/$attivo/initramfs
+}
+if [ -n "$windows" ]; then
+	menuentry "Windows" {
+		insmod ntfs
+		insmod chain
+		search --no-floppy --fs-uuid --set=root $windows
+		chainloader +1
+	}
+fi
+if [ -n "$windows_efi" ]; then
+	menuentry "Windows" {
+		insmod chain
+		search --no-floppy --fs-uuid --set=root $windows_efi
+		chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+	}
+fi
+EOF
+sed -i -e "s|RIGA_SERIALE|console=$SERIALE,115200 console=tty1|" "$LAVORO/grub.cfg"
+install -Dm644 "$LAVORO/grub.cfg" "$R/usr/share/resurgo/grub.cfg"
 
 # utente con accesso automatico su tty1, console seriale per il debug
 echo "$UTENTE:x:1000:1000:Resurgo:/home/$UTENTE:/bin/sh" >> "$R/etc/passwd"
@@ -269,8 +335,8 @@ rm -rf "$R/var" && mkdir -p "$R/var" "$R/avvio"
 ln -s var/home "$R/home"
 cat > "$R/etc/fstab" <<EOF
 /dev/root	/	erofs	ro	0 0
-LABEL=dati	/var	ext4	rw,noatime	0 2
-LABEL=AVVIO	/avvio	vfat	rw,noatime,umask=0077	0 2
+/dev/resurgo/dati	/var	ext4	rw,noatime	0 2
+/dev/resurgo/avvio	/avvio	vfat	rw,noatime,umask=0077	0 2
 tmpfs	/tmp	tmpfs	nosuid,nodev,mode=1777	0 0
 EOF
 
@@ -304,40 +370,22 @@ openssl dgst -sha256 -sign /chiavi/resurgo.rsa -out "$AGG/manifesto.firma" "$AGG
 # AVVIO tiene anche kernel e initramfs dei due sistemi (in /A e /B): grub non sa leggere erofs compresso
 MB_AVVIO=128
 DATI_MB=$(( $(du -sm "$LAVORO/dati" | cut -f1) + 256 + ${SPAZIO_MB:-$([ -n "$PROVA" ] && echo 512 || echo 0)} ))
-mkfs.ext4 -q -L dati -d "$LAVORO/dati" "$LAVORO/dati.img" "${DATI_MB}M"
+# gli identificativi di questo disco, che grub passa al kernel (vedi grub.cfg): le partizioni dei sistemi
+# (per resurgo-aggiorna), il sistema A, AVVIO e i dati
+nuovo_uuid() { cat /proc/sys/kernel/random/uuid; }
+UUID_DATI=$(nuovo_uuid); UUID_A=$(nuovo_uuid)
+VOLID=$(od -An -N4 -tx4 /dev/urandom | tr -d ' \n'); FATUUID=$(echo "$VOLID" | tr a-f A-F | sed 's/^\(....\)/\1-/')
+mkfs.ext4 -q -L dati -U "$UUID_DATI" -d "$LAVORO/dati" "$LAVORO/dati.img" "${DATI_MB}M"
 
-# configurazione di grub, uguale per tutte le architetture. grubenv dice quale sistema avviare.
-# un sistema nuovo parte "in prova" con tre tentativi: se non viene confermato (servizio resurgo-avvio),
-# al quarto avvio grub torna alla versione di prima e lo segna in "tornato"
-cat > "$LAVORO/grub.cfg" <<'EOF'
-set timeout=0
-insmod part_msdos
-insmod part_gpt
-insmod fat
-search --no-floppy --label AVVIO --set=avvio
-set ambiente=($avvio)/grub/grubenv
-load_env -f $ambiente
-if [ -z "$attivo" ]; then set attivo=A; fi
-if [ "$prova" = "1" ]; then
-	if [ "$tentativi" = "3" ]; then set tentativi=2
-	elif [ "$tentativi" = "2" ]; then set tentativi=1
-	elif [ "$tentativi" = "1" ]; then set tentativi=0
-	else
-		set attivo=$precedente
-		set prova=0
-		set tornato=1
-	fi
-	save_env -f $ambiente attivo prova tentativi tornato
-fi
-linux ($avvio)/$attivo/vmlinuz root=LABEL=sistema$attivo rootfstype=erofs ro modules=erofs resurgo.slot=$attivo panic=10 RIGA_SERIALE quiet psi=1
-initrd ($avvio)/$attivo/initramfs
-boot
-EOF
-sed -i -e "s|RIGA_SERIALE|console=$SERIALE,115200 console=tty1|" "$LAVORO/grub.cfg"
 grub-editenv "$LAVORO/grubenv" create
-grub-editenv "$LAVORO/grubenv" set attivo=A prova=0
+if [ "$AVVIO" = bios ]; then
+	ID=$(od -An -N4 -tx4 /dev/urandom | tr -d ' \n'); PARTE_A=$ID-02; PARTE_B=$ID-03
+else
+	PARTE_A=$(nuovo_uuid); PARTE_B=$(nuovo_uuid)
+fi
+grub-editenv "$LAVORO/grubenv" set attivo=A prova=0 parteA="$PARTE_A" parteB="$PARTE_B" uuidA="$UUID_A" avvio="$FATUUID" dati="$UUID_DATI"
 
-mkfs.vfat -n AVVIO -C "$LAVORO/avvio.img" $((MB_AVVIO * 1024)) >/dev/null
+mkfs.vfat -n AVVIO -i "$VOLID" -C "$LAVORO/avvio.img" $((MB_AVVIO * 1024)) >/dev/null
 mmd -i "$LAVORO/avvio.img" ::/grub ::/A ::/B
 mcopy -i "$LAVORO/avvio.img" "$LAVORO/grub.cfg" "$LAVORO/grubenv" ::/grub/
 mcopy -i "$LAVORO/avvio.img" "$R/boot/vmlinuz-$KERNEL" ::/A/vmlinuz
@@ -346,16 +394,19 @@ mcopy -i "$LAVORO/avvio.img" "$R/boot/initramfs-$KERNEL" ::/A/initramfs
 # sistema A: la stessa immagine dell'aggiornamento, con l'etichetta giusta (nel superblocco, a 1024+64)
 cp "$LAVORO/sistema.img" "$LAVORO/sistemaA.img"
 printf sistemaA | dd of="$LAVORO/sistemaA.img" bs=1 seek=1088 conv=notrunc status=none
+# e l'uuid (a 1024+48) che grub passa al kernel
+for h in $(echo "$UUID_A" | tr -d '-' | sed 's/../& /g'); do printf "\\$(printf %03o "0x$h")"; done |
+	dd of="$LAVORO/sistemaA.img" bs=1 seek=1072 conv=notrunc status=none
 
 IMG="$OUT/resurgo-$ARCH${PROVA:+-$PROVA}${NOME:+-$NOME}.img"
 P2=$((1 + MB_AVVIO)); P3=$((P2 + SLOT_MB)); P4=$((P3 + SLOT_MB))
 truncate -s $((P4 + DATI_MB + 1))M "$IMG"
 if [ "$AVVIO" = bios ]; then
-	printf 'label: dos\nstart=1MiB, size=%sMiB, type=c, bootable\nstart=%sMiB, size=%sMiB, type=83\nstart=%sMiB, size=%sMiB, type=83\nstart=%sMiB, size=%sMiB, type=83\n' \
-		$MB_AVVIO $P2 $SLOT_MB $P3 $SLOT_MB $P4 $DATI_MB | sfdisk -q "$IMG"
+	printf 'label: dos\nlabel-id: 0x%s\nstart=1MiB, size=%sMiB, type=c, bootable\nstart=%sMiB, size=%sMiB, type=83\nstart=%sMiB, size=%sMiB, type=83\nstart=%sMiB, size=%sMiB, type=83\n' \
+		$ID $MB_AVVIO $P2 $SLOT_MB $P3 $SLOT_MB $P4 $DATI_MB | sfdisk -q "$IMG"
 else
-	printf 'label: gpt\nstart=1MiB, size=%sMiB, type=U\nstart=%sMiB, size=%sMiB, type=L\nstart=%sMiB, size=%sMiB, type=L\nstart=%sMiB, size=%sMiB, type=L\n' \
-		$MB_AVVIO $P2 $SLOT_MB $P3 $SLOT_MB $P4 $DATI_MB | sfdisk -q "$IMG"
+	printf 'label: gpt\nstart=1MiB, size=%sMiB, type=U\nstart=%sMiB, size=%sMiB, type=L, uuid=%s\nstart=%sMiB, size=%sMiB, type=L, uuid=%s\nstart=%sMiB, size=%sMiB, type=L\n' \
+		$MB_AVVIO $P2 $SLOT_MB $PARTE_A $P3 $SLOT_MB $PARTE_B $P4 $DATI_MB | sfdisk -q "$IMG"
 fi
 dd if="$LAVORO/sistemaA.img" of="$IMG" bs=1M seek=$P2 conv=notrunc status=none
 dd if="$LAVORO/dati.img" of="$IMG" bs=1M seek=$P4 conv=notrunc status=none
@@ -363,10 +414,10 @@ dd if="$LAVORO/dati.img" of="$IMG" bs=1M seek=$P4 conv=notrunc status=none
 # grub: sul pc nel buco dopo l'mbr (grub-bios-setup lavora sul file, senza montare niente),
 # su arm come applicazione efi nella partizione di avvio. tutti e due leggono /grub/grub.cfg da AVVIO
 if [ "$AVVIO" = bios ]; then
-	MODULI="biosdisk part_msdos part_gpt fat search search_label search_fs_file configfile loadenv normal linux echo test"
+	MODULI="biosdisk part_msdos part_gpt fat search search_label search_fs_file search_fs_uuid configfile loadenv normal linux echo test"
 	mkdir -p "$LAVORO/grub-i386"
 	cp /usr/lib/grub/i386-pc/* "$LAVORO/grub-i386/"
-	printf 'search --no-floppy --label AVVIO --set=root\nset prefix=($root)/grub\nconfigfile ($root)/grub/grub.cfg\n' > "$LAVORO/primo.cfg"
+	printf 'search --no-floppy --fs-uuid --set=root %s\nset prefix=($root)/grub\nconfigfile ($root)/grub/grub.cfg\n' "$FATUUID" > "$LAVORO/primo.cfg"
 	grub-mkimage -O i386-pc -d "$LAVORO/grub-i386" -o "$LAVORO/grub-i386/core.img" -c "$LAVORO/primo.cfg" -p /grub $MODULI
 	dd if="$LAVORO/avvio.img" of="$IMG" bs=1M seek=1 conv=notrunc status=none
 	# quello che fa grub-bios-setup, a mano (lui vuole un disco vero, qui c'e' un file):
@@ -385,7 +436,7 @@ if [ -n "${GRUB_EFI:-}" ]; then
 	# le chiavette fatte con rufus, e windows le da' una lettera, cosi' il rapporto sull'hardware si apre
 	# standalone: i moduli per gpt e fat vanno caricati prima di cercare la partizione, e prefix resta quello
 	# interno (memdisk), dove stanno tutti i moduli
-	printf 'insmod part_gpt\ninsmod part_msdos\ninsmod fat\nsearch --no-floppy --label AVVIO --set=root\nconfigfile ($root)/grub/grub.cfg\n' > "$LAVORO/primo.cfg"
+	printf 'insmod part_gpt\ninsmod part_msdos\ninsmod fat\nsearch --no-floppy --fs-uuid --set=root %s\nconfigfile ($root)/grub/grub.cfg\n' "$FATUUID" > "$LAVORO/primo.cfg"
 	grub-mkstandalone -O $GRUB_EFI -o "$LAVORO/$FILE_EFI" "boot/grub/grub.cfg=$LAVORO/primo.cfg"
 	mmd -i "$LAVORO/avvio.img" ::/EFI ::/EFI/BOOT
 	mcopy -i "$LAVORO/avvio.img" "$LAVORO/$FILE_EFI" ::/EFI/BOOT/

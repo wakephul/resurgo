@@ -1,0 +1,101 @@
+#!/bin/sh
+# prova dell'installatore (PROVA=motore), parte come root all'avvio. i dischi in piu' si riconoscono dal
+# numero di serie che da' prova-qemu.sh (il nome del file):
+#   accanto   windows finto su mbr: partizione riservata con bootmgr, C: con Windows/System32 e i file di Mario
+#   ibernato  windows finto in ibernazione (hiberfil.sys che comincia con HIBR)
+#   libero    mbr con una partizione ntfs da 2 GiB (non windows) e il resto libero
+#   tutto, piccolo   dischi vuoti
+# dalla chiavetta prepara i dischi e lascia fare a misura-installa (desktop, con doas). dal disco installato
+# controlla che sia partito il disco giusto, i documenti copiati e, se c'e' un disco "aggiornamento", aggiorna
+SER=$(cat /etc/resurgo-seriale)
+stato() { echo "MISURA $*" > "$SER"; }
+disco() { for b in /sys/block/vd*; do [ "$(cat "$b/serial" 2>/dev/null)" = "$1" ] && { echo "/dev/${b##*/}"; return 0; }; done; return 1; }
+env_() { grub-editenv /avvio/grub/grubenv list | sed -n "s/^$1=//p"; }
+radice() { echo "/dev/$(basename "$(readlink -f "/sys/dev/block/$(mountpoint -d /)")")"; }
+
+finto_windows() { # disco GiB ibernato
+	printf 'label: dos\nstart=2048, size=100MiB, type=7, bootable\nstart=206848, size=%sGiB, type=7\n' "$2" | sfdisk -q "$1"
+	udevadm settle; sleep 1
+	mkntfs -Q -q -L Riservato "${1}1" && mkntfs -Q -q -L Windows "${1}2" || { stato "windows finto non fatto"; return; }
+	modprobe fuse; mkdir -p /run/w
+	ntfs-3g "${1}1" /run/w && touch /run/w/bootmgr && umount /run/w
+	e=$(ntfs-3g "${1}2" /run/w 2>&1) || { stato "windows finto non montato: $e $(ls -l /dev/fuse 2>&1) $(lsmod | grep fuse)"; return; }
+	mkdir -p /run/w/Windows/System32 /run/w/Users/Mario/Documents/Lavoro /run/w/Users/Mario/Pictures \
+		/run/w/Users/Mario/Desktop /run/w/Users/Public/Documents /run/w/Users/Default/Documents
+	cp /etc/os-release "/run/w/Users/Mario/Documents/lettera per Anna.txt"
+	head -c 3000000 /dev/urandom > /run/w/Users/Mario/Documents/Lavoro/bilancio.xls
+	head -c 2000000 /dev/urandom > /run/w/Users/Mario/Pictures/mare.jpg
+	cp /usr/share/resurgo/r.svg /run/w/Users/Mario/Desktop/
+	head -c 1000000 /dev/urandom > /run/w/Users/Public/Documents/comune.dat
+	[ "$3" = si ] && { printf HIBR; head -c 4092 /dev/zero; } > /run/w/hiberfil.sys
+	umount /run/w
+	stato "windows finto su $1 (${2} GiB, ibernato=$3)"
+}
+
+(
+VIVO=chiavetta; [ "$(env_ installato)" = 1 ] && VIVO=installato
+R=$(radice)
+stato "avvio dal_vivo=$VIVO radice=$R slot=$(sed -n 's/.*resurgo\.slot=\([AB]\).*/\1/p' /proc/cmdline) riga=[$(cat /proc/cmdline | sed 's/console=[^ ]* //g')]"
+stato "montate: / $R, /var $(awk '$2 == "/var" { print $1 }' /proc/mounts), /avvio $(awk '$2 == "/avvio" { print $1 }' /proc/mounts) -> $(readlink /dev/resurgo/dati) $(readlink /dev/resurgo/avvio)"
+stato "grubenv: $(grub-editenv /avvio/grub/grubenv list | tr '\n' ' ')"
+if [ $VIVO = chiavetta ]; then
+	d=$(disco accanto) && finto_windows "$d" 20 no
+	d=$(disco ibernato) && finto_windows "$d" 12 si
+	# una partizione ntfs che non e' windows, il resto libero
+	d=$(disco libero) && { printf 'label: dos\nstart=2048, size=2GiB, type=7\n' | sfdisk -q "$d"; udevadm settle; mkntfs -Q -q -L Vecchio "${d}1"; stato "disco libero $d pronto"; }
+	touch /run/prova-pronta
+	exit 0
+fi
+
+# dal disco installato
+D=/dev/$(basename "$(readlink -f "/sys/class/block/${R#/dev/}/..")")
+stato "disco installato $D: $(sfdisk -d "$D" | grep '^/dev' | sed 's/ *: start= *\([0-9]*\), size= *\([0-9]*\), type=\([^,]*\).*/:\1+\2:\3/' | tr '\n' ' ')"
+[ -d /sys/firmware/efi ] && stato "efi: $(efibootmgr 2>&1 | grep -i 'bootcurrent\|bootorder\|resurgo' | tr '\n' ' ')"
+stato "dati: $(df -h /var | awk 'NR == 2 { print $2 " in tutto, " $4 " liberi" }')"
+if [ -d "/var/home/resurgo/Da Windows" ]; then
+	stato "da windows: $(cd "/var/home/resurgo/Da Windows" && find . -type f | sort | tr '\n' ' ') proprietario $(stat -c %U "/var/home/resurgo/Da Windows/Mario")"
+	modprobe fuse; mkdir -p /run/w
+	for p in $(ls "$D"?* | grep -v "^$R$"); do
+		[ "$(blkid -p -o value -s LABEL "$p")" = Windows ] || continue
+		if ntfs-3g -o ro "$p" /run/w; then
+			stato "windows $p si monta ancora: $(df -h /run/w | awk 'NR == 2 { print $2 }'), Mario uguale: $(diff -r /run/w/Users/Mario "/var/home/resurgo/Da Windows/Mario" >/dev/null && echo si || echo NO)"
+			umount /run/w
+		else
+			stato "windows $p NON si monta"
+		fi
+	done
+fi
+
+A=$(findfs LABEL=aggiornamento 2>/dev/null)
+if [ -z "$A" ]; then
+	# aspetto il desktop, poi basta
+	k=0; while ! pgrep -x labwc >/dev/null && [ $k -lt 90 ]; do sleep 1; k=$((k + 1)); done
+	sleep 8; stato "scatta desktop"; sleep 3
+	stato "fine"; exit 0
+fi
+for b in /sys/block/vd*; do
+	n=${b##*/}; t=""
+	for p in /dev/$n?*; do t="$t ${p#/dev/}=$(blkid -p -o value -s LABEL "$p" 2>/dev/null)"; done
+	stato "disco $n serie=$(cat "$b/serial" 2>/dev/null):$t"
+done
+stato "per etichetta: LABEL=sistemaB -> $(findfs LABEL=sistemaB 2>/dev/null), LABEL=dati -> $(findfs LABEL=dati 2>/dev/null)"
+if [ "$(env_ attivo)" = A ] && [ "$(env_ prova)" = 0 ] && [ -z "$(env_ versione_prova)" ]; then
+	mkdir -p /run/aggiornamento; mount -o ro "$A" /run/aggiornamento
+	sleep 20
+	if resurgo-aggiorna /run/aggiornamento > /tmp/aggiorna.log 2>&1; then
+		stato "aggiornato: $(tr '\n' ' ' < /tmp/aggiorna.log)"
+		stato "grubenv dopo: $(grub-editenv /avvio/grub/grubenv list | tr '\n' ' ')"
+		sleep 2; reboot
+	else
+		stato "aggiornamento non fatto: $(tr '\n' ' ' < /tmp/aggiorna.log)"; stato "fine"
+	fi
+else
+	k=0; while [ "$(env_ prova)" = 1 ] && [ $k -lt 120 ]; do sleep 1; k=$((k + 1)); done
+	stato "dopo l'aggiornamento: slot=$(sed -n 's/.*resurgo\.slot=\([AB]\).*/\1/p' /proc/cmdline) radice=$R uuid=$(blkid -p -o value -s UUID "$R") prova=$(env_ prova)"
+	for b in /sys/block/vd*; do
+		d=/dev/${b##*/}; [ "$d" = "$D" ] || [ ! -b "${d}3" ] && continue
+		stato "altro disco $d: ${d}3 comincia con $(dd if="${d}3" bs=1 skip=1024 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n') (erofs: e2e1f5e0)"
+	done
+	stato "fine"
+fi
+) &
