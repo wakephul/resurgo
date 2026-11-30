@@ -71,7 +71,7 @@ Gira come root (la finestra lo chiama con `doas -n`). Tre comandi.
       "libero_byte": 0,
       "sistemi": [
         {"tipo": "windows", "nome": "Windows 7", "partizione": "/dev/sda2",
-         "byte": 499000000000, "usati_byte": 61000000000,
+         "byte": 499000000000, "usati_byte": 61000000000, "cedibili_byte": 420000000000,
          "ridimensionabile": true, "motivo": "",
          "utenti": [{"nome": "Mario", "documenti_byte": 4200000000}]}
       ]
@@ -80,7 +80,7 @@ Gira come root (la finestra lo chiama con `doas -n`). Tre comandi.
 }
 ```
 
-`motivo` spiega in italiano, con parole normali, perché un sistema non si può ridimensionare. Il disco da cui Resurgo sta girando c'è, ma con `"rimovibile": true` e senza la possibilità di installarci sopra.
+`cedibili_byte` è il massimo che Windows può dare a Resurgo (0 se non si può restringere). `motivo` spiega in italiano, con parole normali, perché un sistema non si può ridimensionare. Il disco da cui Resurgo sta girando c'è, ma con `"rimovibile": true` e senza la possibilità di installarci sopra.
 
 `resurgo-installa-disco piano --disco /dev/sda --modo tutto|accanto|libero [--resurgo-gb N] [--documenti]` non tocca niente e scrive:
 
