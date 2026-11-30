@@ -223,17 +223,10 @@ install -Dm755 "$QUI/sistema/resurgo-spazio.initd" "$R/etc/init.d/resurgo-spazio
 install -Dm755 "$QUI/sistema/resurgo-rapporto" "$R/usr/sbin/resurgo-rapporto"
 install -Dm755 "$QUI/sistema/resurgo-rapporto.initd" "$R/etc/init.d/resurgo-rapporto"
 install -Dm644 /chiavi/resurgo.rsa.pub "$R/usr/share/resurgo/chiave-aggiornamenti.pub"
-# condividere il sistema in rete, per installarlo su altri pc (resurgo-condividi). grub per l'avvio da rete e'
-# fatto qui con tutti i moduli dentro, cosi' nel sistema non servono i moduli di grub. legge /grub/grub.cfg
-# dal server tftp, che resurgo-condividi scrive quando parte
+# condividere il sistema in rete, per installarlo su altri pc (resurgo-condividi). grub per l'avvio da rete
+# lo fa lui quando parte, coi moduli di grub del sistema e l'indirizzo di questo pc dentro
 install -Dm755 "$QUI/sistema/resurgo-condividi" "$R/usr/sbin/resurgo-condividi"
 install -Dm755 "$QUI/sistema/resurgo-condividi.initd" "$R/etc/init.d/resurgo-condividi"
-if [ "$AVVIO" = bios ]; then
-	MODULI_RETE="net tftp normal linux boot echo test configfile"
-	mkdir -p "$R/usr/share/resurgo/rete"
-	grub-mkimage -O i386-pc-pxe -p /grub -o "$R/usr/share/resurgo/rete/core.0" pxe $MODULI_RETE
-	grub-mkimage -O $GRUB_EFI -p /grub -o "$R/usr/share/resurgo/rete/efi.0" efinet $MODULI_RETE
-fi
 # l'installatore: il motore, le partizioni di questo resurgo trovate per uuid, il permesso per la finestra
 install -Dm755 "$QUI/sistema/resurgo-installa-disco" "$R/usr/sbin/resurgo-installa-disco"
 install -Dm755 "$QUI/sistema/resurgo-dischi.initd" "$R/etc/init.d/resurgo-dischi"
