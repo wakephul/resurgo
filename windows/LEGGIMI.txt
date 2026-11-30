@@ -1,0 +1,54 @@
+﻿RESURGO ACCANTO A WINDOWS
+
+Questo programma fa posto a Resurgo sul disco del PC, senza toccare i tuoi file.
+Dopo, ogni volta che accendi il PC, scegli tra Windows e Resurgo.
+Funziona da Windows 7 SP1 a Windows 11.
+
+
+PRIMA DI COMINCIARE
+
+- Salva una copia dei file importanti su una chiavetta o un disco esterno.
+  Il programma non li tocca, ma con i dischi la prudenza non è mai troppa.
+- Collega il PC alla corrente, se è un portatile.
+- Servono almeno 5 GB liberi per Resurgo, più lo spazio che Windows deve tenere
+  per sé (quello che usa più almeno 10 GB). Meglio dare a Resurgo 20 GB o più.
+
+
+COSA FARE
+
+1. Copia tutta questa cartella sul PC (per esempio sul Desktop) e aprila.
+2. Fai doppio clic su "Installa Resurgo.cmd".
+   Windows chiede il permesso di amministratore: rispondi Sì.
+3. Si apre la finestra di Resurgo. Nella parte "1. Controlli" ogni riga deve
+   essere verde. Se una riga è rossa, sotto c'è scritto cosa fare.
+   - Ibernazione attiva: premi "Spegnila". Windows ci mette qualche secondo
+     in più ad accendersi, nient'altro cambia.
+   - BitLocker attivo: va tolto da Windows prima di continuare.
+   - Secure Boot attivo: va spento nelle impostazioni del firmware del PC.
+4. Nella parte "2. Quanto spazio dare a Resurgo" sposta il cursore. La barra
+   mostra il disco: in grigio scuro lo spazio che Windows usa, in grigio
+   chiaro quello che gli resta libero, in rosso quello che va a Resurgo.
+5. Premi "Installa". Il programma:
+   - copia Resurgo nella cartella C:\Resurgo (circa 500 MB);
+   - restringe C: (lo fa Windows stesso, può volerci qualche minuto);
+   - aggiunge Resurgo al menu di avvio.
+   Se qualcosa va male, rimette tutto come prima e te lo dice.
+6. Riavvia il PC. Compare un menu: scegli Resurgo con le frecce e premi Invio.
+   Se non scegli niente, parte Windows come sempre.
+7. In Resurgo si apre da solo l'installatore: usa lo spazio che hai liberato.
+   Alla fine cancella C:\Resurgo, e anche la voce nel menu di avvio sparisce.
+
+
+SE CAMBI IDEA
+
+Riapri "Installa Resurgo.cmd" e premi "Togli Resurgo": toglie la voce dal menu
+di avvio e la cartella C:\Resurgo. Lo spazio che avevi dato a Resurgo resta
+libero. Per ridarlo a Windows: clic destro su Start, Gestione disco, clic
+destro su C:, Estendi volume.
+
+
+SE QUALCOSA NON VA
+
+Il programma scrive tutto quello che fa in un registro:
+%TEMP%\resurgo-installa.txt (scrivi %TEMP% nella barra di Esplora file).
+Mandalo a chi ti aiuta.
