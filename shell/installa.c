@@ -380,6 +380,11 @@ static void prepara_come(void) {
 	/* partiti da windows lo spazio e' gia' stato liberato: "accanto" confonderebbe (windows e' aperto da noi) */
 	gboolean da_windows = s.elenco && !strcmp(testo_di(json_node_get_object(s.elenco), "dal_vivo"), "windows");
 	gboolean accanto = s.windows != NULL && !da_windows, puo_accanto = accanto && !perche;
+	/* il disco con dentro il file da cui resurgo sta girando non si cancella tutto (lo rifiuta anche il motore) */
+	gboolean tutto = !(da_windows && !strcmp(testo_di(s.disco, "dev"),
+		testo_di(json_node_get_object(s.elenco), "disco_di_avvio")));
+	gtk_widget_set_visible(s.r_tutto, tutto);
+	gtk_widget_set_visible(s.d_tutto, tutto);
 	gtk_widget_set_visible(s.r_accanto, accanto);
 	gtk_widget_set_visible(s.d_accanto, accanto);
 	gtk_widget_set_sensitive(s.r_accanto, puo_accanto);

@@ -33,6 +33,17 @@ function Foto([string]$nome) {
 function Aspetta { [System.Windows.Forms.Application]::DoEvents() }
 
 # lancia un programma e ne torna l'uscita; intanto la finestra resta viva. il codice d'uscita va in $script:uscita
+# una cartella che solo SYSTEM e gli amministratori possono scrivere (gli utenti solo leggere). C:\ e
+# ProgramData lasciano scrivere gli utenti nelle sottocartelle, e qui dentro c'e' uno script che gira come
+# SYSTEM. se la cartella c'e' gia' non la uso: potrebbe averla preparata qualcun altro. SID e non nomi,
+# perche' su Windows in italiano i gruppi si chiamano diversamente
+function CartellaProtetta([string]$p) {
+	if (Test-Path -LiteralPath $p) { throw "La cartella $p c'è già. Premi Togli Resurgo, poi riprova." }
+	New-Item -ItemType Directory -Path $p -Force | Out-Null
+	[void](Esegui (Strumento icacls) "`"$p`" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX")
+	if ($script:uscita -ne 0) { throw "Non riesco a proteggere la cartella $p." }
+}
+
 function Esegui([string]$exe, [string]$argomenti) {
 	$f = [System.IO.Path]::GetTempFileName()
 	$p = Start-Process -FilePath $env:ComSpec -ArgumentList "/c `"`"$exe`" $argomenti > `"$f`" 2>&1`"" -WindowStyle Hidden -PassThru
@@ -367,7 +378,7 @@ function Installa {
 	$fatto = @{}
 	try {
 		Passo "Copio i file di Resurgo in $dest..." 0
-		New-Item -ItemType Directory -Path $dest -Force | Out-Null
+		CartellaProtetta $dest
 		$fatto.cartella = $true
 		$i = 0
 		foreach ($f in $FILE) {
@@ -384,7 +395,7 @@ function Installa {
 		$ora = [int64](Get-WmiObject Win32_LogicalDisk -Filter "DeviceID='$C'").Size
 		if ($ora -gt $prima - $quanti * $GB + 64MB) { throw "Windows non è riuscito a restringere C: (è ancora di $(InGB $ora))." }
 		$fatto.ristretto = $mb
-		if ($env:RESURGO_GUASTO -eq 'voce') { throw 'Guasto di prova: la voce di avvio non si aggiunge.' }
+		if ($prova -and $env:RESURGO_GUASTO -eq 'voce') { throw 'Guasto di prova: la voce di avvio non si aggiunge.' }
 
 		Passo 'Aggiungo Resurgo al menu di avvio...' 80
 		$bcd = Strumento bcdedit
@@ -408,7 +419,7 @@ function Installa {
 		$voce = $matches[0]
 		$fatto.voce = $voce
 		# voce.txt subito: se qualcosa va male da qui in poi, pulisci.ps1 sa cosa togliere
-		New-Item -ItemType Directory -Path $dati -Force | Out-Null
+		CartellaProtetta $dati
 		[System.IO.File]::WriteAllText("$dati\voce.txt", "voce=$voce`r`nefi=$efi`r`n")
 		if ($s.uefi) {
 			$cmd = @("/set $voce path $ESP_EFI", "/set {fwbootmgr} displayorder $voce /addfirst")
