@@ -1,6 +1,7 @@
 /*
  * resurgo-impostazioni: prima versione, solo da leggere.
- * pagine: questo computer (versione e rapporto di mantice), rete, privacy, aggiornamenti, schermo, informazioni.
+ * pagine: questo computer (versione e rapporto di mantice), rete, privacy, aggiornamenti, schermo,
+ * altri computer (condividere resurgo in rete per installarlo), informazioni.
  * le cose da cambiare arriveranno pagina per pagina, ognuna con il suo controllo dei permessi.
  * la prima e' il wi-fi, nella pagina rete: parla con iwd sul bus di sistema (l'utente e' nel gruppo netdev).
  */
@@ -574,6 +575,58 @@ static GtkWidget *schermo(void) {
 	return p;
 }
 
+/* ---- installare su altri pc dalla rete ----
+ * il servizio resurgo-condividi (proxy dhcp, tftp e nbd-server) si accende e si spegne con doas,
+ * con una regola per ciascuno dei due comandi. lo stato lo scrive lui in /run */
+static GtkWidget *condividi_stato;
+static gboolean condividi_cambia(GtkSwitch *s, gboolean acceso, gpointer dati);
+
+static void condividi_mostra(GtkSwitch *s) {
+	char *ip = leggi("/run/resurgo-condividi/indirizzo");
+	char *errore = leggi("/run/resurgo-condividi.errore");
+	char *t = ip ? g_strdup_printf("Acceso. Gli altri computer prendono Resurgo da questo (%s).", ip)
+		: errore ? g_strdup_printf("Non è partito. %s", errore) : g_strdup("Spento.");
+	gtk_label_set_text(GTK_LABEL(condividi_stato), t);
+	g_signal_handlers_block_by_func(s, condividi_cambia, NULL);
+	gtk_switch_set_active(s, ip != NULL);
+	gtk_switch_set_state(s, ip != NULL);
+	g_signal_handlers_unblock_by_func(s, condividi_cambia, NULL);
+	g_free(t); g_free(ip); g_free(errore);
+}
+
+static gboolean condividi_cambia(GtkSwitch *s, gboolean acceso, gpointer dati) {
+	gtk_label_set_text(GTK_LABEL(condividi_stato), acceso ? "Accendo." : "Spengo.");
+	while (gtk_events_pending()) gtk_main_iteration();
+	char *argv[] = {"doas", "-n", "/sbin/rc-service", "resurgo-condividi", acceso ? "start" : "stop", NULL};
+	g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+		NULL, NULL, NULL, NULL, NULL, NULL);
+	condividi_mostra(s);
+	return TRUE;
+}
+
+static GtkWidget *condividi(void) {
+	GtkWidget *g, *p = nuova_pagina("Installa su altri computer", &g);
+	GtkWidget *voce = gtk_label_new("Installa Resurgo su altri computer di questa rete");
+	gtk_label_set_xalign(GTK_LABEL(voce), 0);
+	gtk_widget_set_hexpand(voce, TRUE);
+	GtkWidget *interruttore = gtk_switch_new();
+	gtk_widget_set_valign(interruttore, GTK_ALIGN_CENTER);
+	gtk_grid_attach(GTK_GRID(g), voce, 0, 0, 1, 1);
+	gtk_grid_attach(GTK_GRID(g), interruttore, 1, 0, 1, 1);
+	condividi_stato = gtk_label_new("");
+	gtk_label_set_xalign(GTK_LABEL(condividi_stato), 0);
+	gtk_label_set_line_wrap(GTK_LABEL(condividi_stato), TRUE);
+	gtk_style_context_add_class(gtk_widget_get_style_context(condividi_stato), "nota");
+	gtk_grid_attach(GTK_GRID(g), condividi_stato, 0, 1, 2, 1);
+	condividi_mostra(GTK_SWITCH(interruttore));
+	g_signal_connect(interruttore, "state-set", G_CALLBACK(condividi_cambia), NULL);
+	testo(p, "Sull'altro computer: collegalo con il cavo alla stessa rete di questo, accendilo e scegli "
+		"l'avvio dalla rete. Di solito si preme F12 appena si accende, oppure c'è una voce nel BIOS.");
+	testo(p, "Resurgo parte sull'altro computer e apre l'installazione. "
+		"Lascia acceso questo computer finché l'installazione non è finita.");
+	return p;
+}
+
 static GtkWidget *informazioni(void) {
 	GtkWidget *g, *p = nuova_pagina("Informazioni", &g);
 	testo(p, "Resurgo è un sistema operativo libero per far tornare utilizzabili i computer vecchi. "
@@ -597,6 +650,7 @@ int main(int argc, char **argv) {
 	gtk_stack_add_titled(GTK_STACK(pile), privacy(), "privacy", "Privacy");
 	gtk_stack_add_titled(GTK_STACK(pile), aggiornamenti(), "aggiornamenti", "Aggiornamenti");
 	gtk_stack_add_titled(GTK_STACK(pile), schermo(), "schermo", "Schermo");
+	gtk_stack_add_titled(GTK_STACK(pile), condividi(), "condividi", "Altri computer");
 	gtk_stack_add_titled(GTK_STACK(pile), informazioni(), "informazioni", "Informazioni");
 	GtkWidget *lato = gtk_stack_sidebar_new();
 	gtk_stack_sidebar_set_stack(GTK_STACK_SIDEBAR(lato), GTK_STACK(pile));

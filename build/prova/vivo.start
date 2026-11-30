@@ -1,0 +1,7 @@
+#!/bin/sh
+# prova di resurgo da un file o dalla rete: al posto dell'installatore vero (lo fa un altro pezzo) un
+# segnaposto che dice sulla seriale di essere partito. la radice e' in un overlay in memoria, si puo' scrivere
+SER=$(cat /etc/resurgo-seriale)
+grep -q resurgo.vivo= /proc/cmdline || exit 0
+printf '#!/bin/sh\necho "MISURA installa partito: $(id -un) $(cut -d" " -f1 /proc/uptime)" > %s\n' "$SER" > /usr/local/bin/resurgo-installa
+chmod 755 /usr/local/bin/resurgo-installa

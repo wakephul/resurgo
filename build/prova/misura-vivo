@@ -1,0 +1,35 @@
+#!/bin/sh
+# prova di resurgo da un file (resurgo.vivo=file:) e dalla rete (resurgo.vivo=nbd:).
+# sul pc che condivide (avviato normalmente) accende resurgo-condividi come le impostazioni, con doas, e resta
+# acceso; su quello partito da un file o dalla rete misura memoria e tempi e fa la foto del desktop
+SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $*" > "$SER"; }
+scatta() { sleep 3; dici "scatta $1"; sleep 3; }
+VIVO=$(sed -n 's/.*resurgo\.vivo=\([^ ]*\).*/\1/p' /proc/cmdline)
+if [ -z "$VIVO" ]; then
+	dici "desktop del server a $(cut -d' ' -f1 /proc/uptime) s"
+	sleep 10
+	doas -n /sbin/rc-service resurgo-condividi start; u=$?
+	dici "condividi uscita=$u indirizzo=$(cat /run/resurgo-condividi/indirizzo 2>/dev/null) errore=$(cat /run/resurgo-condividi.errore 2>/dev/null)"
+	dici "condividi processi $(pgrep -l -x dnsmasq | tr '\n' ' ') $(pgrep -l nbd-server | tr '\n' ' ')"
+	dici "condividi tftp $(ls -l /run/resurgo-condividi/tftp /run/resurgo-condividi/tftp/grub | tr -s ' \n' ' ')"
+	dici "condividi grub.cfg $(tr '\n' '|' < /run/resurgo-condividi/tftp/grub/grub.cfg)"
+	pkill -f resurgo-benvenuto
+	resurgo-impostazioni condividi &
+	scatta impostazioni-condividi
+	dici "condividi acceso"
+	# il registro di dnsmasq, per vedere chi parte dalla rete
+	tail -F /run/resurgo-condividi/dnsmasq.log 2>/dev/null | while read -r r; do dici "dnsmasq $r"; done
+	exit 0
+fi
+sleep 15
+dici "vivo $VIVO"
+dici "desktop a $(cut -d' ' -f1 /proc/uptime) s dall'avvio del kernel"
+dici "radice $(awk '$2 == "/" || $2 == "/media/root-ro" || $2 == "/var" || $2 == "/media/vivo" {print $1, $2, $3}' /proc/mounts | tr '\n' ';')"
+dici "fstab $(grep -v '^#' /etc/fstab | tr '\n' ';')"
+dici "var $(df -m /var | awk 'NR == 2 {print $2 " MB, usati " $3}') casa $(ls -d /home/resurgo/* | tr '\n' ' ')"
+dici "memoria $(free -m | awk '$1 == "Mem:" {print "totale " $2 " MB, usata " $3 " MB, libera " $4 " MB, disponibile " $7 " MB"}')"
+dici "in memoria (tmpfs) $(df -k -t tmpfs 2>/dev/null | awk 'NR > 1 {s += $3} END {print int(s / 1024)}') MB"
+dici "servizi falliti $(rc-status --crashed 2>/dev/null | tr '\n' ' ')"
+scatta desktop
+dici fine

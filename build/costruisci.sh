@@ -56,7 +56,7 @@ case $ARCH in
 esac
 
 # attrezzi per fare l'immagine (girano sull'host del container, non nella radice)
-apk add -q --no-cache e2fsprogs e2fsprogs-extra erofs-utils dosfstools mtools sfdisk zstd openssl kmod pax-utils $ATTREZZI >/dev/null
+apk add -q --no-cache e2fsprogs e2fsprogs-extra erofs-utils dosfstools mtools sfdisk zstd openssl kmod pax-utils mkinitfs $ATTREZZI >/dev/null
 
 rm -rf "$LAVORO"
 mkdir -p "$R/etc/apk/keys" "$OUT"
@@ -76,16 +76,23 @@ fi
 
 # l'initramfs porta solo i driver per arrivare al disco: sata e ide, usb (la chiavetta), nvme, schede sd,
 # virtio, e erofs per il sistema. i driver video (kms) si caricano dopo, dal sistema: dentro l'initramfs
-# lo gonfiavano a 170 MB
+# lo gonfiavano a 170 MB.
+# in piu', per partire da un file (ntfs o fat, dal programma per windows) o dalla rete (nbd): le schede di rete
+# via cavo, dhcp, nbd-client e il pezzo nostro dell'init (initramfs-vivo, vedi sotto)
 mkdir -p "$R/etc/mkinitfs/features.d"
-echo 'features="ata base erofs ext4 mmc nvme scsi usb virtio"' > "$R/etc/mkinitfs/mkinitfs.conf"
+echo 'features="ata base dhcp erofs ext4 mmc nbd network nvme resurgo scsi usb virtio"' > "$R/etc/mkinitfs/mkinitfs.conf"
 echo 'kernel/fs/erofs' > "$R/etc/mkinitfs/features.d/erofs.modules"
+printf '%s\n' kernel/fs/ntfs3 kernel/fs/fat 'kernel/fs/nls/nls_cp437.ko*' 'kernel/fs/nls/nls_iso8859-1.ko*' \
+	'kernel/fs/nls/nls_utf8.ko*' > "$R/etc/mkinitfs/features.d/resurgo.modules"
+echo /usr/share/resurgo/initramfs-vivo > "$R/etc/mkinitfs/features.d/resurgo.files"
+install -Dm644 "$QUI/sistema/initramfs-vivo" "$R/usr/share/resurgo/initramfs-vivo"
 
 # pacchetti: base, kernel, desktop minimo, e gli attrezzi per gli aggiornamenti
 apk --root "$R" --arch "$ARCH" add --initdb --no-cache -q \
 	alpine-base linux-$KERNEL eudev seatd labwc foot font-dejavu unbound ca-certificates \
 	iwd dbus wireless-regdb \
 	zstd openssl e2fsprogs e2fsprogs-extra sfdisk partx \
+	nbd-client nbd dnsmasq \
 	$(cat "$QUI/pacchetti.txt" 2>/dev/null || true)
 # kernel lts: via i moduli che su un pc vecchio non servono, e il firmware solo per le schede di quegli anni
 if [ "$KERNEL" = lts ]; then
@@ -214,6 +221,17 @@ install -Dm755 "$QUI/sistema/resurgo-spazio.initd" "$R/etc/init.d/resurgo-spazio
 install -Dm755 "$QUI/sistema/resurgo-rapporto" "$R/usr/sbin/resurgo-rapporto"
 install -Dm755 "$QUI/sistema/resurgo-rapporto.initd" "$R/etc/init.d/resurgo-rapporto"
 install -Dm644 /chiavi/resurgo.rsa.pub "$R/usr/share/resurgo/chiave-aggiornamenti.pub"
+# condividere il sistema in rete, per installarlo su altri pc (resurgo-condividi). grub per l'avvio da rete e'
+# fatto qui con tutti i moduli dentro, cosi' nel sistema non servono i moduli di grub. legge /grub/grub.cfg
+# dal server tftp, che resurgo-condividi scrive quando parte
+install -Dm755 "$QUI/sistema/resurgo-condividi" "$R/usr/sbin/resurgo-condividi"
+install -Dm755 "$QUI/sistema/resurgo-condividi.initd" "$R/etc/init.d/resurgo-condividi"
+if [ "$AVVIO" = bios ]; then
+	MODULI_RETE="net tftp normal linux boot echo test configfile"
+	mkdir -p "$R/usr/share/resurgo/rete"
+	grub-mkimage -O i386-pc-pxe -p /grub -o "$R/usr/share/resurgo/rete/core.0" pxe $MODULI_RETE
+	grub-mkimage -O $GRUB_EFI -p /grub -o "$R/usr/share/resurgo/rete/efi.0" efinet $MODULI_RETE
+fi
 
 # utente con accesso automatico su tty1, console seriale per il debug
 echo "$UTENTE:x:1000:1000:Resurgo:/home/$UTENTE:/bin/sh" >> "$R/etc/passwd"
@@ -259,6 +277,18 @@ fi
 if [ "${ROTTA:-0}" = 1 ]; then rm -f "$R/usr/bin/labwc"; fi
 chown -R 1000:1000 "$R/home/$UTENTE"
 
+# l'initramfs rifatto alla fine, con i moduli rimasti e l'init di alpine con il pezzo nostro
+# (initramfs-vivo): letto prima di cercare la radice, e la sua resurgo_vivo_dopo prima di switch_root
+K=$(ls "$R/lib/modules")
+sed -e '/^# zpool reports/i [ -f /usr/share/resurgo/initramfs-vivo ] \&\& . /usr/share/resurgo/initramfs-vivo' \
+	-e '/exec switch_root/i [ -n "$RESURGO_VIVO" ] \&\& resurgo_vivo_dopo' \
+	"$R/usr/share/mkinitfs/initramfs-init" > "$LAVORO/init"
+[ "$(grep -c resurgo "$LAVORO/init")" = 3 ] || { echo "init di alpine cambiato: initramfs-vivo non agganciato" >&2; exit 1; }
+mkinitfs -q -b "$R" -c "$R/etc/mkinitfs/mkinitfs.conf" -P "$R/etc/mkinitfs/features.d" -i "$LAVORO/init" \
+	-o "$R/boot/initramfs-$KERNEL" "$K"
+# leggibili da tutti: dalla rete li manda dnsmasq, che non gira come root
+chmod 644 "$R/boot/initramfs-$KERNEL" "$R/boot/vmlinuz-$KERNEL"
+
 # radice in sola lettura: /var e le case stanno nella partizione dati, /tmp in memoria
 mkdir -p "$LAVORO/dati"
 mv "$R/home" "$LAVORO/dati/home"
@@ -271,6 +301,8 @@ LABEL=dati	/var	ext4	rw,noatime	0 2
 LABEL=AVVIO	/avvio	vfat	rw,noatime,umask=0077	0 2
 tmpfs	/tmp	tmpfs	nosuid,nodev,mode=1777	0 0
 EOF
+# quando resurgo parte da un file o dalla rete /var e' in memoria, e parte da questa copia (initramfs-vivo)
+tar -C "$LAVORO/dati" -cf "$R/usr/share/resurgo/var-iniziale.tar" .
 
 # --- l'aggiornamento: il sistema in erofs, compresso e firmato.
 # erofs e' fatto per i sistemi in sola lettura: compresso con lz4 occupa circa la meta' e si legge veloce

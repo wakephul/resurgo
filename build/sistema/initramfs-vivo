@@ -1,0 +1,89 @@
+# resurgo che parte da un file o dalla rete, invece che dalla sua partizione:
+#   resurgo.vivo=file:<UUID della partizione>:<percorso>   un sistema.img (erofs) dentro una partizione ntfs o fat
+#   resurgo.vivo=nbd:<ip>:<porta>                          il sistema esportato in rete (resurgo-condividi)
+# non e' uno script: l'init di alpine (initramfs-init) lo legge con "." prima di cercare la radice, cosi'
+# usa le sue funzioni (ebegin, configure_ip, ethernets) e le sue variabili (KOPT_*, sysroot).
+# qui si prepara il dispositivo con il sistema (loop o nbd) e lo si passa all'init come root=, con la
+# radice in sola lettura sotto un overlay in memoria (overlaytmpfs dell'init di alpine).
+# resurgo_vivo_dopo, chiamata dall'init prima di switch_root, mette /var in memoria.
+# senza resurgo.vivo non cambia niente.
+
+RESURGO_VIVO=$(sed -n 's/.*resurgo\.vivo=\([^ ]*\).*/\1/p' /proc/cmdline)
+
+# i driver di quello che c'e' (l'init di alpine li carica solo cercando la radice, cioe' dopo la rete).
+# va ripetuto: un driver caricato fa comparire altri dispositivi (virtio, usb)
+resurgo_driver() {
+	find /sys/devices -name modalias -exec cat {} + 2>/dev/null | sort -u | xargs modprobe -a -q 2>/dev/null
+}
+
+resurgo_errore() {
+	echo "Resurgo non riesce a partire: $1"
+	echo "Resurgo non riesce a partire: $1" > /dev/kmsg
+	sleep 30
+}
+
+case $RESURGO_VIVO in
+file:*)
+	v=${RESURGO_VIVO#file:}
+	uuid=${v%%:*}
+	percorso=${v#*:}
+	ebegin "Cerco $percorso nel disco $uuid"
+	modprobe -a -q ntfs3 vfat nls_cp437 nls_iso8859-1 nls_utf8 erofs 2>/dev/null
+	# il disco puo' arrivare tardi (usb): fino a 30 secondi. l'uuid di ntfs si scrive in maiuscolo o in minuscolo
+	dev=
+	for i in $(seq 30); do
+		resurgo_driver
+		dev=$(blkid | grep -i "UUID=\"$uuid\"" | cut -d: -f1 | head -n 1)
+		[ -n "$dev" ] && break
+		sleep 1
+	done
+	mkdir -p /media/vivo
+	# in sola lettura: windows spento con l'avvio rapido lascia il disco a meta', e scriverci lo rovinerebbe
+	if [ -z "$dev" ]; then
+		resurgo_errore "non trovo il disco $uuid"
+	elif ! mount -t ntfs3 -o ro "$dev" /media/vivo 2>/dev/null && ! mount -o ro "$dev" /media/vivo; then
+		resurgo_errore "non riesco a leggere il disco $dev"
+	elif [ ! -f "/media/vivo$percorso" ]; then
+		resurgo_errore "nel disco $dev non c'e' $percorso"
+	else
+		KOPT_root=$(losetup -f) && losetup -r "$KOPT_root" "/media/vivo$percorso"
+	fi
+	eend $?
+	;;
+nbd:*)
+	v=${RESURGO_VIVO#nbd:}
+	ebegin "Cerco la scheda di rete"
+	modprobe -q erofs 2>/dev/null
+	for i in $(seq 20); do
+		resurgo_driver
+		[ -n "$(ethernets)" ] && break
+		sleep 1
+	done
+	eend 0
+	configure_ip
+	ebegin "Collego il sistema da ${v%:*}"
+	modprobe -q nbd
+	if nbd-client -N resurgo -R -b 4096 "${v%:*}" "${v#*:}" /dev/nbd0; then
+		KOPT_root=/dev/nbd0
+	else
+		resurgo_errore "il computer ${v%:*} non risponde"
+	fi
+	eend $?
+	;;
+esac
+
+if [ -n "$RESURGO_VIVO" ]; then
+	KOPT_rootfstype=erofs
+	rootfstype=erofs
+	KOPT_overlaytmpfs=yes
+fi
+
+resurgo_vivo_dopo() {
+	# /var in memoria, con quello che c'era quando l'immagine e' stata costruita (la casa compresa)
+	mount -t tmpfs -o mode=0755 tmpfs "$sysroot/var"
+	tar -xf "$sysroot/usr/share/resurgo/var-iniziale.tar" -C "$sysroot/var"
+	# niente partizione dei dati ne' AVVIO: con il disco di un altro resurgo attaccato monterebbe le sue
+	sed -i -e '/LABEL=dati/d' -e '/LABEL=AVVIO/d' "$sysroot/etc/fstab"
+	# dalla rete: l'indirizzo e' gia' preso, e rifarlo staccherebbe il sistema per un momento
+	case $RESURGO_VIVO in nbd:*) sed -i 's/inet dhcp/inet manual/' "$sysroot/etc/network/interfaces" ;; esac
+}
