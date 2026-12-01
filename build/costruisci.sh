@@ -113,6 +113,13 @@ if [ "$KERNEL" = lts ]; then
 		# niente amdgpu, nvidia, i915 (le intel vecchie non vogliono firmware): sono le schede nuove
 		apk --root "$R" --arch "$ARCH" add --no-cache -q linux-firmware-radeon linux-firmware-rtl_nic \
 			linux-firmware-rtlwifi linux-firmware-brcm linux-firmware-ath9k_htc linux-firmware-intel
+		# radeon si porta dietro il firmware amdgpu (27 MB), che senza il modulo amdgpu non serve. 48 file di
+		# radeon sono collegamenti dentro amdgpu: diventano file veri, poi amdgpu va via. resta nel registro di
+		# apk (radeon lo vuole come dipendenza), senza i suoi file
+		find "$R/lib/firmware/radeon" -type l | while read -r l; do
+			case $(readlink "$l") in ../amdgpu/*) cp -L "$l" "$l.vero" && mv "$l.vero" "$l" ;; esac
+		done
+		rm -rf "$R/lib/firmware/amdgpu"
 		F="$R/lib/firmware/intel"
 		find "$F" -mindepth 1 -maxdepth 1 ! -name iwlwifi -exec rm -rf {} +
 		find "$F/iwlwifi" -type f | grep -v -E '/iwlwifi-(100|105|135|1000|2000|2030|3160|3945|4965|5000|5150|6000|6000g2a|6000g2b|6050|7260|7265|7265D|8000C|8265)-' | xargs rm -f
