@@ -451,7 +451,7 @@ Non provato:
 
 `PROVA=password`, 2 GB:
 
-- il bus c'è anche con il `.profile` vecchio (`exec labwc`, senza `dbus-run-session`): lo accende `/etc/profile.d`. Favilla ha `DBUS_SESSION_BUS_ADDRESS`;
+- il bus c'è con il `.profile` che fa solo `exec labwc` (uguale a quello dei computer installati prima): lo accende `/etc/profile.d`. Favilla ha `DBUS_SESSION_BUS_ADDRESS`;
 - salvata la password, riaperta la pagina e arrivati nel campo con Tab: "utente=mario password=giusta";
 - riaperta la pagina e non toccata: vuota. Una pagina che dopo mezzo secondo aggiunge un modulo di 3x3 punti con opacità 0,05: vuota;
 - 127.0.0.1, campo nascosto, campo fuori dalla pagina, riquadro, http non sul computer: vuote, anche con Tab;
@@ -460,7 +460,7 @@ Non provato:
 
 `PROVA=programmi`, 2 GB, due processori, quattro avvii con l'aggiornamento alla versione 2:
 
-- installa AbiWord e Gnumeric con chi legge l'avanzamento che se ne va dopo la prima riga: finito in 7 s, in `scelti`, niente `in-corso`, AbiWord c'è e parte. Prima della correzione lo script moriva lì;
+- installa AbiWord e Gnumeric con chi legge l'avanzamento che se ne va dopo la prima riga: finito in 7 s, in `scelti`, niente `in-corso`, AbiWord c'è e parte;
 - togli, riavvio con `/etc` e `/lib` dello strato, aggiornamento: come prima;
 - dopo l'aggiornamento, "ripara" lanciato mentre il servizio stava già rifacendo lo strato: ha risposto "Sto già installando..." (esito 3), e il servizio ha finito con "I programmi in più sono di nuovo pronti." in 10 s. KeePassXC riparte.
 
