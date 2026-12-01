@@ -1,3 +1,5 @@
+# il portachiavi per le password di favilla (gnome-keyring, o keepassxc se scelto): prima di tutto il resto
+resurgo-password inizio
 # lo sfondo: un colore pieno, niente immagine da caricare
 swaybg -c "#5A6B70" &
 # il pannello (e favilla nel modo solo internet), con lo stile scelto

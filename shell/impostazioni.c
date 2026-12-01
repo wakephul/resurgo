@@ -895,6 +895,51 @@ static GtkWidget *prog_etichetta(const char *t, const char *classe) {
 	return l;
 }
 
+/* keepassxc installato: le password di favilla possono stare nel suo file (resurgo-password, come l'utente) */
+static GtkWidget *password_nota;
+
+static void password_mostra(GtkSwitch *s) {
+	char *dove = esegui("resurgo-password");
+	gboolean keepassxc = dove && !strcmp(dove, "keepassxc");
+	gtk_label_set_text(GTK_LABEL(password_nota), keepassxc
+		? "Favilla salva le password nel file di KeePassXC, che è cifrato. Quando KeePassXC è chiuso o bloccato, Favilla "
+		  "te lo dice. Se non hai ancora un file, KeePassXC te lo fa creare alla prima password. Se ce l'hai già, nelle "
+		  "impostazioni del database, alla voce Secret Service, scegli il gruppo dove metterle. Se KeePassXC era aperto, "
+		  "chiudilo e riaprilo.\n\nLe password salvate prima restano nel portachiavi di Resurgo, non passano in KeePassXC: "
+		  "Favilla ti chiederà di salvarle di nuovo quando entri nei siti."
+		: "Ora Favilla salva le password nel portachiavi di Resurgo. Non ha una sua password, perché si entra senza: "
+		  "chi ha in mano questo computer le può leggere. In KeePassXC stanno in un file cifrato.");
+	g_signal_handlers_block_matched(s, G_SIGNAL_MATCH_DATA, 0, 0, NULL, NULL, password_nota);
+	gtk_switch_set_active(s, keepassxc);
+	gtk_switch_set_state(s, keepassxc);
+	g_signal_handlers_unblock_matched(s, G_SIGNAL_MATCH_DATA, 0, 0, NULL, NULL, password_nota);
+	g_free(dove);
+}
+
+static gboolean password_cambia(GtkSwitch *s, gboolean acceso, gpointer dati) {
+	(void)dati;
+	char *argv[] = {"resurgo-password", acceso ? "keepassxc" : "portachiavi", NULL};
+	g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+		NULL, NULL, NULL, NULL, NULL, NULL);
+	password_mostra(s);
+	return TRUE;
+}
+
+/* sotto KeePassXC, quando e' installato */
+static void password_sezione(GtkWidget *testi) {
+	GtkWidget *r = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+	gtk_widget_set_margin_top(r, 8);
+	GtkWidget *interruttore = gtk_switch_new();
+	gtk_widget_set_valign(interruttore, GTK_ALIGN_CENTER);
+	gtk_box_pack_start(GTK_BOX(r), interruttore, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(r), prog_etichetta("Le password di Favilla in KeePassXC", NULL), TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(testi), r, FALSE, FALSE, 0);
+	password_nota = prog_etichetta("", "nota");
+	gtk_box_pack_start(GTK_BOX(testi), password_nota, FALSE, FALSE, 0);
+	password_mostra(GTK_SWITCH(interruttore));
+	g_signal_connect(interruttore, "state-set", G_CALLBACK(password_cambia), password_nota);
+}
+
 /* l'elenco si rifa' da capo, all'apertura e dopo ogni installazione */
 static void programmi_riempi(void) {
 	GList *figli = gtk_container_get_children(GTK_CONTAINER(prog_righe));
@@ -928,13 +973,14 @@ static void programmi_riempi(void) {
 			gtk_box_pack_start(GTK_BOX(testi), prog_etichetta(c[2], NULL), FALSE, FALSE, 0);
 			gtk_box_pack_start(GTK_BOX(testi), prog_etichetta(misura, "nota"), FALSE, FALSE, 0);
 			g_free(misura);
+			if (installato && !strcmp(c[1], "keepassxc")) password_sezione(testi);
 			GtkWidget *b = gtk_button_new_with_label(installato ? "Togli" : "Installa");
 			g_object_set_data_full(G_OBJECT(b), "id", g_strdup(c[1]), g_free);
 			g_object_set_data_full(G_OBJECT(b), "nome", g_strdup(c[2]), g_free);
 			g_object_set_data(G_OBJECT(b), "cosa", installato ? "togli" : "installa");
 			if (!installato && !adatto) g_object_set_data(G_OBJECT(b), "pesante", GINT_TO_POINTER(1));
 			g_signal_connect(b, "clicked", G_CALLBACK(prog_clic), NULL);
-			gtk_widget_set_valign(b, GTK_ALIGN_CENTER);
+			gtk_widget_set_valign(b, installato && !strcmp(c[1], "keepassxc") ? GTK_ALIGN_START : GTK_ALIGN_CENTER);
 			gtk_box_pack_start(GTK_BOX(r), testi, TRUE, TRUE, 0);
 			gtk_box_pack_end(GTK_BOX(r), b, FALSE, FALSE, 0);
 			gtk_list_box_insert(GTK_LIST_BOX(adatto ? adatti : pesanti), r, -1);

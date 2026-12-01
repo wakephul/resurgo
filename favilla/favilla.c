@@ -21,11 +21,16 @@
  * 0 = nessun limite) la scheda usata meno di recente si chiude, ricordando l'indirizzo, e si
  * riapre quando ci torni. la variabile FAVILLA_SCHEDE scavalca il file (per le prove).
  *
+ * le password: nelle pagine con un modulo di accesso favilla chiede se salvarla e la rimette la volta dopo. stanno nel
+ * portachiavi del sistema (secret service, con libsecret): gnome-keyring, oppure keepassxc se lo si sceglie nelle
+ * impostazioni (resurgo-password). la parte nella pagina e' password.js, in un mondo javascript separato.
+ *
  * per la misura il titolo della pagina finisce nell'output: le pagine di prova ci scrivono
  * i loro risultati (per esempio il tempo del calcolo javascript).
  */
 #include <gtk/gtk.h>
 #include <webkit2/webkit2.h>
+#include <libsecret/secret.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -36,6 +41,8 @@
 #define NUOVA_SCHEDA "file:///usr/share/favilla/nuova.html"
 #define CERCA_SISTEMA "/etc/resurgo/ricerca"
 #define SEARXNG_PORTA 8888
+#define PASSWORD_JS "/usr/share/favilla/password.js"
+#define MONDO "favilla" /* il mondo javascript di password.js, separato da quello della pagina */
 
 static const struct { const char *id, *indirizzo; } motori[] = {
 	{"searxng", "http://127.0.0.1:8888/search?q="},
@@ -55,6 +62,7 @@ typedef struct {
 	double secondi;
 	int finito;
 	const char *fine_processo;
+	char *riempito;            /* origine, utente e impronta della password messa da favilla: inviata uguale, non si chiede */
 } Scheda;
 
 static GtkWidget *finestra, *quaderno, *indirizzo;
@@ -64,6 +72,8 @@ static GPtrArray *schede;
  * macchine vecchie costa troppo. i video andranno aperti in mpv con la decodifica hardware. */
 static int misura, scadenza, senza_blocco, senza_media = 1, grande;
 static int schede_attive; /* 0 = nessun limite */
+static char *password_js;
+static GtkWidget *barra, *barra_testo, *barra_pulsanti;
 static gint64 avvio;
 
 static Scheda *scheda_corrente(void) {
@@ -186,6 +196,325 @@ static void titolo_cambiato(WebKitWebView *v, GParamSpec *p, Scheda *s) {
 	gtk_label_set_text(GTK_LABEL(s->etichetta), t && *t ? t : "Nuova scheda");
 }
 
+/* ---- le password ----
+ * stanno nel portachiavi del sistema, una per origine (https://sito.it) e nome utente. la pagina (password.js) dice
+ * quando c'e' un modulo e quando lo si manda; favilla cerca, chiede nella barra, salva e riempie.
+ * nessuna password va mai nei messaggi d'errore o nell'output. */
+static const SecretSchema schema_password = {
+	"org.resurgo.Favilla.Password", SECRET_SCHEMA_NONE,
+	{{"origine", SECRET_SCHEMA_ATTRIBUTE_STRING}, {"utente", SECRET_SCHEMA_ATTRIBUTE_STRING}, {NULL, 0}}
+};
+
+/* quello che la barra sta chiedendo: per quale vista e origine, e la password da salvare o i conti tra cui scegliere */
+static struct { WebKitWebView *vista; char *origine, *utente, *password; GList *conti; } attesa;
+
+/* solo https, o http sul computer stesso. l'origine e' quella di location.origin: schema://host[:porta], niente percorso */
+static gboolean origine_buona(const char *o) {
+	if (!o) return FALSE;
+	const char *host = g_str_has_prefix(o, "https://") ? o + 8 : g_str_has_prefix(o, "http://") ? o + 7 : NULL;
+	if (!host || !*host || strchr(host, '/') || strchr(host, '?') || strchr(host, '#') || strchr(host, '@')) return FALSE;
+	if (g_str_has_prefix(o, "https://")) return TRUE;
+	for (const char **l = (const char *[]){"localhost", "127.0.0.1", "[::1]", NULL}; *l; l++) {
+		size_t n = strlen(*l);
+		if (!strncmp(host, *l, n) && (!host[n] || host[n] == ':')) return TRUE;
+	}
+	return FALSE;
+}
+
+/* keepassxc fa da portachiavi: lo ha scelto la persona (resurgo-password keepassxc) ed e' installato */
+static gboolean con_keepassxc(void) {
+	char *f = g_build_filename(g_get_user_data_dir(), "dbus-1", "services", "org.freedesktop.secrets.service", NULL);
+	gboolean si = g_file_test(f, G_FILE_TEST_EXISTS) && g_file_test("/usr/bin/keepassxc", G_FILE_TEST_IS_EXECUTABLE);
+	g_free(f);
+	return si;
+}
+
+/* i siti per cui si e' detto "mai", uno per riga */
+static char *file_mai(void) { return g_build_filename(g_get_user_config_dir(), "favilla", "mai-password", NULL); }
+
+static gboolean mai(const char *origine) {
+	char *f = file_mai(), *testo = NULL;
+	gboolean trovato = FALSE;
+	if (g_file_get_contents(f, &testo, NULL, NULL)) {
+		char **righe = g_strsplit(testo, "\n", -1);
+		trovato = g_strv_contains((const char *const *)righe, origine);
+		g_strfreev(righe);
+		g_free(testo);
+	}
+	g_free(f);
+	return trovato;
+}
+
+/* l'impronta di quello che favilla ha messo nella pagina: se la persona lo manda uguale non si chiede di salvarlo */
+static char *impronta(const char *origine, const char *utente, const char *password) {
+	char *tutto = g_strjoin("\n", origine, utente, password, NULL);
+	char *h = g_compute_checksum_for_string(G_CHECKSUM_SHA256, tutto, -1);
+	secret_password_free(tutto);
+	return h;
+}
+
+static void barra_chiudi(void) {
+	gtk_widget_hide(barra);
+	if (attesa.vista) g_object_remove_weak_pointer(G_OBJECT(attesa.vista), (gpointer *)&attesa.vista);
+	attesa.vista = NULL;
+	g_clear_pointer(&attesa.origine, g_free);
+	g_clear_pointer(&attesa.utente, g_free);
+	g_clear_pointer(&attesa.password, secret_password_free); /* la cancella dalla memoria prima di liberarla */
+	g_list_free_full(attesa.conti, g_object_unref);
+	attesa.conti = NULL;
+}
+
+/* la barra con una domanda: i pulsanti li aggiunge chi la apre */
+static void barra_apri(WebKitWebView *v, const char *origine, const char *testo) {
+	barra_chiudi();
+	attesa.vista = v;
+	if (v) g_object_add_weak_pointer(G_OBJECT(v), (gpointer *)&attesa.vista);
+	attesa.origine = g_strdup(origine);
+	gtk_label_set_text(GTK_LABEL(barra_testo), testo);
+	GList *figli = gtk_container_get_children(GTK_CONTAINER(barra_pulsanti));
+	for (GList *f = figli; f; f = f->next) gtk_widget_destroy(f->data);
+	g_list_free(figli);
+}
+
+static GtkWidget *barra_pulsante(const char *etichetta, GCallback cb, gpointer dati) {
+	GtkWidget *b = gtk_button_new_with_mnemonic(etichetta);
+	g_signal_connect(b, "clicked", cb, dati);
+	gtk_box_pack_start(GTK_BOX(barra_pulsanti), b, FALSE, FALSE, 0);
+	return b;
+}
+
+static void apri_keepassxc(void) {
+	g_spawn_command_line_async("keepassxc", NULL);
+	barra_chiudi();
+}
+
+/* keepassxc chiuso o bloccato: lo si dice invece di fallire. con gnome-keyring solo una riga d'errore */
+static void portachiavi_chiuso(WebKitWebView *v, const char *origine, const GError *err) {
+	if (err) fprintf(stderr, "favilla: portachiavi: %s\n", err->message);
+	if (!v || !con_keepassxc()) return;
+	barra_apri(v, origine, "Apri KeePassXC per usare le password salvate.");
+	barra_pulsante("_Apri KeePassXC", G_CALLBACK(apri_keepassxc), NULL);
+	barra_pulsante("_Non ora", G_CALLBACK(barra_chiudi), NULL);
+	gtk_widget_show_all(barra);
+}
+
+/* --- riempire */
+typedef struct { WebKitWebView *vista; char *origine; } Richiesta;
+
+static Richiesta *richiesta(WebKitWebView *v, const char *origine) {
+	Richiesta *r = g_new0(Richiesta, 1);
+	r->vista = v;
+	g_object_add_weak_pointer(G_OBJECT(v), (gpointer *)&r->vista);
+	r->origine = g_strdup(origine);
+	return r;
+}
+
+static void richiesta_libera(Richiesta *r) {
+	if (r->vista) g_object_remove_weak_pointer(G_OBJECT(r->vista), (gpointer *)&r->vista);
+	g_free(r->origine);
+	g_free(r);
+}
+
+/* la password arrivata dal portachiavi va nella pagina, nel mondo di password.js, che ricontrolla l'origine */
+static void segreto_caricato(GObject *o, GAsyncResult *ris, gpointer dati) {
+	Richiesta *r = dati;
+	SecretItem *item = SECRET_ITEM(o);
+	GError *err = NULL;
+	if (!secret_item_load_secret_finish(item, ris, &err)) {
+		portachiavi_chiuso(r->vista, r->origine, err);
+		g_error_free(err);
+	} else {
+		SecretValue *valore = secret_item_get_secret(item);
+		GHashTable *attr = secret_item_get_attributes(item);
+		const char *utente = g_hash_table_lookup(attr, "utente"), *password = valore ? secret_value_get_text(valore) : NULL;
+		Scheda *s = r->vista ? g_object_get_data(G_OBJECT(r->vista), "scheda") : NULL;
+		if (s && password && !g_strcmp0(g_hash_table_lookup(attr, "origine"), r->origine)) {
+			GVariantDict d;
+			g_variant_dict_init(&d, NULL);
+			g_variant_dict_insert(&d, "origine", "s", r->origine);
+			g_variant_dict_insert(&d, "utente", "s", utente ? utente : "");
+			g_variant_dict_insert(&d, "password", "s", password);
+			webkit_web_view_call_async_javascript_function(r->vista,
+				"return window.favillaRiempi ? favillaRiempi(origine, utente, password) : false;", -1,
+				g_variant_dict_end(&d), MONDO, NULL, NULL, NULL, NULL);
+			g_free(s->riempito);
+			s->riempito = impronta(r->origine, utente ? utente : "", password);
+		}
+		if (valore) secret_value_unref(valore);
+		g_hash_table_unref(attr);
+	}
+	richiesta_libera(r);
+}
+
+static void riempi(WebKitWebView *v, const char *origine, SecretItem *item) {
+	secret_item_load_secret(item, NULL, segreto_caricato, richiesta(v, origine));
+}
+
+static void conto_scelto(GtkButton *b, gpointer dati) {
+	(void)b;
+	if (attesa.vista) riempi(attesa.vista, attesa.origine, dati);
+	barra_chiudi();
+}
+
+static void cercati(GObject *o, GAsyncResult *ris, gpointer dati) {
+	Richiesta *r = dati;
+	GError *err = NULL;
+	/* niente filtro sui chiusi: dopo il permesso dato in keepassxc l'oggetto puo' dirsi ancora chiuso. se lo e'
+	 * davvero, caricare la password non riesce e lo si dice */
+	GList *trovati = secret_service_search_finish(SECRET_SERVICE(o), ris, &err);
+	if (err) {
+		portachiavi_chiuso(r->vista, r->origine, err);
+		g_error_free(err);
+	}
+	if (r->vista && trovati && !trovati->next) {
+		riempi(r->vista, r->origine, trovati->data);
+	} else if (r->vista && trovati) {
+		/* piu' conti: si riempie quando la persona sceglie quale */
+		char *testo = g_strdup_printf("Con quale nome vuoi entrare in %s?", strstr(r->origine, "//") + 2);
+		barra_apri(r->vista, r->origine, testo);
+		g_free(testo);
+		for (GList *l = trovati; l; l = l->next) {
+			GHashTable *attr = secret_item_get_attributes(l->data);
+			const char *u = g_hash_table_lookup(attr, "utente");
+			char **pezzi = g_strsplit(u && *u ? u : "(senza nome)", "_", -1);
+			char *etichetta = g_strjoinv("__", pezzi), *conmnemonico = g_strconcat("_", etichetta, NULL);
+			attesa.conti = g_list_append(attesa.conti, g_object_ref(l->data));
+			barra_pulsante(conmnemonico, G_CALLBACK(conto_scelto), l->data);
+			g_free(conmnemonico);
+			g_free(etichetta);
+			g_strfreev(pezzi);
+			g_hash_table_unref(attr);
+		}
+		barra_pulsante("_Non ora", G_CALLBACK(barra_chiudi), NULL);
+		gtk_widget_show_all(barra);
+	}
+	g_list_free_full(trovati, g_object_unref);
+	richiesta_libera(r);
+}
+
+static void servizio_pronto(GObject *o, GAsyncResult *ris, gpointer dati) {
+	(void)o;
+	Richiesta *r = dati;
+	GError *err = NULL;
+	SecretService *servizio = secret_service_get_finish(ris, &err);
+	if (!servizio) {
+		portachiavi_chiuso(r->vista, r->origine, err);
+		g_error_free(err);
+		richiesta_libera(r);
+		return;
+	}
+	/* keepassxc bloccato non trova niente e non da' errore: lo si vede dalle raccolte, tutte chiuse */
+	gboolean aperta = FALSE;
+	GList *raccolte = secret_service_get_collections(servizio);
+	for (GList *l = raccolte; l; l = l->next) aperta |= !secret_collection_get_locked(l->data);
+	g_list_free_full(raccolte, g_object_unref);
+	if (!aperta) {
+		portachiavi_chiuso(r->vista, r->origine, NULL);
+		richiesta_libera(r);
+	} else {
+		/* con UNLOCK keepassxc chiede alla persona se dare a favilla le password di questo sito (se non l'ha gia' fatto) */
+		GHashTable *attr = secret_attributes_build(&schema_password, "origine", r->origine, NULL);
+		secret_service_search(servizio, &schema_password, attr, SECRET_SEARCH_ALL | SECRET_SEARCH_UNLOCK, NULL, cercati, r);
+		g_hash_table_unref(attr);
+	}
+	g_object_unref(servizio);
+}
+
+/* il collegamento al portachiavi si rifa' ogni volta: keepassxc si apre e si chiude, e chi risponde cambia */
+static void portachiavi(GAsyncReadyCallback cb, gpointer dati) {
+	secret_service_disconnect();
+	secret_service_get(SECRET_SERVICE_OPEN_SESSION | SECRET_SERVICE_LOAD_COLLECTIONS, NULL, cb, dati);
+}
+
+/* --- salvare */
+static void salvata(GObject *o, GAsyncResult *ris, gpointer dati) {
+	(void)o;
+	Richiesta *r = dati;
+	GError *err = NULL;
+	if (!secret_password_store_finish(ris, &err)) {
+		if (con_keepassxc()) {
+			portachiavi_chiuso(r->vista, r->origine, err);
+		} else {
+			fprintf(stderr, "favilla: password non salvata: %s\n", err->message);
+			barra_apri(r->vista, r->origine, "Non sono riuscito a salvare la password.");
+			barra_pulsante("_Chiudi", G_CALLBACK(barra_chiudi), NULL);
+			gtk_widget_show_all(barra);
+		}
+		g_error_free(err);
+	}
+	richiesta_libera(r);
+}
+
+static void salva(void) {
+	if (attesa.vista && attesa.password) {
+		char *etichetta = g_strdup_printf("%s (%s)", strstr(attesa.origine, "//") + 2, attesa.utente);
+		secret_service_disconnect();
+		secret_password_store(&schema_password, SECRET_COLLECTION_DEFAULT, etichetta, attesa.password, NULL, salvata,
+			richiesta(attesa.vista, attesa.origine), "origine", attesa.origine, "utente", attesa.utente, NULL);
+		g_free(etichetta);
+	}
+	barra_chiudi();
+}
+
+static void mai_per_questo_sito(void) {
+	char *f = file_mai(), *d = g_path_get_dirname(f), *riga = g_strconcat(attesa.origine, "\n", NULL);
+	g_mkdir_with_parents(d, 0700);
+	FILE *o = fopen(f, "a");
+	if (o) { fputs(riga, o); fclose(o); }
+	g_free(riga);
+	g_free(d);
+	g_free(f);
+	barra_chiudi();
+}
+
+/* la persona ha mandato un modulo con la password */
+static void proponi(WebKitWebView *v, Scheda *s, const char *origine, const char *utente, const char *password) {
+	if (!password || !*password || mai(origine)) return;
+	char *h = impronta(origine, utente, password);
+	gboolean uguale = !g_strcmp0(h, s->riempito);
+	g_free(h);
+	/* gia' chiesto (lo stesso invio arriva dal clic e dal modulo), o e' quella che favilla ha messo */
+	if (uguale || (attesa.password && attesa.vista == v && !strcmp(attesa.origine, origine)
+		&& !strcmp(attesa.utente, utente) && !strcmp(attesa.password, password))) return;
+	char *testo = g_strdup_printf("Salvare la password per %s?", strstr(origine, "//") + 2);
+	barra_apri(v, origine, testo);
+	g_free(testo);
+	attesa.utente = g_strdup(utente);
+	attesa.password = g_strdup(password);
+	barra_pulsante("_Salva", G_CALLBACK(salva), NULL);
+	barra_pulsante("_Non ora", G_CALLBACK(barra_chiudi), NULL);
+	barra_pulsante("_Mai per questo sito", G_CALLBACK(mai_per_questo_sito), NULL);
+	gtk_widget_show_all(barra);
+}
+
+static char *campo(JSCValue *v, const char *nome) {
+	JSCValue *c = jsc_value_object_get_property(v, nome);
+	char *t = jsc_value_is_string(c) ? jsc_value_to_string(c) : NULL;
+	g_object_unref(c);
+	return t;
+}
+
+/* i messaggi di password.js: arrivano solo dal suo mondo, che la pagina non raggiunge */
+static void messaggio_password(WebKitUserContentManager *m, WebKitJavascriptResult *js, gpointer dati) {
+	(void)m;
+	Scheda *s = dati;
+	JSCValue *v = webkit_javascript_result_get_js_value(js);
+	if (!s->vista || !jsc_value_is_object(v)) return;
+	char *tipo = campo(v, "tipo"), *origine = campo(v, "origine");
+	if (tipo && origine_buona(origine)) {
+		if (!strcmp(tipo, "modulo")) {
+			portachiavi(servizio_pronto, richiesta(s->vista, origine));
+		} else if (!strcmp(tipo, "invio")) {
+			char *utente = campo(v, "utente"), *password = campo(v, "password");
+			proponi(s->vista, s, origine, utente ? utente : "", password);
+			g_free(utente);
+			secret_password_free(password);
+		}
+	}
+	g_free(tipo);
+	g_free(origine);
+}
+
 static void crea_vista(Scheda *s) {
 	WebKitWebView *v = WEBKIT_WEB_VIEW(webkit_web_view_new());
 	WebKitSettings *imp = webkit_web_view_get_settings(v);
@@ -199,9 +528,19 @@ static void crea_vista(Scheda *s) {
 		webkit_settings_set_enable_mediasource(imp, FALSE);
 		webkit_settings_set_enable_media_stream(imp, FALSE);
 	}
-	if (filtro) webkit_user_content_manager_add_filter(webkit_web_view_get_user_content_manager(v), filtro);
+	WebKitUserContentManager *contenuti = webkit_web_view_get_user_content_manager(v);
+	if (filtro) webkit_user_content_manager_add_filter(contenuti, filtro);
+	if (password_js) {
+		WebKitUserScript *js = webkit_user_script_new_for_world(password_js, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
+			WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_END, MONDO, NULL, NULL);
+		webkit_user_content_manager_add_script(contenuti, js);
+		webkit_user_script_unref(js);
+		webkit_user_content_manager_register_script_message_handler_in_world(contenuti, "favilla", MONDO);
+		g_signal_connect(contenuti, "script-message-received::favilla", G_CALLBACK(messaggio_password), s);
+	}
 
 	s->vista = v;
+	g_object_set_data(G_OBJECT(v), "scheda", s);
 	/* quando la vista viene distrutta (anche chiudendo la finestra) s->vista torna NULL da solo */
 	g_object_add_weak_pointer(G_OBJECT(v), (gpointer *)&s->vista);
 	s->addormentata = 0;
@@ -488,10 +827,21 @@ int main(int argc, char **argv) {
 	g_signal_connect_swapped(piu, "clicked", G_CALLBACK(scheda_vuota), NULL);
 	gtk_notebook_set_action_widget(GTK_NOTEBOOK(quaderno), piu, GTK_PACK_END);
 	gtk_widget_show(piu);
+	/* la barra delle password, sopra le schede: nascosta finche' non chiede qualcosa */
+	barra = gtk_info_bar_new();
+	barra_testo = gtk_label_new("");
+	gtk_label_set_line_wrap(GTK_LABEL(barra_testo), TRUE);
+	barra_pulsanti = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+	GtkWidget *area = gtk_info_bar_get_content_area(GTK_INFO_BAR(barra));
+	gtk_box_pack_start(GTK_BOX(area), barra_testo, FALSE, FALSE, 0);
+	gtk_box_pack_end(GTK_BOX(area), barra_pulsanti, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(scatola), indirizzo, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), barra, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(scatola), quaderno, TRUE, TRUE, 0);
 	gtk_container_add(GTK_CONTAINER(finestra), scatola);
 	gtk_widget_show_all(finestra);
+	gtk_widget_hide(barra);
+	g_file_get_contents(PASSWORD_JS, &password_js, NULL, NULL);
 
 	if (senza_blocco) {
 		apri_schede(urls);

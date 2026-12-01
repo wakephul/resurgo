@@ -5,5 +5,6 @@ if [ "$(tty)" = /dev/tty1 ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
 	# le scelte di mantice (per esempio come disegnare il desktop); senza mantice, col processore
 	if [ -f /run/mantice/ambiente ]; then set -a; . /run/mantice/ambiente; set +a; fi
 	export WLR_RENDERER=${WLR_RENDERER:-pixman}
-	exec labwc >/tmp/labwc.log 2>&1
+	# il bus della sessione serve al portachiavi delle password (secret service): dura quanto labwc
+	exec dbus-run-session -- labwc >/tmp/labwc.log 2>&1
 fi
