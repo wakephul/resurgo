@@ -1,8 +1,10 @@
 // le password di favilla, dalla parte della pagina. gira in un mondo javascript separato ("favilla"): la pagina
 // non vede queste funzioni ne' il canale verso favilla, vede solo i campi del modulo (come in ogni browser).
 // solo nella pagina principale (non nei riquadri), solo in https o sul computer stesso.
-// a favilla manda: {tipo: "modulo"} quando nella pagina c'e' un campo password visibile, {tipo: "invio", utente,
-// password} quando la persona manda il modulo. favilla riempie chiamando favillaRiempi.
+// a favilla manda: {tipo: "modulo"} quando la persona clicca (o arriva con Tab) nel campo password o nel nome
+// prima di lui, {tipo: "invio", utente, password} quando manda il modulo. favilla riempie chiamando favillaRiempi,
+// solo il campo scelto dalla persona: un modulo che la persona non vede (minuscolo, trasparente, coperto) non lo
+// tocca nessuno, perche' nessuno ci clicca.
 (() => {
 	const locale = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 	if (window.top !== window || !(location.protocol === 'https:' || (location.protocol === 'http:' && locale))) return;
@@ -28,18 +30,18 @@
 		e.dispatchEvent(new Event('change', {bubbles: true}));
 	};
 
-	// il modulo puo' arrivare dopo (pagine fatte in javascript): si guarda ancora per 15 secondi, al massimo due volte al secondo
-	let detto = false, attesa = null;
-	const guarda = () => {
-		attesa = null;
-		if (!detto && password().length) { detto = true; manda({tipo: 'modulo'}); }
+	// solo con un gesto vero della persona (la pagina non li puo' fare): clic nel campo, o Tab che ci arriva
+	let detto = false, scelto = null;
+	const tocca = ev => {
+		const e = ev.target;
+		if (!ev.isTrusted || !(e instanceof HTMLInputElement) || !visibile(e)) return;
+		const p = e.type === 'password' ? e : password().find(q => utente(q) === e);
+		if (!p) return;
+		scelto = p;
+		if (!detto) { detto = true; manda({tipo: 'modulo'}); }
 	};
-	guarda();
-	if (!detto) {
-		const o = new MutationObserver(() => { if (!detto && !attesa) attesa = setTimeout(guarda, 500); });
-		o.observe(document, {childList: true, subtree: true});
-		setTimeout(() => o.disconnect(), 15000);
-	}
+	document.addEventListener('mousedown', tocca, true);
+	document.addEventListener('keyup', ev => { if (ev.key === 'Tab') tocca(ev); }, true);
 
 	// solo quando la persona manda il modulo davvero (eventi veri, non fatti dalla pagina)
 	const invio = ev => {
@@ -56,11 +58,12 @@
 		if (b && b.form && b.form.querySelector('input[type=password]')) invio(ev);
 	}, true);
 
-	// chiamata da favilla. riempie solo se la pagina e' ancora quella dell'origine giusta, e solo campi visibili e vuoti
+	// chiamata da favilla. riempie solo se la pagina e' ancora quella dell'origine giusta, solo il campo scelto
+	// dalla persona, e solo se e' ancora visibile e vuoto
 	window.favillaRiempi = (origine, nome, segreto) => {
 		if (location.origin !== origine) return false;
-		const p = password()[0];
-		if (!p || p.value) return false;
+		const p = scelto;
+		if (!p || !p.isConnected || !visibile(p) || p.value) return false;
 		const u = utente(p);
 		if (u && nome && !u.value) metti(u, nome);
 		metti(p, segreto);

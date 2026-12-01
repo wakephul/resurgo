@@ -33,6 +33,8 @@
 #include <libsecret/secret.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
 
 #define FILTRO_JSON "/usr/share/favilla/blocco.json"
 #define FILTRO_PRONTO "/usr/share/favilla/filtri" /* compilato gia' nel pacchetto */
@@ -649,14 +651,20 @@ static const char *motore_da(const char *percorso) {
 
 static gboolean searxng_installato(void) { return g_file_test("/usr/bin/searxng", G_FILE_TEST_IS_EXECUTABLE); }
 
-/* searxng risponde? e' sullo stesso computer: se e' spento la connessione e' rifiutata subito */
+/* searxng e' acceso? deve essere il nostro: in ascolto su 127.0.0.1:8888 e di questo utente. lo dice il kernel
+ * (/proc/net/tcp ha l'utente di ogni porta): un altro utente che prende la porta prima non vede le ricerche */
 static gboolean searxng_acceso(void) {
-	GSocketClient *c = g_socket_client_new();
-	g_socket_client_set_timeout(c, 1);
-	GSocketConnection *conn = g_socket_client_connect_to_host(c, "127.0.0.1", SEARXNG_PORTA, NULL, NULL);
-	if (conn) g_object_unref(conn);
-	g_object_unref(c);
-	return conn != NULL;
+	FILE *f = fopen("/proc/net/tcp", "r");
+	if (!f) return FALSE;
+	char riga[256];
+	unsigned ip, porta, stato, uid;
+	gboolean nostro = FALSE;
+	while (fgets(riga, sizeof riga, f))
+		/* sl  local_address rem_address st tx_queue:rx_queue tr:tm->when retrnsmt uid ... (0A: in ascolto) */
+		if (sscanf(riga, " %*u: %X:%X %*X:%*X %X %*s %*s %*s %u", &ip, &porta, &stato, &uid) == 4 &&
+			ip == htonl(INADDR_LOOPBACK) && porta == SEARXNG_PORTA && stato == 0x0A && uid == getuid()) nostro = TRUE;
+	fclose(f);
+	return nostro;
 }
 
 /* l'indirizzo per cercare testo, col motore scelto */
@@ -668,7 +676,8 @@ static char *indirizzo_ricerca(const char *testo) {
 	if (!id) id = searxng_installato() ? "searxng" : motore_da(CERCA_SISTEMA);
 	if (!id) id = "mwmbl";
 	if (!strcmp(id, "searxng") && !searxng_acceso()) {
-		g_spawn_command_line_async("searxng", NULL);
+		char *argv[] = {"/usr/bin/searxng", NULL};
+		g_spawn_async(NULL, argv, NULL, G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL);
 		id = "mwmbl";
 	}
 	const char *base = motori[1].indirizzo;
@@ -687,6 +696,8 @@ static gboolean decidi(WebKitWebView *v, WebKitPolicyDecision *d, WebKitPolicyDe
 	const char *uri = webkit_uri_request_get_uri(webkit_navigation_action_get_request(a));
 	if (!uri || !g_str_has_prefix(uri, "cerca:")) return FALSE;
 	webkit_policy_decision_ignore(d);
+	/* solo dalla nuova scheda, che e' nostra e senza riquadri: un'altra pagina non puo' cercare ne' accendere searxng */
+	if (g_strcmp0(webkit_web_view_get_uri(v), NUOVA_SCHEDA)) return TRUE;
 	char *testo = g_uri_unescape_string(uri + strlen("cerca:"), NULL);
 	if (testo && *testo) {
 		char *url = indirizzo_ricerca(testo);
@@ -728,7 +739,14 @@ static gboolean tasto(GtkWidget *w, GdkEventKey *ev, gpointer dati) {
 
 static void apri_schede(char **urls) {
 	if (!urls || !*urls) { nuova_scheda(NULL); return; }
-	for (char **u = urls; *u; u++) nuova_scheda(*u);
+	for (char **u = urls; *u; u++) {
+		/* cerca:testo dalla riga di comando (chi lancia favilla), come dalla nuova scheda */
+		char *testo = g_str_has_prefix(*u, "cerca:") ? g_uri_unescape_string(*u + strlen("cerca:"), NULL) : NULL;
+		char *url = testo && *testo ? indirizzo_ricerca(testo) : NULL;
+		nuova_scheda(url ? url : *u);
+		g_free(url);
+		g_free(testo);
+	}
 	if (misura) g_timeout_add_seconds(scadenza, fine_misura, GINT_TO_POINTER(1));
 }
 
