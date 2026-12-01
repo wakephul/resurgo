@@ -351,7 +351,7 @@ Con KeePassXC:
 
 Nei registri (quello di Favilla, di labwc, di KeePassXC) nessuna delle password di prova. Gli errori di Favilla sono quelli di EGL di sempre, più due righe "portachiavi: ... exited with status 1": KeePassXC chiuso, come voluto.
 
-**L'immagine.** Il sistema x86_64 resta a 391 MB (`costruisci.sh` stampa i MB: 391 prima e dopo; i byte esatti non li ho segnati). Pesano solo `password.js`, il collegamento a libsecret e `resurgo-password`: gnome-keyring, dbus e libsecret c'erano già.
+**L'immagine.** Il sistema x86_64 resta a 391 MB (`costruisci.sh` stampa i MB: 391 prima e dopo; i byte esatti non li ho segnati). Pesano solo `password.js`, il collegamento a libsecret e `resurgo-password`: gnome-keyring, dbus e libsecret li chiedeva già WebKit (nel registro di apk non l'ho ricontrollato, lo dico dai MB rimasti uguali).
 
 Non provato:
 
