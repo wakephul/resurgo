@@ -1,0 +1,14 @@
+#!/bin/sh
+# resurgo-sfondo: mette lo sfondo scelto in ~/.config/resurgo/sfondo (scuro o chiaro, di base scuro).
+#   resurgo-sfondo          lo mette com'e' (all'avvio di labwc, dall'autostart)
+#   resurgo-sfondo chiaro   prima lo scrive (dalle impostazioni)
+C=${XDG_CONFIG_HOME:-$HOME/.config}
+F=$C/resurgo/sfondo
+case ${1:-} in
+	scuro|chiaro) mkdir -p "$C/resurgo"; echo "$1" > "$F" ;;
+esac
+s=$(cat "$F" 2>/dev/null)
+[ "$s" = chiaro ] || s=scuro
+pkill -x swaybg
+# il colore sotto si vede solo se l'immagine manca
+exec swaybg -i "/usr/share/resurgo/sfondi/$s.jpg" -m fill -c "#22323A"

@@ -186,6 +186,33 @@ static GtkWidget *computer(void) {
 	return p;
 }
 
+/* lo sfondo, scuro o chiaro: lo scrive e lo mette resurgo-sfondo */
+static void sfondo_cambiato(GtkToggleButton *b, gpointer nome) {
+	if (!gtk_toggle_button_get_active(b)) return;
+	char *argv[] = {"resurgo-sfondo", nome, NULL};
+	g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+}
+
+static GtkWidget *sfondo(void) {
+	char *f = g_build_filename(g_get_user_config_dir(), "resurgo", "sfondo", NULL), *scelto = leggi(f);
+	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	gtk_widget_set_size_request(scatola, 480, -1);
+	gtk_widget_set_halign(scatola, GTK_ALIGN_START);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Sfondo"), FALSE, FALSE, 8);
+	GtkWidget *scuro = aspetto_scelta(NULL, "Scuro", "Pieghe grigio azzurre su fondo scuro", 0);
+	GtkWidget *chiaro = aspetto_scelta(scuro, "Chiaro", "Le stesse pieghe su fondo chiaro", 0);
+	/* la scelta di aspetto.h applica l'aspetto: qui serve solo lo sfondo */
+	g_signal_handlers_disconnect_by_func(scuro, aspetto_cambiata, NULL);
+	g_signal_handlers_disconnect_by_func(chiaro, aspetto_cambiata, NULL);
+	if (scelto && g_str_has_prefix(scelto, "chiaro")) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(chiaro), TRUE);
+	g_signal_connect(scuro, "toggled", G_CALLBACK(sfondo_cambiato), "scuro");
+	g_signal_connect(chiaro, "toggled", G_CALLBACK(sfondo_cambiato), "chiaro");
+	gtk_box_pack_start(GTK_BOX(scatola), scuro, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), chiaro, FALSE, FALSE, 0);
+	g_free(f); g_free(scelto);
+	return scatola;
+}
+
 /* stile e modo, come nel benvenuto: qui ogni clic si applica subito */
 static GtkWidget *aspetto(void) {
 	GtkWidget *g, *p = nuova_pagina("Aspetto", &g);
@@ -193,6 +220,7 @@ static GtkWidget *aspetto(void) {
 	gtk_widget_set_size_request(d, 480, -1);
 	gtk_widget_set_halign(d, GTK_ALIGN_START);
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), d, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), sfondo(), FALSE, FALSE, 0);
 	return p;
 }
 

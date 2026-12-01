@@ -2,7 +2,7 @@
 # il sorgente sta in shell/ nella radice del progetto; compila-pacchetto.sh lo copia in sorgente/.
 pkgname=resurgo-shell
 pkgver=0.1
-pkgrel=20
+pkgrel=21
 pkgdesc="pannello, menu, impostazioni e tema di resurgo"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64 armv7 riscv64"
@@ -28,6 +28,8 @@ package() {
 	for p in pannello impostazioni benvenuto installa; do install -Dm755 resurgo-$p "$pkgdir"/usr/bin/resurgo-$p; done
 	install -Dm755 "$s"/resurgo-aspetto "$pkgdir"/usr/bin/resurgo-aspetto
 	install -Dm755 "$s"/resurgo-password "$pkgdir"/usr/bin/resurgo-password
+	install -Dm755 "$s"/resurgo-sfondo "$pkgdir"/usr/bin/resurgo-sfondo
+	for f in scuro chiaro; do install -Dm644 "$s"/sfondi/$f.jpg "$pkgdir"/usr/share/resurgo/sfondi/$f.jpg; done
 	install -Dm644 "$s"/tema/gtk-3.0/gtk.css "$pkgdir"/usr/share/themes/Resurgo/gtk-3.0/gtk.css
 	install -Dm644 "$s"/tema/openbox-3/themerc "$pkgdir"/usr/share/themes/Resurgo/openbox-3/themerc
 	for f in rc.xml menu.xml autostart environment; do install -Dm644 "$s"/labwc/$f "$pkgdir"/etc/xdg/labwc/$f; done
