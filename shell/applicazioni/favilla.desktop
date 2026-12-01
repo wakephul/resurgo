@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Favilla
+Name=Favilla Browser
 Comment=Navigare sul web
 Exec=favilla %U
-Icon=web-browser
+Icon=favilla
 Categories=Network;WebBrowser;

@@ -756,7 +756,7 @@ static void filtro_pronto(GObject *store, GAsyncResult *ris, gpointer urls) {
 	if (!filtro) {
 		fprintf(stderr, "favilla: filtro non caricato: %s\n", err->message);
 		g_error_free(err);
-		gtk_window_set_title(GTK_WINDOW(finestra), "Favilla (blocco della pubblicita' non attivo)");
+		gtk_window_set_title(GTK_WINDOW(finestra), "Favilla Browser (blocco della pubblicita' non attivo)");
 	} else {
 		fprintf(stderr, "favilla: filtro compilato in %.2f s\n", (g_get_monotonic_time() - avvio) / 1e6);
 	}
@@ -778,7 +778,7 @@ static void filtro_dalla_cache(GObject *store, GAsyncResult *ris, gpointer urls)
 	g_object_unref(f);
 	if (!json) {
 		fprintf(stderr, "favilla: manca %s\n", FILTRO_JSON);
-		gtk_window_set_title(GTK_WINDOW(finestra), "Favilla (blocco della pubblicita' non attivo)");
+		gtk_window_set_title(GTK_WINDOW(finestra), "Favilla Browser (blocco della pubblicita' non attivo)");
 		apri_schede(urls);
 		return;
 	}
@@ -826,7 +826,8 @@ int main(int argc, char **argv) {
 	if (g_getenv("FAVILLA_SCHEDE")) schede_attive = atoi(g_getenv("FAVILLA_SCHEDE"));
 
 	finestra = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_window_set_title(GTK_WINDOW(finestra), "Favilla");
+	gtk_window_set_title(GTK_WINDOW(finestra), "Favilla Browser");
+	gtk_window_set_default_icon_name("favilla");
 	gtk_window_set_default_size(GTK_WINDOW(finestra), 1024, 700);
 	g_signal_connect(finestra, "destroy", G_CALLBACK(gtk_main_quit), NULL);
 	g_signal_connect(finestra, "key-press-event", G_CALLBACK(tasto), NULL);

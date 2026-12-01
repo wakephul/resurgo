@@ -13,6 +13,8 @@
 | `logo/resurgo-readme.svg` | README di GitHub, diventa più chiaro da solo con il tema scuro |
 | `logo/favicon.ico`, `logo/resurgo-icona-*.png` | favicon e icone già pronte da 16 a 512 pixel |
 | `logo/resurgo-r-rosso-512.png` | la r rossa in PNG, per dove l'SVG non va |
+| `logo/favilla-icona.svg`, `logo/favilla-icona-*.png` | Favilla Browser: una f col braccio che sale come la r di Resurgo, e una scintilla che se ne stacca |
+| `logo/favilla-nero.svg` | Favilla Browser a un colore |
 
 Il segno va usato così com'è: niente ombre, niente sfumature, niente contorni, niente rotazioni. Nel testo il nome si scrive con l'iniziale maiuscola: Resurgo.
 

@@ -902,12 +902,12 @@ static void password_mostra(GtkSwitch *s) {
 	char *dove = esegui("resurgo-password");
 	gboolean keepassxc = dove && !strcmp(dove, "keepassxc");
 	gtk_label_set_text(GTK_LABEL(password_nota), keepassxc
-		? "Favilla salva le password nel file di KeePassXC, che è cifrato. Quando KeePassXC è chiuso o bloccato, Favilla "
+		? "Favilla Browser salva le password nel file di KeePassXC, che è cifrato. Quando KeePassXC è chiuso o bloccato, Favilla "
 		  "te lo dice. Se non hai ancora un file, KeePassXC te lo fa creare alla prima password. Se ce l'hai già, nelle "
 		  "impostazioni del database, alla voce Secret Service, scegli il gruppo dove metterle. Se KeePassXC era aperto, "
 		  "chiudilo e riaprilo.\n\nLe password salvate prima restano nel portachiavi di Resurgo, non passano in KeePassXC: "
 		  "Favilla ti chiederà di salvarle di nuovo quando entri nei siti."
-		: "Ora Favilla salva le password nel portachiavi di Resurgo. Non ha una sua password, perché si entra senza: "
+		: "Ora Favilla Browser salva le password nel portachiavi di Resurgo. Non ha una sua password, perché si entra senza: "
 		  "chi ha in mano questo computer le può leggere. In KeePassXC stanno in un file cifrato.");
 	g_signal_handlers_block_matched(s, G_SIGNAL_MATCH_DATA, 0, 0, NULL, NULL, password_nota);
 	gtk_switch_set_active(s, keepassxc);
@@ -932,7 +932,7 @@ static void password_sezione(GtkWidget *testi) {
 	GtkWidget *interruttore = gtk_switch_new();
 	gtk_widget_set_valign(interruttore, GTK_ALIGN_CENTER);
 	gtk_box_pack_start(GTK_BOX(r), interruttore, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(r), prog_etichetta("Le password di Favilla in KeePassXC", NULL), TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(r), prog_etichetta("Le password di Favilla Browser in KeePassXC", NULL), TRUE, TRUE, 0);
 	gtk_box_pack_start(GTK_BOX(testi), r, FALSE, FALSE, 0);
 	password_nota = prog_etichetta("", "nota");
 	gtk_box_pack_start(GTK_BOX(testi), password_nota, FALSE, FALSE, 0);

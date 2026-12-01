@@ -3,7 +3,7 @@
 # le liste di blocco si scaricano e si convertono al momento della compilazione.
 pkgname=favilla
 pkgver=0.1
-pkgrel=9
+pkgrel=10
 pkgdesc="browser leggero di resurgo, con blocco della pubblicita'"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64"
@@ -12,7 +12,7 @@ license="GPL-3.0-or-later"
 # le password nel portachiavi del sistema (secret service): libsecret, che webkit chiede gia'
 depends="webkit2gtk-4.1 gst-plugins-base gst-plugins-good libsecret"
 makedepends="gtk+3.0-dev webkit2gtk-4.1-dev libsecret-dev python3 curl"
-source="favilla.c converti.py prova-filtro.c nuova.html password.js"
+source="favilla.c converti.py prova-filtro.c nuova.html password.js favilla.svg favilla-symbolic.svg"
 builddir="$srcdir"
 options="!check net"
 
@@ -40,5 +40,7 @@ package() {
 	install -Dm644 nuova.html "$pkgdir"/usr/share/favilla/nuova.html
 	install -Dm644 password.js "$pkgdir"/usr/share/favilla/password.js
 	install -Dm644 filtri/ContentRuleList-resurgo "$pkgdir"/usr/share/favilla/filtri/ContentRuleList-resurgo
+	install -Dm644 favilla.svg "$pkgdir"/usr/share/icons/hicolor/scalable/apps/favilla.svg
+	install -Dm644 favilla-symbolic.svg "$pkgdir"/usr/share/icons/hicolor/symbolic/apps/favilla-symbolic.svg
 	install -Dm644 dns-blocco.conf "$pkgdir"/usr/share/favilla/dns-blocco.conf
 }

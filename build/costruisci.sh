@@ -89,7 +89,7 @@ install -Dm644 "$QUI/sistema/initramfs-vivo" "$R/usr/share/resurgo/initramfs-viv
 
 # pacchetti: base, kernel, desktop minimo, e gli attrezzi per gli aggiornamenti
 apk --root "$R" --arch "$ARCH" add --initdb --no-cache -q \
-	alpine-base linux-$KERNEL eudev seatd labwc foot font-dejavu unbound ca-certificates \
+	alpine-base linux-$KERNEL eudev seatd labwc foot font-dejavu unbound ca-certificates hicolor-icon-theme \
 	iwd dbus wireless-regdb \
 	zstd openssl e2fsprogs e2fsprogs-extra sfdisk partx \
 	nbd-client nbd dnsmasq \

@@ -198,8 +198,7 @@ final class Scrivania: UIViewController, WKNavigationDelegate {
 	/// la nuova scheda: le app web, cioe' siti che si aprono come programmi
 	func casa() {
 		esciIndirizzo()
-		let app = [("Wikipedia", "https://it.wikipedia.org", "#F1EFE8", "#444441"),
-			("Mappe", "https://www.openstreetmap.org", "#EAF3DE", "#27500A"),
+		let app = [("Mappe", "https://www.openstreetmap.org", "#EAF3DE", "#27500A"),
 			("Documenti", "https://cryptpad.fr", "#E6F1FB", "#0C447C"),
 			("Libri", "https://www.liberliber.it", "#FCEBEB", "#A32D2D"),
 			("Dizionario", "https://it.wiktionary.org", "#F1EFE8", "#444441"),
@@ -211,7 +210,7 @@ final class Scrivania: UIViewController, WKNavigationDelegate {
 			<!doctype html><meta name=viewport content="width=device-width">
 			<style>
 			body{font-family:-apple-system,sans-serif;margin:0;display:flex;justify-content:center}
-			div{display:grid;grid-template-columns:repeat(6,110px);gap:28px;margin-top:18vh}
+			div{display:grid;grid-template-columns:repeat(5,110px);gap:28px;margin-top:18vh}
 			a{color:#141414;text-decoration:none;font-size:15px;text-align:center}
 			span{display:flex;width:64px;height:64px;border-radius:32px;margin:0 auto 10px;align-items:center;justify-content:center;font-size:26px}
 			</style><div>\(icone)</div>
