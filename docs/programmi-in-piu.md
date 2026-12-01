@@ -160,7 +160,7 @@ Come funziona, sul sistema installato:
 
 Le librerie video che l'immagine cancella (x265 e le altre, vedi sopra) restano nel registro di apk, quindi apk crede di averle. Celluloid su x86 non partiva: "libx265.so.215 non trovata". Ora `resurgo-programmi` guarda nel registro le dipendenze dei pacchetti nuovi, e se ne chiedono una le rimette nello strato con `apk fix`.
 
-**`/etc` e `/lib` sopra un sistema acceso.** Ho fatto montare apposta anche `/etc` e `/lib` (un file di prova nello strato): a sistema acceso, con il desktop aperto, e all'avvio. In tutti e due i casi il desktop è arrivato, KeePassXC è partito, doas e la rete andavano, e da lì ha funzionato anche un aggiornamento A/B, poi il riavvio. È sicuro per due motivi: lo strato aggiunge file e non cambia quelli del sistema, e chi era già partito (init, udev, syslog) tiene aperti i file vecchi, che sono gli stessi. A quel punto dell'avvio nessun servizio ha ancora aperto file in `/etc` da scrivere, e comunque sono tutti in sola lettura. Una variante più prudente non è servita.
+**`/etc` e `/lib` sopra un sistema acceso.** Ho fatto montare apposta anche `/etc` e `/lib` (un file di prova nello strato): a sistema acceso, con il desktop aperto, e all'avvio. In tutti e due i casi il desktop è arrivato, KeePassXC è partito, doas e la rete andavano, e da lì ha funzionato anche un aggiornamento A/B, poi il riavvio. Ha funzionato per due motivi: i programmi del catalogo provati aggiungono file e non toccano quelli che init, udev e syslog usano, e chi era già partito tiene aperti i file vecchi. Non è vero in generale che lo strato non cambi il sistema: apk può aggiornare un pacchetto del sistema se un programma lo chiede, e sostituire `icu-data-en` con `icu-data-full` (KeePassXC, LibreOffice). Quelle versioni stanno nello strato e valgono per tutto il sistema, anche sotto `/lib` e `/usr` (vedi "Cosa resta" più sotto). A quel punto dell'avvio nessun servizio ha ancora aperto file in `/etc` da scrivere, e comunque sono tutti in sola lettura. Una variante più prudente non è servita.
 
 **Aggiornamenti A/B.** Lo strato ricorda per quale versione di Resurgo è fatto. All'avvio, se la versione è un'altra (o se un'installazione si è fermata a metà, per esempio per la corrente), non lo monta e lo segna da rifare. Appena c'è la rete lo rifà da capo, in una cartella nuova che prende il posto della vecchia solo quando è finita, con i programmi che erano stati scelti. Intanto nel pannello c'è scritto "Sto rimettendo i programmi in più per la nuova versione di Resurgo.", e alla fine "I programmi in più sono di nuovo pronti." (per dieci minuti). Nel frattempo i programmi mancano, ma niente è rotto.
 
@@ -192,7 +192,7 @@ Le librerie video che l'immagine cancella (x265 e le altre, vedi sopra) restano 
 | Simple Scan | simple-scan, simple-scan-lang | tutte | tutte | 30 |
 | OCRmyPDF | ocrmypdf, tesseract-ocr-data-ita | completo | x86_64, aarch64 | 210 |
 
-LibreOffice di Alpine si porta dietro Python e Qt 6: per questo pesa 570 MB. Firefox ESR prende `/usr/share/resurgo/programmi/firefox-policies.json`, copiato nella sua cartella `distribution`: ricerca DuckDuckGo (quella di Resurgo) e via Google, niente Safe Browsing, posizione, telemetria, studi e Pocket. Di Firefox ESR in Alpine non c'è l'italiano (`firefox-esr-intl` porta solo icu), e nemmeno di Thunderbird.
+LibreOffice di Alpine si porta dietro Python e Qt 6: per questo pesa 570 MB. Firefox ESR prende `/usr/share/resurgo/programmi/firefox-policies.json`, copiato nella sua cartella `distribution` (che `resurgo-programmi` crea, se il pacchetto non ce l'ha): ricerca Mwmbl (quella del sistema) e via Google, niente posizione, telemetria, studi e Pocket. Spegne e blocca anche Safe Browsing, la protezione da siti di truffa e virus, perché chiede le liste a Google: è una scelta, come in Favilla, e chi usa Firefox ESR la perde. Non l'ho visto applicato: Firefox ESR non l'ho mai installato davvero. Di Firefox ESR in Alpine non c'è l'italiano (`firefox-esr-intl` porta solo icu), e nemmeno di Thunderbird.
 
 **La pagina Programmi** nelle Impostazioni: un elenco, con nome, descrizione, MB e un pulsante Installa o Togli. Sopra, "Installa quelli consigliati", se ne manca qualcuno. I programmi sopra la fascia del computer stanno sotto "Per computer più potenti", e il loro Installa prima chiede: "Su questo computer ... può essere lento." Mentre lavora, sotto il titolo ci sono il passo, la barra e alla fine la frase di `resurgo-programmi`.
 
@@ -231,7 +231,7 @@ Cosa resta: un programma che apk sostituisce nel sistema (oggi solo `icu-data-en
 
 01/12/2026. Provato in QEMU x86_64 sul server, sul sistema installato. I motori di SearXNG li ho provati anche da una connessione di casa, con `curl`. x86 e aarch64 non li ho costruiti.
 
-**Un posto solo.** La scelta sta in `~/.config/resurgo/ricerca`, una riga: `searxng`, `mwmbl` o `duckduckgo`. La scrivono le Impostazioni. Se non c'è, si usa SearXNG se è installato, se no quello del sistema, `/etc/resurgo/ricerca`, che dice `mwmbl`. Favilla legge questi file a ogni ricerca, sia dalla barra sia dalla nuova scheda: la nuova scheda non ha più DuckDuckGo scritto dentro, apre `cerca:testo` e Favilla lo gira al motore scelto. Se la scelta è SearXNG e non risponde (lo si vede subito, è sullo stesso computer), Favilla cerca con Mwmbl e lo riaccende per la volta dopo: niente pagina d'errore.
+**Un posto solo.** La scelta sta in `~/.config/resurgo/ricerca`, una riga: `searxng`, `mwmbl` o `duckduckgo`. La scrivono le Impostazioni. Se non c'è, si usa SearXNG se è installato, se no quello del sistema, `/etc/resurgo/ricerca`, che dice `mwmbl`. Favilla legge questi file a ogni ricerca, sia dalla barra sia dalla nuova scheda: la nuova scheda non ha più DuckDuckGo scritto dentro, apre `cerca:testo` e Favilla lo gira al motore scelto. `cerca:` vale solo dalla nuova scheda (o dalla riga di comando): se un'altra pagina o un riquadro ci prova, Favilla non fa niente. Se la scelta è SearXNG e non risponde (lo si vede subito, è sullo stesso computer), Favilla cerca con Mwmbl e lo riaccende per la volta dopo: niente pagina d'errore.
 
 L'app per iPhone ora cerca con Mwmbl. Firefox ESR (solo x86, dai programmi in più) ha Mwmbl come ricerca, e Google, Bing, Amazon ed eBay tolti; segue il motore del sistema, non la scelta dell'utente, perché le sue regole valgono per tutti. LibreWolf ha già le sue regole (`distribution/policies.json` nel pacchetto): non le ho toccate.
 
@@ -243,7 +243,7 @@ L'app per iPhone ora cerca con Mwmbl. Firefox ESR (solo x86, dai programmi in pi
 
 Il pacchetto sta nell'immagine, in un repository nostro (`/usr/share/resurgo/repo`), con l'indice firmato dalla chiave di Resurgo che il sistema ha già in `/etc/apk/keys`. `resurgo-programmi` lo usa insieme allo specchio di Alpine. Nel catalogo c'è "SearXNG", per i computer completi a 64 bit: Python e le librerie arrivano da Alpine, SearXNG dal repository dell'immagine.
 
-Gira come l'utente, solo su `127.0.0.1:8888`, in un processo solo (il server di Flask). Lo accende `/usr/bin/searxng`: all'inizio della sessione (autostart di labwc), dopo l'installazione dalla pagina Programmi, o da Favilla quando serve. Se l'utente ha scelto un altro motore non parte, e le Impostazioni lo spengono. La chiave segreta la fa la prima volta, una per utente. Limiti alle richieste spenti (una persona sola), niente valkey, niente statistiche, niente suggerimenti mentre scrivi (andrebbero a un altro motore). Le immagini non passano da SearXNG: sul computer di casa non nasconderebbe niente e costa memoria.
+Gira come l'utente, solo su `127.0.0.1:8888`, in un processo solo (il server di Flask). Lo accende `/usr/bin/searxng`: all'inizio della sessione (autostart di labwc), dopo l'installazione dalla pagina Programmi, o da Favilla quando serve (sempre `/usr/bin/searxng`, mai cercato nel PATH). Favilla lo usa solo se la porta 8888 è in ascolto con lo stesso utente: lo dice il kernel in `/proc/net/tcp`. Se un altro utente del computer prende la porta per primo, Favilla cerca con Mwmbl e non gli manda le ricerche. Se l'utente ha scelto un altro motore non parte, e le Impostazioni lo spengono. La chiave segreta la fa la prima volta, una per utente. Limiti alle richieste spenti (una persona sola), niente valkey, niente statistiche, niente suggerimenti mentre scrivi (andrebbero a un altro motore). Le immagini non passano da SearXNG: sul computer di casa non nasconderebbe niente e costa memoria.
 
 **I motori di SearXNG.** Niente Google, Bing, Startpage. Provati con `curl` da casa, una richiesta ciascuno:
 
@@ -298,13 +298,13 @@ Cose da sapere: la pagina Privacy mostra SearXNG solo se era installato quando s
 
 01/12/2026. Provato in QEMU x86_64 sul server, sul sistema installato (2 GB di RAM). x86 e aarch64 non li ho costruiti.
 
-**Com'era.** WebKit chiede un portachiavi (`dbus:org.freedesktop.Secrets`) e gnome-keyring c'era, ma labwc partiva senza bus della sessione: nessuno poteva parlare col portachiavi. Ora `.profile` accende labwc con `dbus-run-session`, e il bus dura quanto la sessione. gnome-keyring lo accende dbus solo quando serve (6,8 MB di memoria). Si entra senza password, quindi all'inizio della sessione `resurgo-password inizio` prepara un portachiavi "login" senza password, predefinito, se non ce n'è già uno. È un file leggibile solo dall'utente ma non cifrato: chi ha il disco in mano lo legge. Le Impostazioni lo dicono.
+**Com'era.** WebKit chiede un portachiavi (`dbus:org.freedesktop.Secrets`) e gnome-keyring c'era, ma labwc partiva senza bus della sessione: nessuno poteva parlare col portachiavi. Ora la sessione la prepara `/etc/profile.d/resurgo.sh`, nel sistema: su tty1 rifà partire la shell dentro `dbus-run-session`, e poi `.profile` accende labwc. Il bus dura quanto la sessione. Sta nel sistema e non in `.profile` perché `.profile` si copia solo al primo avvio: con un aggiornamento A/B i computer già installati non lo riceverebbero. gnome-keyring lo accende dbus solo quando serve (6,8 MB di memoria). Si entra senza password, quindi all'inizio della sessione `resurgo-password inizio` prepara un portachiavi "login" senza password, predefinito, se non ce n'è già uno. È un file leggibile solo dall'utente ma non cifrato: chi ha il disco in mano lo legge. Le Impostazioni lo dicono.
 
 Con il bus della sessione si accende anche quello dell'accessibilità (at-spi, circa 10 MB): prima non c'era.
 
 **Favilla.** La parte nella pagina è `favilla/password.js`, un user script di WebKit in un mondo JavaScript suo (`favilla`), non in quello della pagina: la pagina non vede le sue funzioni né il canale verso Favilla, vede solo i campi del modulo. Il canale (`script-message-handler`) è registrato solo in quel mondo. Lo script gira solo nella pagina principale (niente riquadri), solo in https o su `localhost`, `127.0.0.1`, `[::1]`.
 
-- se nella pagina c'è un campo password visibile, Favilla cerca nel portachiavi le password di quell'origine (`https://sito.it`, con la porta se c'è). Una: la mette subito. Più di una: nella barra "Con quale nome vuoi entrare in sito?" con un pulsante per nome;
+- quando la persona clicca nel campo password, o nel nome prima di lui, o ci arriva con Tab (eventi veri, che la pagina non può fare), Favilla cerca nel portachiavi le password di quell'origine (`https://sito.it`, con la porta se c'è). Una: la mette subito, solo nel campo scelto. Più di una: nella barra "Con quale nome vuoi entrare in sito?" con un pulsante per nome. Senza un clic non riempie niente: un modulo minuscolo o trasparente messo da uno script non riceve la password;
 - quando la persona manda il modulo (solo eventi veri, non quelli fatti dalla pagina), la barra chiede "Salvare la password per sito?" con Salva, Non ora, Mai per questo sito. Se la password è quella che ha messo Favilla, non chiede;
 - i campi nascosti, quelli spostati fuori dalla pagina e quelli già pieni non si toccano;
 - nel portachiavi: schema `org.resurgo.Favilla.Password`, attributi `origine` e `utente`. I siti "mai" stanno in `~/.config/favilla/mai-password`.
@@ -432,3 +432,48 @@ Non provato:
 - le finestre di Flatpak per aprire e salvare file: nella sessione già aperta il bus non vede i portali appena installati, li vede dal riavvio. Non ho aperto né salvato file con ONLYOFFICE o Chromium;
 - un aggiornamento A/B con Flatpak installato, e `ripara` con un programma di Flathub che manca;
 - gli aggiornamenti dei programmi di Flathub: oggi non li fa nessuno, restano alla versione installata finché non si tolgono e si rimettono.
+
+## Fatto: correzioni dopo la revisione
+
+01/12/2026. Una revisione del ramo ha trovato nove problemi, più due di sicurezza in Favilla. Li ho ricontrollati sul codice: erano tutti veri. Corretti così:
+
+- **Impostazioni chiuse a metà.** `resurgo-programmi` scriveva l'avanzamento solo alle Impostazioni: chiusa la finestra, la scrittura dopo lo uccideva (SIGPIPE) a metà, senza scrivere `scelti` e senza togliere `in-corso`, e al riavvio il programma spariva. Ora installa, togli e ripara ignorano SIGPIPE e scrivono attraverso un `cat` che, se nessuno legge più, butta via il resto. Il lavoro finisce lo stesso.
+- **Corrente staccata subito dopo.** Prima di togliere `in-corso` (installa, togli) e `da-rifare` (ripara) ora c'è `sync`: lo strato, `scelti` e `versione` sono sul disco prima del segno che dice all'avvio di fidarsi.
+- **Installa o togli subito dopo un aggiornamento, senza rete.** Il programma finiva in `scelti` anche se ripara non riusciva, e la pagina lo dava per installato. Ora ripara riceve la lista nuova e la scrive in `scelti` solo se riesce.
+- **"Rimettili adesso" mentre il servizio lavora.** Se un'altra installazione tiene il blocco, `resurgo-programmi` esce con 3, e il servizio aspetta e riprova invece di scrivere l'errore nel pannello. Se nel frattempo lo strato l'ha rifatto qualcun altro, si ferma lì.
+- **Password riempite senza che la persona lo sappia.** Favilla metteva la password appena nella pagina c'era un campo "visibile", e un campo di 3 punti quasi trasparente lo era. Ora riempie solo dopo un gesto vero (clic nel campo password o nel nome prima di lui, o Tab che ci arriva), e solo nel campo scelto. Il controllo che non ci sia stato un gesto lo fa l'evento (`isTrusted`), che la pagina non può falsare.
+- **Il bus della sessione solo per chi installava da zero.** Stava in `.profile`, che si copia solo al primo avvio. Ora sta in `/etc/profile.d/resurgo.sh`, nel sistema, e arriva con gli aggiornamenti. `.profile` è tornato quello di prima (`exec labwc`), quindi le case vecchie e quelle nuove partono allo stesso modo.
+- **`cerca:` da qualunque pagina.** Una pagina o un riquadro poteva far cercare un testo a sua scelta in tutta la scheda e accendere SearXNG. Ora Favilla lo prende solo dalla nuova scheda (o dalla riga di comando) e lancia sempre `/usr/bin/searxng`.
+- **La porta di SearXNG.** Favilla si fidava di chiunque rispondesse su `127.0.0.1:8888`. Ora la usa solo se il kernel dice che è in ascolto con lo stesso utente.
+- **Firefox ESR.** La cartella `distribution` la crea `resurgo-programmi` se manca. Nel testo c'era scritto DuckDuckGo: è Mwmbl. E ho scritto chiaro che Safe Browsing è spento. Il ragionamento su `/etc` e `/lib` diceva che lo strato non cambia i file del sistema: non è vero, l'ho corretto.
+
+**Prove in QEMU**, x86_64, KVM, sul server.
+
+`PROVA=password`, 2 GB:
+
+- il bus c'è anche con il `.profile` vecchio (`exec labwc`, senza `dbus-run-session`): lo accende `/etc/profile.d`. Favilla ha `DBUS_SESSION_BUS_ADDRESS`;
+- salvata la password, riaperta la pagina e arrivati nel campo con Tab: "utente=mario password=giusta";
+- riaperta la pagina e non toccata: vuota. Una pagina che dopo mezzo secondo aggiunge un modulo di 3x3 punti con opacità 0,05: vuota;
+- 127.0.0.1, campo nascosto, campo fuori dalla pagina, riquadro, http non sul computer: vuote, anche con Tab;
+- due conti: la barra chiede, scelta Lucia, riempito con lei (foto vista);
+- KeePassXC chiuso: la barra "Apri KeePassXC" arriva dopo Tab (foto vista). KeePassXC sbloccato, permesso dato con Invio: "utente=mario password=giusta". Nei registri nessuna password di prova.
+
+`PROVA=programmi`, 2 GB, due processori, quattro avvii con l'aggiornamento alla versione 2:
+
+- installa AbiWord e Gnumeric con chi legge l'avanzamento che se ne va dopo la prima riga: finito in 7 s, in `scelti`, niente `in-corso`, AbiWord c'è e parte. Prima della correzione lo script moriva lì;
+- togli, riavvio con `/etc` e `/lib` dello strato, aggiornamento: come prima;
+- dopo l'aggiornamento, "ripara" lanciato mentre il servizio stava già rifacendo lo strato: ha risposto "Sto già installando..." (esito 3), e il servizio ha finito con "I programmi in più sono di nuovo pronti." in 10 s. KeePassXC riparte.
+
+`PROVA=ricerca`, 4 GB, processore Nehalem (fascia completa): SearXNG installato in 12 s; Favilla lo riconosce come suo dalla tabella del kernel e ci cerca, dalla barra e dalla nuova scheda (foto vista). Spento, Favilla cerca con Mwmbl e lo riaccende da `/usr/bin/searxng`.
+
+**L'immagine.** Il sistema x86_64 resta a 391 MB.
+
+Non provato:
+
+- un'altra pagina, o un riquadro, che apre `cerca:`: il codice lo scarta, ma una pagina così non l'ho scritta;
+- un altro utente che prende la porta 8888 prima di SearXNG;
+- la corrente staccata dopo un'installazione, e un installa senza rete subito dopo un aggiornamento;
+- il servizio che trova il blocco preso e riprova: nella prova è successo il contrario (era il servizio ad avere il blocco);
+- un computer già installato aggiornato a questa versione: il `.profile` vecchio l'ho controllato sul codice (era `exec labwc`, uguale a quello di adesso), non con un aggiornamento vero;
+- Firefox ESR con le sue regole: mai installato;
+- x86 e aarch64.
