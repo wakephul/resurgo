@@ -293,3 +293,73 @@ Non provato:
 - dal vivo (partito da un file): lì SearXNG starebbe in memoria, 145 MB in più.
 
 Cose da sapere: la pagina Privacy mostra SearXNG solo se era installato quando si sono aperte le Impostazioni. Nella pagina di SearXNG le bandierine delle lingue sono quadratini, perché nel sistema non c'è un font con le emoji. SearXNG resta fermo a settembre 2026: per aggiornarlo bisogna che Alpine abbia curl-impersonate, o impacchettarlo noi.
+
+## Fatto: le password in Favilla (passo 6)
+
+01/12/2026. Provato in QEMU x86_64 sul server, sul sistema installato (2 GB di RAM). x86 e aarch64 non li ho costruiti.
+
+**Com'era.** WebKit chiede un portachiavi (`dbus:org.freedesktop.Secrets`) e gnome-keyring c'era, ma labwc partiva senza bus della sessione: nessuno poteva parlare col portachiavi. Ora `.profile` accende labwc con `dbus-run-session`, e il bus dura quanto la sessione. gnome-keyring lo accende dbus solo quando serve (6,8 MB di memoria). Si entra senza password, quindi all'inizio della sessione `resurgo-password inizio` prepara un portachiavi "login" senza password, predefinito, se non ce n'è già uno. È un file leggibile solo dall'utente ma non cifrato: chi ha il disco in mano lo legge. Le Impostazioni lo dicono.
+
+Con il bus della sessione si accende anche quello dell'accessibilità (at-spi, circa 10 MB): prima non c'era.
+
+**Favilla.** La parte nella pagina è `favilla/password.js`, un user script di WebKit in un mondo JavaScript suo (`favilla`), non in quello della pagina: la pagina non vede le sue funzioni né il canale verso Favilla, vede solo i campi del modulo. Il canale (`script-message-handler`) è registrato solo in quel mondo. Lo script gira solo nella pagina principale (niente riquadri), solo in https o su `localhost`, `127.0.0.1`, `[::1]`.
+
+- se nella pagina c'è un campo password visibile, Favilla cerca nel portachiavi le password di quell'origine (`https://sito.it`, con la porta se c'è). Una: la mette subito. Più di una: nella barra "Con quale nome vuoi entrare in sito?" con un pulsante per nome;
+- quando la persona manda il modulo (solo eventi veri, non quelli fatti dalla pagina), la barra chiede "Salvare la password per sito?" con Salva, Non ora, Mai per questo sito. Se la password è quella che ha messo Favilla, non chiede;
+- i campi nascosti, quelli spostati fuori dalla pagina e quelli già pieni non si toccano;
+- nel portachiavi: schema `org.resurgo.Favilla.Password`, attributi `origine` e `utente`. I siti "mai" stanno in `~/.config/favilla/mai-password`.
+
+![Salvare la password](foto/password-salva.png)
+
+![Più nomi per lo stesso sito](foto/password-conti.png)
+
+**Sicurezza, riletto il codice.** L'origine la dice lo script dal suo mondo (`location.origin`, che la pagina non può cambiare). Favilla la ricontrolla (solo https o il computer stesso, niente percorsi né `@`), cerca solo con quell'origine esatta e controlla che la voce trovata abbia proprio quell'origine. Prima di riempire lo script ricontrolla che la pagina sia ancora di quell'origine: se nel frattempo si è passati a un altro sito non mette niente. Favilla non scrive mai una password nei messaggi d'errore né nell'output di `--misura`. La password in attesa della risposta nella barra, e quella appena letta dal messaggio, si cancellano dalla memoria (`secret_password_free`). Quello che non si può evitare: una volta nel campo, la password la vede la pagina, come in ogni browser.
+
+**KeePassXC.** Quando è installato dalla pagina Programmi, sotto la sua riga c'è l'interruttore "Le password di Favilla in KeePassXC". Lo accende e lo spegne `resurgo-password` (come l'utente, niente amministratore, niente regole di doas):
+
+- acceso: nelle impostazioni di KeePassXC accende l'integrazione Secret Service (`[FdoSecrets] Enabled=true`, e `UnlockBeforeSearch=false` perché non apra la finestra di sblocco a ogni pagina con un modulo), scrive `~/.local/share/dbus-1/services/org.freedesktop.secrets.service`, che vince su quello di sistema, e ferma gnome-keyring. Così il nome sul bus lo prende solo KeePassXC, quando è aperto. Se KeePassXC viene tolto, lo stesso file torna ad accendere gnome-keyring;
+- spento: toglie il file e rimette `Enabled=false`.
+
+Le password già salvate non passano in KeePassXC: le Impostazioni lo dicono chiaro, Favilla le richiederà quando si entra nei siti. Con KeePassXC chiuso, o aperto ma bloccato, Favilla mostra "Apri KeePassXC per usare le password salvate." con Apri KeePassXC e Non ora, invece di un errore. La prima volta che Favilla chiede una password, KeePassXC chiede alla persona se dargliela (con "Ricorda").
+
+![L'interruttore nelle Impostazioni](foto/password-impostazioni.png)
+
+![KeePassXC bloccato](foto/password-keepassxc-bloccato.png)
+
+![KeePassXC chiede il permesso](foto/password-keepassxc-permesso.png)
+
+**Prove in QEMU** (`PROVA=password`, `build/prova/misura-password`). Un sito di prova su `http://localhost:8080` servito dall'immagine di prova con `httpd` di busybox-extras (solo nell'immagine di prova): modulo di accesso, pagina con il campo nascosto, con il campo fuori dalla pagina, dentro un riquadro. Le pagine scrivono nel titolo solo "giusta" o "sbagliata", mai la password. Nome e password scritti con la tastiera come una persona.
+
+Con gnome-keyring:
+
+- bus della sessione c'è, portachiavi "login" creato; memoria usata 142 MB appena entrati;
+- mandato il modulo: la barra chiede (foto), Alt+S salva; nel portachiavi c'è `localhost:8080 (mario)` con origine e utente giusti;
+- chiuso e riaperto Favilla sulla stessa pagina: riempito, "utente=mario password=giusta", in 0,1 secondi;
+- `http://127.0.0.1:8080` (altra origine), campo nascosto, campo fuori dalla pagina, stessa pagina dentro un riquadro: vuoti tutti;
+- `http://10.0.2.15:8080` (http non sul computer stesso) con una password salvata apposta per quell'origine: vuoto;
+- due nomi salvati: la barra chiede quale (foto);
+- "Mai per questo sito": scritto nel file, e al giro dopo la barra non chiede più.
+
+Con KeePassXC:
+
+- installato come fa la pagina (`doas -n resurgo-programmi installa keepassxc`): 6 secondi, strato 124 MB;
+- `resurgo-password keepassxc`: impostazioni di KeePassXC scritte, gnome-keyring fermato;
+- KeePassXC chiuso: niente riempito, la barra dice di aprirlo, e dbus non riaccende gnome-keyring;
+- aperto su un file di prova ma bloccato: niente riempito, la stessa barra (foto);
+- sbloccato con la sua password, il nome sul bus lo tiene KeePassXC (una raccolta, quella del file). Mandato il modulo e salvato con Alt+S: nel file cifrato c'è la voce `localhost:8080 (mario)`, letta con `keepassxc-cli`;
+- riaperta la pagina: KeePassXC chiede il permesso (foto), confermato con Invio, riempito, "utente=mario password=giusta".
+
+Nei registri (quello di Favilla, di labwc, di KeePassXC) nessuna delle password di prova. Gli errori di Favilla sono quelli di EGL di sempre, più due righe "portachiavi: ... exited with status 1": KeePassXC chiuso, come voluto.
+
+**L'immagine.** Il sistema x86_64 resta a 391 MB (`costruisci.sh` stampa i MB: 391 prima e dopo; i byte esatti non li ho segnati). Pesano solo `password.js`, il collegamento a libsecret e `resurgo-password`: gnome-keyring, dbus e libsecret c'erano già.
+
+Non provato:
+
+- che Alt+L, nella scelta tra due nomi, metta davvero quello di Lucia: la foto della barra c'è, il risultato non l'ho controllato;
+- KeePassXC aperto senza nessun file che, alla prima password salvata, fa creare il file: la prova lo fa ma non ho guardato la foto;
+- il clic sull'interruttore delle Impostazioni: la prova chiama `resurgo-password` come fa l'interruttore. Spegnerlo, e togliere KeePassXC per tornare a gnome-keyring, non l'ho provato;
+- il registro di sistema (`/var/log/messages`): l'utente non lo può leggere, quindi lì non ho cercato le password;
+- un sito vero in https e i siti con l'accesso in due passi (prima il nome, poi in un'altra pagina la password): lì il nome non si salva, solo la password;
+- dal vivo, x86, aarch64, un PC vero.
+
+Cose da sapere: il portachiavi di Resurgo non è cifrato, perché si entra senza password; chi vuole le password cifrate usa KeePassXC. Con KeePassXC le password vanno nel gruppo che il suo file dà al Secret Service: in un file nuovo lo sceglie KeePassXC, in uno vecchio va scelto nelle impostazioni del database.
