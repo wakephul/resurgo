@@ -1,0 +1,4 @@
+#!/bin/sh
+# solo nell'immagine di prova di flatpak: i blocchi liberati in /var tornano al disco del server (qemu con
+# discard=unmap), cosi' togliere un programma di flathub libera davvero spazio anche li'
+( while sleep 20; do fstrim /var 2>/dev/null; done ) &

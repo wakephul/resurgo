@@ -1,0 +1,70 @@
+#!/bin/sh
+# prova di flatpak sul sistema installato, su un computer completo (4 GB, 2 processori, Nehalem, disco da 24 GB),
+# in due avvii (la fase sta in ~/.prova-fase):
+#   1. installa ungoogled-chromium (si porta dietro flatpak e flathub), lo apre, lo toglie (via anche la base);
+#      installa onlyoffice, lo apre, riavvia
+#   2. dopo il riavvio onlyoffice e' ancora nel menu e parte; togli flatpak non va finche' c'e' onlyoffice;
+#      toglie onlyoffice e flatpak
+SER=$(cat /etc/resurgo-seriale)
+F=$HOME/.prova-fase
+P=/usr/sbin/resurgo-programmi
+CR=io.github.ungoogled_software.ungoogled_chromium
+OO=org.onlyoffice.desktopeditors
+scrivi() { echo "MISURA $*" > "$SER"; }
+spazio() { echo "flatpak_mb=$(du -sm /var/lib/flatpak 2>/dev/null | cut -f1) strato_mb=$(du -sm /var/lib/resurgo/programmi/strato 2>/dev/null | cut -f1) var_libero_mb=$(df -Pm /var | awk 'NR==2{print $4}') lista: $(flatpak list --system --columns=application,branch,size 2>/dev/null | tr '\t\n' ' |')"; }
+installa() { # comando id
+	t0=$(date +%s)
+	doas -n $P "$@" > /tmp/prog.log 2>&1; r=$?
+	scrivi "$* esito=$r secondi=$(( $(date +%s) - t0 )) passi: $(grep PASSO /tmp/prog.log | cut -d' ' -f4- | tr '\n' '|') percento: $(grep PERCENTO /tmp/prog.log | cut -d' ' -f2 | tr '\n' ' ' | cut -c1-200) ultima: $(grep -E 'FATTO|ERRORE' /tmp/prog.log | tail -1)"
+	[ "$r" = 0 ] || scrivi "registro $(tail -8 /var/log/resurgo-programmi.log | tr '\n' '|')"
+}
+parte() { # app processo attesa
+	flatpak run "$1" > /tmp/parte.log 2>&1 &
+	sleep "$3"
+	if pgrep -f "$2" > /dev/null; then scrivi "parte $1 si ram_usata_mb=$(free -m | awk 'NR==2{print $3}')"; else
+		scrivi "parte $1 NO: $(tail -6 /tmp/parte.log | tr '\n' '|')"
+	fi
+}
+menu() { sleep 3; pkill -USR1 -x resurgo-pannello; sleep 3; scrivi "scatta $1"; sleep 2; pkill -USR1 -x resurgo-pannello; }
+fase=$(cat "$F" 2>/dev/null || echo 1)
+sleep 15
+pkill -f resurgo-benvenuto
+scrivi "fase $fase $(tr '\n' ' ' < /run/mantice/fascia) $(spazio)"
+scrivi "xdg_data_dirs=$XDG_DATA_DIRS xwayland=$(command -v Xwayland) flatpak=$(command -v flatpak)"
+for i in $(seq 30); do nslookup dl.flathub.org 127.0.0.1 > /dev/null 2>&1 && break; sleep 2; done
+scrivi "rete dopo $((i * 2)) s"
+case $fase in
+1)
+	scrivi "elenco $($P elenco | grep -E '^STATO|flatpak|onlyoffice|chromium' | cut -f1,2,5-8 | tr '\t\n' ',|')"
+	installa installa ungoogled-chromium
+	scrivi "flatpak $(flatpak --version) remoti: $(flatpak remotes --system -d | tr '\t\n' ',|')"
+	scrivi "solo liberi: spotify $(flatpak remote-info --system flathub com.spotify.Client > /dev/null 2>&1 && echo c_e || echo non_c_e), $CR $(flatpak remote-info --system flathub $CR > /dev/null 2>&1 && echo c_e || echo non_c_e)"
+	scrivi "dopo chromium $(spazio) desktop: $(ls /var/lib/flatpak/exports/share/applications | tr '\n' ' ')"
+	scrivi "bwrap $(bwrap --unshare-all --ro-bind / / /bin/true 2>&1 && echo va) max_user_namespaces=$(cat /proc/sys/user/max_user_namespaces) setuid=$(stat -c %A "$(command -v bwrap)")"
+	scrivi "registro $(grep -E 'Installing|^ *[0-9]+\.' /var/log/resurgo-programmi.log | tail -8 | tr '\n' '|')"
+	menu menu-chromium
+	parte $CR chrom 30; scrivi "scatta chromium"; sleep 2; pkill -f chrom; sleep 3
+	installa togli ungoogled-chromium
+	sleep 30
+	scrivi "dopo il togli $(spazio) desktop: $(ls /var/lib/flatpak/exports/share/applications 2>/dev/null | tr '\n' ' ')"
+	installa installa onlyoffice
+	scrivi "dopo onlyoffice $(spazio) desktop: $(ls /var/lib/flatpak/exports/share/applications | tr '\n' ' ')"
+	scrivi "registro $(grep -E '^ *[0-9]+\.' /var/log/resurgo-programmi.log | tail -8 | tr '\n' '|')"
+	menu menu-onlyoffice
+	parte $OO DesktopEditors 45; scrivi "scatta onlyoffice"; sleep 2; pkill -f DesktopEditors; sleep 2
+	resurgo-impostazioni programmi & sleep 6; scrivi "scatta impostazioni"; sleep 2; pkill -f resurgo-impostazioni
+	echo 2 > "$F"; sync; doas -n /sbin/reboot ;;
+2)
+	scrivi "overlay: $(awk '$3 == "overlay" {printf "%s ", $2}' /proc/mounts) profile.d: $(ls /etc/profile.d | tr '\n' ' ')"
+	menu menu-dopo
+	parte $OO DesktopEditors 45; pkill -f DesktopEditors; sleep 2
+	installa togli flatpak
+	installa togli onlyoffice
+	sleep 20
+	scrivi "dopo il togli $(spazio)"
+	installa togli flatpak
+	scrivi "alla fine flatpak=$(command -v flatpak) var_lib_flatpak=$(ls -d /var/lib/flatpak 2>/dev/null) scelti=$(cat /var/lib/resurgo/programmi/scelti | tr '\n' ' ') $(spazio)"
+	echo 3 > "$F"
+	scrivi fine ;;
+*) scrivi fine ;;
+esac

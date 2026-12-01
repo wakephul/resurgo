@@ -363,3 +363,72 @@ Non provato:
 - dal vivo, x86, aarch64, un PC vero.
 
 Cose da sapere: il portachiavi di Resurgo non è cifrato, perché si entra senza password; chi vuole le password cifrate usa KeePassXC. Con KeePassXC le password vanno nel gruppo che il suo file dà al Secret Service: in un file nuovo lo sceglie KeePassXC, in uno vecchio va scelto nelle impostazioni del database.
+
+## Fatto: Flatpak sui computer completi (passo 7)
+
+01/12/2026. Provato in QEMU x86_64 sul server: sistema installato, 4 GB di RAM, 2 processori, processore Nehalem, disco da 24 GB (fascia completo, 21 GB liberi in `/var`), due avvii. aarch64 e un PC vero no.
+
+**Chi lo vede.** Flatpak e i suoi programmi stanno nel catalogo come gli altri, ma nella pagina Programmi compaiono solo se il computer è completo (quindi a 64 bit), ha almeno 4 GB di RAM (`ram_mb` almeno 3400: il kernel e la scheda video se ne tengono un po') e 20 GB liberi in `/var`. Dal vivo mai, perché `/var` starebbe in memoria. Sugli altri computer non ci sono proprio, nemmeno sotto "Per computer più potenti", e `resurgo-programmi installa` li rifiuta: "Questo computer non basta per i programmi di Flathub." Se uno è già installato si vede sempre, per poterlo togliere.
+
+**Nel catalogo:**
+
+| programma | cosa installa | MB |
+| --- | --- | --- |
+| Flatpak | `flatpak`, `xdg-desktop-portal`, `xdg-desktop-portal-gtk` da Alpine, nello strato | 35 (misurato: lo strato) |
+| ONLYOFFICE | `org.onlyoffice.desktopeditors` da Flathub | 416 da scaricare, 1,1 GB installato |
+| Ungoogled Chromium | `io.github.ungoogled_software.ungoogled_chromium` da Flathub | 180 da scaricare, 408 MB installato |
+
+Per i programmi di Flathub i MB della pagina sono quelli da scaricare (`flatpak remote-info`), e la descrizione dice che il primo scarica anche una base comune, da 700 MB a 1 GB. Il portale di wlroots (`xdg-desktop-portal-wlr`, per condividere lo schermo) non l'ho messo: si porta dietro pipewire, e per aprire, salvare e stampare basta quello di GTK.
+
+**Come funziona.** Installare ONLYOFFICE o Ungoogled Chromium installa prima Flatpak, se manca: è un programma del catalogo come gli altri, quindi va nello strato e si rifà dopo gli aggiornamenti A/B. Poi `resurgo-programmi` aggiunge Flathub per tutto il computer, solo con i programmi liberi:
+
+```
+flatpak remote-add --system --if-not-exists --subset=floss flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+```
+
+`--subset=floss` c'è nel flatpak 1.16.7 di Alpine 3.24 e funziona: nella macchina virtuale `flatpak remote-info` trova Ungoogled Chromium e non trova Spotify. I programmi vanno in `/var/lib/flatpak` (`flatpak install --system -y`), fuori dallo strato, quindi restano anche dopo un aggiornamento di Resurgo. `ripara` rimette solo quelli che mancano.
+
+L'avanzamento: con `--noninteractive` flatpak non scrive nessuna percentuale, nemmeno con un terminale finto. Con `-y` e senza terminale scrive righe come `Installing 2/5… 45%`, e `resurgo-programmi` le trasforma in PERCENTO. La tabella di quello che scarica finisce nel registro, `/var/log/resurgo-programmi.log`.
+
+Togliere un programma di Flathub toglie anche le basi che nessuno usa più (`flatpak uninstall --unused`). Flatpak non si toglie finché c'è un suo programma ("Prima togli ONLYOFFICE."). Quando lo si toglie, va via anche `/var/lib/flatpak`.
+
+**La gabbia.** bubblewrap c'era già nell'immagine (WebKit lo usa) e non è setuid: va con i namespace utente senza privilegi, che il kernel di Alpine ha accesi (`user.max_user_namespaces` 15541). Provato come utente: `bwrap --unshare-all --ro-bind / / /bin/true` va.
+
+**Il menu.** I programmi di Flathub mettono i `.desktop` e le icone in `/var/lib/flatpak/exports/share`. `.profile` ora lo aggiunge a `XDG_DATA_DIRS` prima di labwc, così il pannello li vede subito dopo l'installazione (riparte con SIGHUP). Dal riavvio dopo lo aggiunge anche `/etc/profile.d/flatpak.sh` di Flatpak, che sta nello strato.
+
+**Prove** (`PROVA=flatpak`, `build/prova/misura-flatpak` e `flatpak.start`; in `prova-qemu.sh` il disco ora ha `discard=unmap`, e `flatpak.start` fa `fstrim` ogni 20 secondi: così lo spazio liberato nella macchina virtuale torna al server). Rete del server, i tempi su una rete di casa saranno più lunghi.
+
+| | |
+| --- | --- |
+| elenco, 21 GB liberi | Flatpak, ONLYOFFICE e Ungoogled Chromium ci sono, adatti |
+| installa Ungoogled Chromium | 51 s in tutto: Flatpak dallo specchio 8 s (strato 35 MB), Chromium con la sua base 41 s; PERCENTO da 0 a 100 in quattro passi |
+| cosa ha scaricato | Chromium, la sua traduzione, Platform 26.08, due estensioni GL, i codec. Il massimo dichiarato è 985 MB per la base più 200 per Chromium |
+| `/var/lib/flatpak` dopo | 2496 MB, `/var` da 21107 a 18556 MB liberi |
+| menu | Ungoogled Chromium c'è, con l'icona, subito dopo l'installazione (foto) |
+| parte | sì, con la sua pagina di benvenuto, su Wayland (foto) |
+| togli Ungoogled Chromium | 3 s, `/var/lib/flatpak` torna a 5 MB, via anche la base |
+| installa ONLYOFFICE (Flatpak c'era già) | 49 s, un passo, con la base 25.08 (diversa da quella di Chromium): `/var/lib/flatpak` 3002 MB |
+| parte | sì, in italiano (foto) |
+| dopo il riavvio | `/etc` e `/usr` dello strato montati, `flatpak.sh` in `/etc/profile.d`, ONLYOFFICE nel menu e parte |
+| togli Flatpak con ONLYOFFICE installato | rifiutato: "Prima togli ONLYOFFICE." |
+| togli ONLYOFFICE, poi Flatpak | 4 s e 1 s; alla fine niente `flatpak`, niente `/var/lib/flatpak`, strato vuoto, 21065 MB liberi |
+
+Il controllo della fascia l'ho provato anche fuori dalla macchina virtuale, con `elenco` e `installa` in un container e il file della fascia scritto a mano: con 5,6 GB liberi, con 3000 MB di RAM o con fascia normale le voci di Flathub non ci sono e `installa onlyoffice` dice "Questo computer non basta per i programmi di Flathub."; con ONLYOFFICE già installato e poco spazio la voce resta.
+
+![Il menu con Ungoogled Chromium](foto/flatpak-menu.png)
+
+![Ungoogled Chromium](foto/flatpak-chromium.png)
+
+![ONLYOFFICE](foto/flatpak-onlyoffice.png)
+
+**Spazio.** Un programma con la sua base prende 2,5-3 GB, non 2,5 come avevo misurato con KeePassXC: le basi di Flathub ora hanno due estensioni GL da 460-470 MB l'una. Se due programmi vogliono basi diverse (Chromium la 26.08, ONLYOFFICE la 25.08) sono 5-5,5 GB. I 20 GB liberi chiesti bastano.
+
+**L'immagine.** Il sistema x86_64 resta a 391 MB: cambiano solo lo script, il catalogo e `.profile`. Flatpak non è nell'immagine, si scarica.
+
+Non provato:
+
+- aarch64 (le due app su Flathub ci sono anche per aarch64, 436 e 170 MB da scaricare) e un PC vero;
+- il clic su Installa nella pagina: la prova chiama `resurgo-programmi` con `doas -n` come fa la pagina. Le voci di Flathub nella pagina non sono nella foto (stanno più in basso);
+- le finestre di Flatpak per aprire e salvare file: nella sessione già aperta il bus non vede i portali appena installati, li vede dal riavvio. Non ho aperto né salvato file con ONLYOFFICE o Chromium;
+- un aggiornamento A/B con Flatpak installato, e `ripara` con un programma di Flathub che manca;
+- gli aggiornamenti dei programmi di Flathub: oggi non li fa nessuno, restano alla versione installata finché non si tolgono e si rimettono.

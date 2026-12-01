@@ -25,6 +25,9 @@
 #     mancano, ma niente e' rotto
 # partito da un file o dalla rete (resurgo.vivo=) la radice e' gia' scrivibile, in memoria: apk installa li',
 # e allo spegnimento si perde tutto.
+# i programmi di flathub (pacchetti "flatpak:org.esempio.App" nel catalogo) non stanno nello strato: flatpak (che
+# e' nello strato, dal catalogo) li installa per tutti in /var/lib/flatpak, solo i liberi (--subset=floss), e
+# restano anche dopo gli aggiornamenti. solo sui computer completi con 4 GB e 20 GB liberi, mai dal vivo.
 set -u
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 022
@@ -57,6 +60,7 @@ else
 	VIVO=0; PURO=$RUN/sistema; RADICE=$RUN/radice
 fi
 STRATO=$CASA/strato; LAVORO=$CASA/lavoro
+FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 
 errore() { echo "ERRORE $*"; exit 1; }
 # niente rete: chi aspetta la rete (rifai) riprova piu' tardi
@@ -75,7 +79,16 @@ fascia() { f=$(sed -n 's/^fascia=//p' /run/mantice/fascia 2>/dev/null); echo "${
 livello() { case $1 in leggero) echo 1 ;; completo) echo 3 ;; *) echo 2 ;; esac; }
 # quelli consigliati: le password e i documenti adatti alla fascia
 consigliati_id() { if [ "$(fascia)" = leggero ]; then echo keepassxc abiword-gnumeric; else echo keepassxc libreoffice; fi; }
-pacchetti_di() { for i in "$@"; do campo "$i" 4; done | tr ' ' '\n' | sort -u; }
+pacchetti_di() { for i in "$@"; do campo "$i" 4; done | tr ' ' '\n' | grep -v '^flatpak:' | sort -u; }
+# l'id su flathub di un programma flatpak, o niente
+app_flatpak() { campo "$1" 4 | sed -n 's/^flatpak://p'; }
+# flatpak e i suoi programmi: computer completo (quindi a 64 bit), 4 GB di RAM (meno quello che si tengono il
+# kernel e la scheda video) e 20 GB liberi, perche' il primo programma con la sua base ne prende 2-2,5. mai dal
+# vivo: /var starebbe in memoria
+flatpak_adatto() {
+	[ "$VIVO" = 0 ] && [ "$(fascia)" = completo ] && awk -F= '$1 == "ram_mb" {r = $2} $1 == "var_libero_mb" {v = $2}
+		END {exit !(r >= 3400 && v >= 20000)}' /run/mantice/fascia 2>/dev/null
+}
 
 elenco() {
 	if [ "$VIVO" = 1 ]; then s=vivo; elif [ -e "$CASA/da-rifare" ]; then s=da-rifare; else s=pronto; fi
@@ -84,7 +97,11 @@ elenco() {
 	grep -v '^#' "$CATALOGO" | while IFS='|' read -r id nome desc _ minima archi mb; do
 		case " $archi " in *" $ARCH "*) ;; *) continue ;; esac
 		i=no; installato "$id" && i=si
-		a=si; [ "$(livello "$minima")" -gt "$l" ] && a=no
+		a=si
+		if [ "$minima" = flatpak ]; then
+			# sugli altri computer non si vedono proprio
+			[ "$i" = si ] || flatpak_adatto || continue
+		elif [ "$(livello "$minima")" -gt "$l" ]; then a=no; fi
 		k=no; case $c in *" $id "*) k=si ;; esac
 		printf 'PROGRAMMA\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$nome" "$desc" "$mb" "$i" "$a" "$k"
 	done
@@ -170,6 +187,40 @@ apk_fai() {
 		done
 	}
 	[ "$(cat "$RUN/esito")" = 0 ]
+}
+
+# flatpak, con l'avanzamento come PERCENTO. senza terminale e senza --noninteractive scrive righe come
+# "Installing 2/5… ███ 45%  3 MB/s", divise da \r. il resto va nel registro
+flatpak_fai() {
+	echo 1 > "$RUN/esito"
+	{ LC_ALL=C flatpak "$@" 2>&1; echo $? > "$RUN/esito"; } | tr '\r' '\n' | awk -v i="$I" -v n="$N" -v reg="$REGISTRO" '
+		match($0, /^(Installing|Uninstalling) [0-9]+\/[0-9]+/) {
+			split(substr($0, RSTART, RLENGTH), c, "[ /]")
+			if (c[3] > 0 && match($0, /[0-9]+%/)) {
+				x = int(((i - 1) * 100 + ((c[2] - 1) * 100 + substr($0, RSTART, RLENGTH - 1)) / c[3]) / n)
+				if (x != u) { print "PERCENTO " x; fflush(); u = x }
+			}
+			next
+		}
+		NF { print >> reg }'
+	[ "$(cat "$RUN/esito")" = 0 ]
+}
+
+# flathub per tutto il computer, solo con i programmi liberi
+flathub() {
+	LC_ALL=C flatpak remotes --system | grep -q '^flathub' && return 0
+	LC_ALL=C flatpak remote-add --system --if-not-exists --subset=floss flathub "$FLATHUB" >> "$REGISTRO" 2>&1
+}
+
+# i programmi di flathub, un passo ciascuno. quelli che ci sono gia' si saltano (ripara)
+flatpak_installa() { # id...
+	command -v flatpak > /dev/null && flathub || return 1
+	for i in "$@"; do
+		passo "Scarico e installo $(nomi "$i") da Flathub"
+		a=$(app_flatpak "$i")
+		flatpak info --system "$a" > /dev/null 2>&1 && continue
+		flatpak_fai install --system -y flathub "$a" || return 1
+	done
 }
 
 # le librerie CANCELLATE che i programmi nuovi usano: apk fix le rimette (nello strato). chi le usa lo dice il
@@ -264,7 +315,14 @@ finale() { # messaggio
 installa() { # id...
 	blocca
 	nuovi=""
-	for i in "$@"; do valido "$i" || errore "Questo programma non c'è."; installato "$i" || nuovi="$nuovi $i"; done
+	for i in "$@"; do
+		valido "$i" || errore "Questo programma non c'è."
+		installato "$i" && continue
+		[ "$(campo "$i" 5)" = flatpak ] && ! flatpak_adatto && errore "Questo computer non basta per i programmi di Flathub."
+		# i programmi di flathub si portano dietro flatpak
+		[ -n "$(app_flatpak "$i")" ] && ! installato flatpak && case " $nuovi " in *" flatpak "*) ;; *) nuovi="flatpak $nuovi" ;; esac
+		nuovi="$nuovi $i"
+	done
 	[ -n "$nuovi" ] || { echo "PERCENTO 100"; finale "È già installato."; exit 0; }
 	set -- $nuovi
 	# lo strato e' da rifare (aggiornamento appena fatto): si rifa' con dentro anche questi
@@ -273,34 +331,56 @@ installa() { # id...
 		exec 9>&-
 		exec "$0" ripara
 	fi
-	mb=0; for i in "$@"; do mb=$((mb + $(campo "$i" 7))); done
+	da_apk=""; da_flathub=""; mb=0
+	for i in "$@"; do
+		m=$(campo "$i" 7)
+		# da flathub i MB sono quelli da scaricare: installato pesa circa il triplo, piu' la base comune
+		if [ -n "$(app_flatpak "$i")" ]; then da_flathub="$da_flathub $i"; m=$((m * 3 + 2500)); else da_apk="$da_apk $i"; fi
+		mb=$((mb + m))
+	done
 	[ "$(spazio_libero)" -gt $((mb + mb / 2 + 100)) ] || errore "Non c'è abbastanza spazio: servono circa $((mb + mb / 2 + 100)) MB liberi."
-	N=3
-	passo "Cerco i programmi in rete"
-	prepara "$CASA/strato"
-	touch "$CASA/in-corso"
-	specchio || { smonta; rm -f "$CASA/in-corso"; senza_rete "Non riesco a raggiungere i programmi in rete. Controlla di essere collegato."; }
-	passo "Scarico e installo $(nomi "$@")"
-	registra "installa $*"
+	N=$(echo $da_flathub | wc -w); [ -n "$da_apk" ] && N=$((N + 3))
 	t0=$(date +%s)
-	prima=$(cksum < "$STRATO/lib/apk/db/installed" 2>/dev/null)
-	if ! apk_fai add $(pacchetti_di "$@") || ! rimetti_cancellate; then
-		smonta; pulisci "$STRATO"; rm -f "$CASA/in-corso"
-		# se apk si e' fermato a meta' (la rete e' caduta mentre scaricava), lo strato va rifatto da capo
-		[ "$VIVO" = 0 ] && [ "$(cksum < "$STRATO/lib/apk/db/installed" 2>/dev/null)" != "$prima" ] && touch "$CASA/da-rifare"
-		registra "installa $* non riuscita"
-		errore "Non sono riuscito a installarlo. Riprova più tardi."
+	if [ -n "$da_apk" ]; then
+		set -- $da_apk
+		passo "Cerco i programmi in rete"
+		prepara "$CASA/strato"
+		touch "$CASA/in-corso"
+		specchio || { smonta; rm -f "$CASA/in-corso"; senza_rete "Non riesco a raggiungere i programmi in rete. Controlla di essere collegato."; }
+		passo "Scarico e installo $(nomi "$@")"
+		registra "installa $*"
+		prima=$(cksum < "$STRATO/lib/apk/db/installed" 2>/dev/null)
+		if ! apk_fai add $(pacchetti_di "$@") || ! rimetti_cancellate; then
+			smonta; pulisci "$STRATO"; rm -f "$CASA/in-corso"
+			# se apk si e' fermato a meta' (la rete e' caduta mentre scaricava), lo strato va rifatto da capo
+			[ "$VIVO" = 0 ] && [ "$(cksum < "$STRATO/lib/apk/db/installed" 2>/dev/null)" != "$prima" ] && touch "$CASA/da-rifare"
+			registra "installa $* non riuscita"
+			errore "Non sono riuscito a installarlo. Riprova più tardi."
+		fi
+		smonta
+		passo "Lo metto nel menu"
+		pulisci "$STRATO"
+		for i in "$@"; do echo "$i" >> "$SCELTI"; done
+		echo "$SISTEMA" > "$CASA/versione"
+		rm -f "$CASA/in-corso"
+		attiva || registra "overlay non montato"
+		registra "installati $* in $(( $(date +%s) - t0 )) s, strato $(du -sm "$STRATO" 2>/dev/null | cut -f1) MB"
+		case " $* " in *" flatpak "*) flathub || registra "flathub non aggiunto" ;; esac
 	fi
-	smonta
-	passo "Lo metto nel menu"
-	pulisci "$STRATO"
-	for i in "$@"; do echo "$i" >> "$SCELTI"; done
-	echo "$SISTEMA" > "$CASA/versione"
-	rm -f "$CASA/in-corso"
-	attiva || registra "overlay non montato"
+	if [ -n "$da_flathub" ]; then
+		set -- $da_flathub
+		registra "installa da flathub $*"
+		if ! flatpak_installa "$@"; then
+			avvisa_pannello
+			registra "installa da flathub $* non riuscita"
+			errore "Non sono riuscito a installarlo. Riprova più tardi."
+		fi
+		for i in "$@"; do echo "$i" >> "$SCELTI"; done
+		registra "installati da flathub $* in $(( $(date +%s) - t0 )) s, /var/lib/flatpak $(du -sm /var/lib/flatpak | cut -f1) MB"
+	fi
 	avvisa_pannello
-	registra "installati $* in $(( $(date +%s) - t0 )) s, strato $(du -sm "$STRATO" 2>/dev/null | cut -f1) MB"
 	echo "PERCENTO 100"
+	set -- $nuovi
 	n=$(nomi "$@")
 	case $n in *" e "*) finale "$n sono installati. Li trovi nel menu." ;; *) finale "$n è installato. Lo trovi nel menu." ;; esac
 }
@@ -312,6 +392,25 @@ togli() { # id
 	resto=$(grep -vx "$1" "$SCELTI")
 	# i pacchetti solo suoi: quelli che servono anche a un altro programma restano
 	via=$(pacchetti_di "$1" | while read -r p; do pacchetti_di $resto | grep -qx "$p" || echo "$p"; done)
+	a=$(app_flatpak "$1")
+	if [ -n "$a" ]; then
+		command -v flatpak > /dev/null || errore "Aspetta che i programmi in più siano di nuovo pronti, poi riprova."
+		N=1
+		passo "Tolgo $(nomi "$1")"
+		flatpak_fai uninstall --system -y "$a" || errore "Non sono riuscito a toglierlo."
+		# e la base comune, se non la usa piu' nessuno
+		flatpak_fai uninstall --system -y --unused > /dev/null || registra "basi inutili non tolte"
+		printf '%s\n' $resto > "$SCELTI"
+		avvisa_pannello
+		registra "tolto $1, /var/lib/flatpak $(du -sm /var/lib/flatpak | cut -f1) MB"
+		echo "PERCENTO 100"
+		finale "$(nomi "$1") è stato tolto."
+		exit 0
+	fi
+	if [ "$1" = flatpak ]; then
+		f=$(for i in $resto; do [ -n "$(app_flatpak "$i")" ] && echo "$i"; done)
+		[ -z "$f" ] || errore "Prima togli $(nomi $f)."
+	fi
 	if [ "$VIVO" = 0 ] && [ -e "$CASA/da-rifare" ]; then
 		printf '%s\n' $resto > "$SCELTI"
 		exec 9>&-
@@ -330,6 +429,8 @@ togli() { # id
 	passo "Rifaccio il menu"
 	pulisci "$STRATO"
 	printf '%s\n' $resto > "$SCELTI"
+	# flatpak via: anche flathub e le sue basi, nessun programma le usa piu'
+	[ "$1" = flatpak ] && rm -rf /var/lib/flatpak
 	rm -f "$CASA/in-corso"
 	attiva || registra "overlay non montato"
 	avvisa_pannello
@@ -345,8 +446,13 @@ ripara() {
 	blocca
 	[ "$VIVO" = 0 ] || errore "Resurgo non è installato su questo computer: non c'è niente da riparare."
 	scelti=""
-	for i in $(cat "$SCELTI" 2>/dev/null); do valido "$i" && scelti="$scelti $i"; done
-	N=3
+	da_flathub=""
+	for i in $(cat "$SCELTI" 2>/dev/null); do
+		valido "$i" || continue
+		scelti="$scelti $i"
+		[ -n "$(app_flatpak "$i")" ] && da_flathub="$da_flathub $i"
+	done
+	N=$((3 + $(echo $da_flathub | wc -w)))
 	passo "Cerco i programmi in rete"
 	rm -rf "$CASA/strato.nuovo"
 	prepara "$CASA/strato.nuovo"
@@ -371,6 +477,11 @@ ripara() {
 	rm -f "$CASA/da-rifare" "$CASA/in-corso"
 	attiva || registra "overlay non montato"
 	rm -rf "$CASA/strato.vecchio"
+	# i programmi di flathub stanno in /var e di solito ci sono ancora: si rimettono solo quelli che mancano
+	if [ -n "$da_flathub" ] && ! flatpak_installa $da_flathub; then
+		avvisa_pannello
+		errore "Non sono riuscito a rimettere i programmi di Flathub. Riprova più tardi."
+	fi
 	avvisa_pannello
 	registra "ripara fatta in $(( $(date +%s) - t0 )) s, strato $(du -sm "$STRATO" 2>/dev/null | cut -f1) MB"
 	echo "PERCENTO 100"

@@ -75,7 +75,7 @@ else
 	[ "$(stat -c %s $PRIMO)" -lt $((G * 1073741824)) ] && truncate -s "${G}G" $PRIMO
 fi
 # DISCO=usb: il disco attaccato come chiavetta usb (per provare le cose che si vedono solo dal vivo)
-DISCO_QEMU="-drive file=$PRIMO,format=raw,if=none,id=primo -device virtio-blk-pci,drive=primo,bootindex=0"
+DISCO_QEMU="-drive file=$PRIMO,format=raw,if=none,id=primo,discard=unmap -device virtio-blk-pci,drive=primo,bootindex=0"
 if [ "${DISCO:-}" = usb ]; then
 	case $ARCH in x86|x86_64) DISCO_QEMU="-device qemu-xhci" ;; *) DISCO_QEMU="" ;; esac
 	DISCO_QEMU="$DISCO_QEMU -drive file=$PRIMO,format=raw,if=none,id=chiavetta -device usb-storage,drive=chiavetta,bootindex=0"

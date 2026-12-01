@@ -1,7 +1,10 @@
 # i programmi in piu' che resurgo-programmi sa installare, dai repository firmati di alpine.
 # una riga per programma, campi separati da |:
 #   id|nome|descrizione|pacchetti apk|fascia minima|architetture|MB su disco (circa: apk add --simulate sul sistema x86_64, 01/12/2026)
-# la fascia la scrive mantice in /run/mantice/fascia: leggero, normale, completo
+# la fascia la scrive mantice in /run/mantice/fascia: leggero, normale, completo. flatpak: solo sui computer
+# completi con 4 GB e 20 GB liberi (resurgo-programmi, flatpak_adatto), sugli altri non si vedono
+# i programmi di flathub hanno come pacchetti "flatpak:id su flathub" e come MB quelli da scaricare
+# (flatpak remote-info, 01/12/2026); si portano dietro flatpak
 keepassxc|KeePassXC|Tiene le tue password in un file cifrato, senza account e senza internet.|keepassxc keepassxc-lang|leggero|x86 x86_64 aarch64|120
 libreoffice|LibreOffice|Testi, fogli di calcolo e presentazioni. Apre i file di Word, Excel e PowerPoint.|libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-lang-it|normale|x86 x86_64 aarch64|570
 abiword-gnumeric|AbiWord e Gnumeric|Testi e fogli di calcolo, leggeri. Aprono anche i file di Word ed Excel.|abiword gnumeric gnumeric-lang|leggero|x86 x86_64 aarch64|80
@@ -14,3 +17,6 @@ celluloid|Celluloid|Guarda i video e ascolta la musica che hai sul computer.|cel
 simple-scan|Simple Scan|Fa le scansioni con lo scanner e le salva in PDF.|simple-scan simple-scan-lang|leggero|x86 x86_64 aarch64|30
 searxng|SearXNG|Il motore di ricerca che gira sul tuo computer, senza Google e senza Bing. Lo usa Favilla.|searxng|completo|x86_64 aarch64|145
 ocrmypdf|OCRmyPDF|Rende cercabile il testo dei PDF scansionati. Si usa dal terminale.|ocrmypdf tesseract-ocr-data-ita|completo|x86_64 aarch64|210
+flatpak|Flatpak|Serve per i programmi di Flathub qui sotto, solo quelli liberi. Ognuno gira chiuso nella sua gabbia.|flatpak xdg-desktop-portal xdg-desktop-portal-gtk|flatpak|x86_64 aarch64|35
+onlyoffice|ONLYOFFICE|Testi, fogli di calcolo e presentazioni, apre bene i file di Word, Excel e PowerPoint. Arriva da Flathub: il primo programma di Flathub scarica anche una base comune, da 700 MB a 1 GB.|flatpak:org.onlyoffice.desktopeditors|flatpak|x86_64 aarch64|416
+ungoogled-chromium|Ungoogled Chromium|Chromium senza Google, per i siti che vanno solo con Chrome. Arriva da Flathub: il primo programma di Flathub scarica anche una base comune, da 700 MB a 1 GB.|flatpak:io.github.ungoogled_software.ungoogled_chromium|flatpak|x86_64 aarch64|180
