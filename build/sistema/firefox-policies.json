@@ -1,0 +1,22 @@
+{
+	"policies": {
+		"DisableTelemetry": true,
+		"DisableFirefoxStudies": true,
+		"DisablePocket": true,
+		"DisableDefaultBrowserAgent": true,
+		"DontCheckDefaultBrowser": true,
+		"FirefoxHome": {"SponsoredTopSites": false, "SponsoredPocket": false, "Pocket": false, "Locked": false},
+		"FirefoxSuggest": {"SponsoredSuggestions": false, "ImproveSuggest": false, "Locked": false},
+		"SearchEngines": {"Default": "DuckDuckGo", "Remove": ["Google"]},
+		"Permissions": {"Location": {"BlockNewRequests": true, "Locked": true}},
+		"Preferences": {
+			"geo.enabled": {"Value": false, "Status": "locked"},
+			"browser.safebrowsing.malware.enabled": {"Value": false, "Status": "locked"},
+			"browser.safebrowsing.phishing.enabled": {"Value": false, "Status": "locked"},
+			"browser.safebrowsing.downloads.enabled": {"Value": false, "Status": "locked"},
+			"browser.safebrowsing.downloads.remote.enabled": {"Value": false, "Status": "locked"},
+			"browser.safebrowsing.blockedURIs.enabled": {"Value": false, "Status": "locked"},
+			"datareporting.policy.dataSubmissionEnabled": {"Value": false, "Status": "locked"}
+		}
+	}
+}

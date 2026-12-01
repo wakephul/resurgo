@@ -1,0 +1,5 @@
+# gli specchi di alpine da cui resurgo-programmi prende i pacchetti, nell'ordine in cui li prova.
+# tutti di universita' o reti della ricerca, senza scopo di lucro: GARR (Bari), RWTH Aachen, ETH Zurigo
+https://alpinelinux.mirror.garr.it
+https://ftp.halifax.rwth-aachen.de/alpine
+https://alpine.ethz.ch/alpine

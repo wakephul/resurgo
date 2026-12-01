@@ -1,0 +1,19 @@
+#!/sbin/openrc-run
+# i programmi in piu' (resurgo-programmi): lo strato nella partizione dei dati si vede sopra il sistema.
+# gira nel runlevel boot, dopo localmount (lo strato sta in /var) e prima di dbus e del desktop, cosi' i
+# programmi partono gia' con lo strato sotto. se lo strato e' di un'altra versione di resurgo non lo monta
+# e lo rifa' appena c'e' la rete
+
+description="mostra i programmi in piu' sopra il sistema"
+
+depend() {
+	need localmount
+	after mantice
+	before dbus iwd seatd unbound networking resurgo-avvio
+}
+
+start() {
+	ebegin "Resurgo prepara i programmi in più"
+	/usr/sbin/resurgo-programmi avvio
+	eend $?
+}

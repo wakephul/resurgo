@@ -176,14 +176,16 @@ if [ -n "$MANCANO" ]; then echo "librerie mancanti dopo la potatura: $MANCANO" >
 PROVA=${PROVA:-}
 DNS=${DNS:-cifrato}
 
-# il repository locale non esiste sulla macchina installata
+# il repository locale non esiste sulla macchina installata. e sul computer i pacchetti di alpine (per i
+# programmi in piu') arrivano dal primo specchio di resurgo-programmi, di una rete della ricerca, non dalla cdn
 sed -i "\|^$REPO\$|d" "$R/etc/apk/repositories"
+sed -i "s|^$MIRROR/|$(grep -v '^#' "$QUI/sistema/programmi-specchi" | head -n 1)/|" "$R/etc/apk/repositories"
 if ls "$R"/usr/lib/libLLVM* >/dev/null 2>&1; then echo "attenzione: llvm e' finito nell'immagine" >&2; fi
 
 # servizi: link diretti invece di rc-update, cosi' non serve eseguire nulla nella radice
 servizio() { mkdir -p "$R/etc/runlevels/$1"; ln -sf "/etc/init.d/$2" "$R/etc/runlevels/$1/$2"; }
 for s in devfs dmesg udev udev-trigger udev-settle resurgo-dischi; do servizio sysinit $s; done
-for s in root localmount modules sysctl hostname bootmisc syslog networking; do servizio boot $s; done
+for s in root localmount modules sysctl hostname bootmisc syslog networking resurgo-programmi; do servizio boot $s; done
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
 for s in dbus iwd seatd unbound resurgo-spazio resurgo-avvio resurgo-rapporto; do servizio default $s; done
 for s in mount-ro killprocs; do servizio shutdown $s; done
@@ -239,6 +241,22 @@ install -Dm755 "$QUI/sistema/resurgo-installa-disco" "$R/usr/sbin/resurgo-instal
 install -Dm755 "$QUI/sistema/resurgo-dischi.initd" "$R/etc/init.d/resurgo-dischi"
 printf '# la finestra dell installatore chiede tutto al motore\npermit nopass :resurgo cmd /usr/sbin/resurgo-installa-disco\n' > "$LAVORO/doas-installa"
 install -Dm400 "$LAVORO/doas-installa" "$R/etc/doas.d/resurgo-installa.conf"
+# i programmi in piu': lo strumento, il servizio che li mostra all'avvio, il catalogo, gli specchi di alpine,
+# le regole di firefox. le impostazioni lo chiamano con doas, una regola per ogni comando esatto
+install -Dm755 "$QUI/sistema/resurgo-programmi" "$R/usr/sbin/resurgo-programmi"
+install -Dm755 "$QUI/sistema/resurgo-programmi.initd" "$R/etc/init.d/resurgo-programmi"
+install -Dm644 "$QUI/sistema/programmi-catalogo" "$R/usr/share/resurgo/programmi/catalogo"
+install -Dm644 "$QUI/sistema/programmi-specchi" "$R/usr/share/resurgo/programmi/specchi"
+install -Dm644 "$QUI/sistema/firefox-policies.json" "$R/usr/share/resurgo/programmi/firefox-policies.json"
+{
+	echo "# le impostazioni installano e tolgono i programmi del catalogo, uno per regola"
+	for c in consigliati ripara; do echo "permit nopass :resurgo cmd /usr/sbin/resurgo-programmi args $c"; done
+	grep -v '^#' "$QUI/sistema/programmi-catalogo" | cut -d'|' -f1 | while read -r id; do
+		echo "permit nopass :resurgo cmd /usr/sbin/resurgo-programmi args installa $id"
+		echo "permit nopass :resurgo cmd /usr/sbin/resurgo-programmi args togli $id"
+	done
+} > "$LAVORO/doas-programmi"
+install -Dm400 "$LAVORO/doas-programmi" "$R/etc/doas.d/resurgo-programmi.conf"
 
 # configurazione di grub, uguale per tutte le architetture e per i dischi installati (l'installatore la prende
 # da /usr/share/resurgo). grubenv dice quale sistema avviare. un sistema nuovo parte "in prova" con tre tentativi:

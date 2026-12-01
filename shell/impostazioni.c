@@ -6,6 +6,7 @@
  * la prima e' il wi-fi, nella pagina rete: parla con iwd sul bus di sistema (l'utente e' nel gruppo netdev).
  * aspetto: stile (windows o mac) e modo (completo o solo internet), si applicano subito (aspetto.h).
  * questo computer: le regolazioni di mantice, area per area, con un interruttore per spegnerle (via doas).
+ * programmi: quelli in piu' da installare (resurgo-programmi, via doas), con l'avanzamento nella pagina.
  */
 #include <gtk/gtk.h>
 #include <ifaddrs.h>
@@ -741,6 +742,185 @@ static GtkWidget *condividi(void) {
 	return p;
 }
 
+/* ---- programmi in piu' ----
+ * l'elenco lo da' resurgo-programmi elenco (righe separate da tab, vedi build/sistema/resurgo-programmi).
+ * installa e togli passano da doas, con una regola per ogni comando esatto; l'avanzamento arriva in righe
+ * PASSO/PERCENTO/FATTO/ERRORE, come per l'installatore */
+#define PROGRAMMI "/usr/sbin/resurgo-programmi"
+static GtkWidget *prog_righe, *prog_stato, *prog_passo, *prog_barra, *prog_esito;
+static gboolean prog_al_lavoro;
+static void programmi_riempi(void);
+
+static void prog_riga_letta(GObject *o, GAsyncResult *r, gpointer d) {
+	GSubprocess *p = d;
+	char *l = g_data_input_stream_read_line_finish_utf8(G_DATA_INPUT_STREAM(o), r, NULL, NULL);
+	if (!l) {
+		g_object_unref(o);
+		g_object_unref(p);
+		prog_al_lavoro = FALSE;
+		gtk_widget_hide(prog_passo);
+		gtk_widget_hide(prog_barra);
+		programmi_riempi();
+		return;
+	}
+	int a, b, n = 0;
+	if (sscanf(l, "PASSO %d %d %n", &a, &b, &n) == 2 && n) {
+		gtk_label_set_text(GTK_LABEL(prog_passo), l + n);
+	} else if (sscanf(l, "PERCENTO %d", &a) == 1) {
+		gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_barra), CLAMP(a, 0, 100) / 100.0);
+	} else if (g_str_has_prefix(l, "FATTO ") || g_str_has_prefix(l, "ERRORE ")) {
+		gtk_label_set_text(GTK_LABEL(prog_esito), strchr(l, ' ') + 1);
+		gtk_widget_show(prog_esito);
+	}
+	g_free(l);
+	g_data_input_stream_read_line_async(G_DATA_INPUT_STREAM(o), G_PRIORITY_DEFAULT, NULL, prog_riga_letta, p);
+}
+
+/* comando: installa, togli, consigliati, ripara. id solo con installa e togli */
+static void prog_esegui(const char *comando, const char *id) {
+	if (prog_al_lavoro) return;
+	const char *argv[] = {"doas", "-n", PROGRAMMI, comando, id, NULL};
+	GSubprocess *p = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
+	if (!p) {
+		gtk_label_set_text(GTK_LABEL(prog_esito), "Non riesco a far partire l'installazione.");
+		gtk_widget_show(prog_esito);
+		return;
+	}
+	prog_al_lavoro = TRUE;
+	gtk_widget_hide(prog_esito);
+	gtk_label_set_text(GTK_LABEL(prog_passo), "Comincio");
+	gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_barra), 0);
+	gtk_widget_show(prog_passo);
+	gtk_widget_show(prog_barra);
+	/* niente clic su altri pulsanti mentre lavora */
+	gtk_widget_set_sensitive(prog_righe, FALSE);
+	GDataInputStream *in = g_data_input_stream_new(g_subprocess_get_stdout_pipe(p));
+	g_data_input_stream_read_line_async(in, G_PRIORITY_DEFAULT, NULL, prog_riga_letta, p);
+}
+
+static void prog_clic(GtkButton *b, gpointer dati) {
+	(void)dati;
+	const char *id = g_object_get_data(G_OBJECT(b), "id"), *cosa = g_object_get_data(G_OBJECT(b), "cosa");
+	/* un programma per computer piu' potenti: prima lo si dice */
+	if (g_object_get_data(G_OBJECT(b), "pesante")) {
+		GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(finestra), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+			"Su questo computer %s può essere lento.", (char *)g_object_get_data(G_OBJECT(b), "nome"));
+		gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "Lo puoi installare lo stesso, e toglierlo se non ti va.");
+		gtk_dialog_add_buttons(GTK_DIALOG(d), "Annulla", GTK_RESPONSE_CANCEL, "Installa lo stesso", GTK_RESPONSE_OK, NULL);
+		int r = gtk_dialog_run(GTK_DIALOG(d));
+		gtk_widget_destroy(d);
+		if (r != GTK_RESPONSE_OK) return;
+	}
+	prog_esegui(cosa, id);
+}
+
+static GtkWidget *prog_etichetta(const char *t, const char *classe) {
+	GtkWidget *l = gtk_label_new(t);
+	gtk_label_set_xalign(GTK_LABEL(l), 0);
+	gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
+	gtk_label_set_max_width_chars(GTK_LABEL(l), 60);
+	if (classe) gtk_style_context_add_class(gtk_widget_get_style_context(l), classe);
+	return l;
+}
+
+/* l'elenco si rifa' da capo, all'apertura e dopo ogni installazione */
+static void programmi_riempi(void) {
+	GList *figli = gtk_container_get_children(GTK_CONTAINER(prog_righe));
+	for (GList *f = figli; f; f = f->next) gtk_widget_destroy(f->data);
+	g_list_free(figli);
+	gtk_widget_set_sensitive(prog_righe, TRUE);
+	char *uscita = esegui(PROGRAMMI " elenco");
+	char **righe = g_strsplit(uscita ? uscita : "", "\n", -1);
+	GtkWidget *adatti = gtk_list_box_new(), *pesanti = gtk_list_box_new();
+	GString *consigliati = g_string_new("");
+	int da_consigliare = 0;
+	const char *stato = "";
+	for (int k = 0; righe[k]; k++) {
+		char **c = g_strsplit(righe[k], "\t", -1);
+		if (g_strv_length(c) >= 2 && !strcmp(c[0], "STATO")) {
+			stato = !strcmp(c[1], "vivo") ? "Resurgo non è installato su questo computer: i programmi che aggiungi spariscono quando lo spegni."
+				: !strcmp(c[1], "da-rifare") ? "Dopo l'aggiornamento di Resurgo i programmi in più vanno rimessi. Lo faccio da solo appena c'è la rete."
+				: "";
+		}
+		/* PROGRAMMA id nome descrizione MB installato adatto consigliato */
+		if (g_strv_length(c) == 8 && !strcmp(c[0], "PROGRAMMA")) {
+			gboolean installato = !strcmp(c[5], "si"), adatto = !strcmp(c[6], "si");
+			if (!strcmp(c[7], "si") && !installato) {
+				g_string_append_printf(consigliati, "%s%s", consigliati->len ? " e " : "", c[2]);
+				da_consigliare++;
+			}
+			GtkWidget *r = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
+			gtk_container_set_border_width(GTK_CONTAINER(r), 6);
+			GtkWidget *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+			char *misura = g_strdup_printf("%s Circa %s MB%s", c[3], c[4], installato ? ", installato." : ".");
+			gtk_box_pack_start(GTK_BOX(testi), prog_etichetta(c[2], NULL), FALSE, FALSE, 0);
+			gtk_box_pack_start(GTK_BOX(testi), prog_etichetta(misura, "nota"), FALSE, FALSE, 0);
+			g_free(misura);
+			GtkWidget *b = gtk_button_new_with_label(installato ? "Togli" : "Installa");
+			g_object_set_data_full(G_OBJECT(b), "id", g_strdup(c[1]), g_free);
+			g_object_set_data_full(G_OBJECT(b), "nome", g_strdup(c[2]), g_free);
+			g_object_set_data(G_OBJECT(b), "cosa", installato ? "togli" : "installa");
+			if (!installato && !adatto) g_object_set_data(G_OBJECT(b), "pesante", GINT_TO_POINTER(1));
+			g_signal_connect(b, "clicked", G_CALLBACK(prog_clic), NULL);
+			gtk_widget_set_valign(b, GTK_ALIGN_CENTER);
+			gtk_box_pack_start(GTK_BOX(r), testi, TRUE, TRUE, 0);
+			gtk_box_pack_end(GTK_BOX(r), b, FALSE, FALSE, 0);
+			gtk_list_box_insert(GTK_LIST_BOX(adatto ? adatti : pesanti), r, -1);
+		}
+		g_strfreev(c);
+	}
+	gtk_label_set_text(GTK_LABEL(prog_stato), stato);
+	gtk_widget_set_visible(prog_stato, *stato);
+	if (da_consigliare) {
+		char *t = g_strdup_printf("Installa quelli consigliati: %s", consigliati->str);
+		GtkWidget *b = gtk_button_new_with_label(t);
+		g_free(t);
+		g_object_set_data(G_OBJECT(b), "cosa", "consigliati");
+		g_signal_connect(b, "clicked", G_CALLBACK(prog_clic), NULL);
+		gtk_widget_set_halign(b, GTK_ALIGN_START);
+		gtk_box_pack_start(GTK_BOX(prog_righe), b, FALSE, FALSE, 0);
+	}
+	if (strstr(stato, "aggiornamento")) {
+		GtkWidget *b = gtk_button_new_with_label("Rimettili adesso");
+		g_object_set_data(G_OBJECT(b), "cosa", "ripara");
+		g_signal_connect(b, "clicked", G_CALLBACK(prog_clic), NULL);
+		gtk_widget_set_halign(b, GTK_ALIGN_START);
+		gtk_box_pack_start(GTK_BOX(prog_righe), b, FALSE, FALSE, 0);
+	}
+	for (GtkWidget **l = (GtkWidget *[]){adatti, pesanti, NULL}; *l; l++) {
+		gtk_list_box_set_selection_mode(GTK_LIST_BOX(*l), GTK_SELECTION_NONE);
+		if (!gtk_list_box_get_row_at_index(GTK_LIST_BOX(*l), 0)) { gtk_widget_destroy(*l); continue; }
+		if (*l == pesanti) {
+			GtkWidget *t = prog_etichetta("Per computer più potenti", "sottotitolo");
+			gtk_widget_set_margin_top(t, 12);
+			gtk_box_pack_start(GTK_BOX(prog_righe), t, FALSE, FALSE, 0);
+		}
+		gtk_box_pack_start(GTK_BOX(prog_righe), *l, FALSE, FALSE, 0);
+	}
+	if (!uscita) gtk_box_pack_start(GTK_BOX(prog_righe), prog_etichetta("Non riesco a leggere l'elenco dei programmi.", "pericolo"), FALSE, FALSE, 0);
+	g_string_free(consigliati, TRUE);
+	g_strfreev(righe);
+	g_free(uscita);
+	gtk_widget_show_all(prog_righe);
+}
+
+static GtkWidget *programmi(void) {
+	GtkWidget *g, *p = nuova_pagina("Programmi", &g);
+	GtkWidget *scatola = g_object_get_data(G_OBJECT(p), "scatola");
+	testo(p, "Programmi in più, da scaricare. Arrivano da Alpine Linux, firmati, e finiscono nel menu.");
+	prog_stato = prog_etichetta("", NULL);
+	prog_passo = prog_etichetta("", NULL);
+	prog_barra = gtk_progress_bar_new();
+	prog_esito = prog_etichetta("", NULL);
+	prog_righe = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	for (GtkWidget **w = (GtkWidget *[]){prog_stato, prog_passo, prog_barra, prog_esito, prog_righe, NULL}; *w; w++)
+		gtk_box_pack_start(GTK_BOX(scatola), *w, FALSE, FALSE, 0);
+	for (GtkWidget **w = (GtkWidget *[]){prog_stato, prog_passo, prog_barra, prog_esito, NULL}; *w; w++)
+		gtk_widget_set_no_show_all(*w, TRUE);
+	programmi_riempi();
+	return p;
+}
+
 static GtkWidget *informazioni(void) {
 	GtkWidget *g, *p = nuova_pagina("Informazioni", &g);
 	testo(p, "Resurgo è un sistema operativo libero per far tornare utilizzabili i computer vecchi. "
@@ -763,6 +943,7 @@ int main(int argc, char **argv) {
 	gtk_stack_add_titled(GTK_STACK(pile), aspetto(), "aspetto", "Aspetto");
 	gtk_stack_add_titled(GTK_STACK(pile), rete(), "rete", "Rete");
 	gtk_stack_add_titled(GTK_STACK(pile), privacy(), "privacy", "Privacy");
+	gtk_stack_add_titled(GTK_STACK(pile), programmi(), "programmi", "Programmi");
 	gtk_stack_add_titled(GTK_STACK(pile), aggiornamenti(), "aggiornamenti", "Aggiornamenti");
 	gtk_stack_add_titled(GTK_STACK(pile), schermo(), "schermo", "Schermo");
 	gtk_stack_add_titled(GTK_STACK(pile), condividi(), "condividi", "Altri computer");

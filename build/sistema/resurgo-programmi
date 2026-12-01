@@ -1,0 +1,419 @@
+#!/bin/sh
+# i programmi in piu': si installano su questo computer dai repository firmati di alpine (apk controlla le firme
+# con /etc/apk/keys), in uno strato scrivibile nella partizione dei dati, e si vedono sopra il sistema.
+#   resurgo-programmi elenco             il catalogo, una riga per programma (anche senza amministratore)
+#   resurgo-programmi installa ID        righe PASSO/PERCENTO/FATTO/ERRORE, come resurgo-installa-disco
+#   resurgo-programmi togli ID
+#   resurgo-programmi consigliati        KeePassXC e i documenti adatti a questo computer
+#   resurgo-programmi ripara             rifa' lo strato da capo, con i programmi scelti
+#   resurgo-programmi avvio              (dal servizio all'avvio) mostra lo strato, o lo segna da rifare
+#   resurgo-programmi rifai              (dal servizio) aspetta la rete e rifa' lo strato, con l'avviso nel pannello
+#
+# come funziona sul sistema installato:
+#   - apk lavora in una radice provvisoria: un overlay con sotto il sistema in sola lettura e sopra lo strato
+#     (upperdir). apk vede il registro del sistema e aggiunge solo quello che manca. i pacchetti nostri (mesa,
+#     favilla, mantice, resurgo-shell) e il kernel col firmware sono fissati alla loro versione: se un programma
+#     ne chiede un'altra, apk si ferma e non si installa niente. gli altri pacchetti del sistema restano tutti
+#     (senza, keepassxc toglierebbe gnome-keyring, perche' fa anche lui da portachiavi), ma apk li aggiorna se un
+#     programma lo chiede: la versione nuova sta nello strato e vale per tutto il sistema, fino al prossimo
+#     aggiornamento di resurgo
+#   - lo strato si vede con overlay in sola lettura su /usr, /etc, /lib, /bin, /sbin, quelle che servono,
+#     sopra il sistema. all'avvio lo fa il servizio resurgo-programmi; dopo un'installazione si monta un
+#     overlay nuovo sopra quello vecchio: i programmi aperti continuano con quello vecchio
+#   - lo strato ricorda per quale versione di resurgo e' fatto. dopo un aggiornamento A/B non si monta (le
+#     librerie vecchie nasconderebbero quelle nuove): si rifa' appena c'e' la rete. intanto i programmi in piu'
+#     mancano, ma niente e' rotto
+# partito da un file o dalla rete (resurgo.vivo=) la radice e' gia' scrivibile, in memoria: apk installa li',
+# e allo spegnimento si perde tutto.
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 022
+
+CATALOGO=/usr/share/resurgo/programmi/catalogo
+SPECCHI=/usr/share/resurgo/programmi/specchi
+CASA=/var/lib/resurgo/programmi
+SCELTI=$CASA/scelti
+RUN=/run/resurgo-programmi
+AVVISO=$RUN/avviso
+REGISTRO=/var/log/resurgo-programmi.log
+CARTELLE="usr etc lib bin sbin"
+# i pacchetti che apk non deve mai cambiare: i nostri (repository di resurgo) e il kernel con il firmware
+FISSI="mesa favilla mantice resurgo-shell linux-lts linux-virt linux-firmware"
+# i pacchetti del sistema che un programma puo' sostituire: icu-data-full (keepassxc, libreoffice) contiene
+# tutto icu-data-en e non possono stare insieme
+SOSTITUIBILI="icu-data-en"
+# librerie che costruisci.sh cancella dall'immagine (le codifiche video) ma che restano nel registro di apk:
+# se un programma nuovo le usa, apk fix le rimette nello strato. libreria:pacchetto
+CANCELLATE="libx265:x265-libs libSvtAv1Enc:libSvtAv1Enc libopenh264:openh264 libfdk-aac:fdk-aac libsrt:libsrt
+libsrtp2:libsrtp libspandsp:spandsp libdirectfb:directfb"
+ARCH=$(cat /etc/apk/arch)
+RAMO=v$(cut -d. -f1,2 /etc/alpine-release)
+SISTEMA=$(cat /etc/resurgo-versione)
+if grep -q resurgo.vivo= /proc/cmdline; then
+	VIVO=1; PURO=/media/root-ro; RADICE=/
+else
+	VIVO=0; PURO=$RUN/sistema; RADICE=$RUN/radice
+fi
+STRATO=$CASA/strato; LAVORO=$CASA/lavoro
+
+errore() { echo "ERRORE $*"; exit 1; }
+# niente rete: chi aspetta la rete (rifai) riprova piu' tardi
+senza_rete() { echo "ERRORE $*"; exit 2; }
+registra() { echo "$(date '+%F %T') $*" >> "$REGISTRO"; logger -t resurgo "programmi: $*" 2>/dev/null || true; }
+
+# --- il catalogo
+
+# la riga di un programma per questo computer (con l'architettura giusta), o niente
+voce() { awk -F'|' -v id="$1" -v a="$ARCH" '!/^#/ && $1 == id && (" " $6 " ") ~ (" " a " ")' "$CATALOGO"; }
+campo() { voce "$1" | cut -d'|' -f"$2"; }
+# solo lettere minuscole, cifre e trattini, e solo quelli del catalogo: quello che arriva a apk viene dal catalogo
+valido() { case $1 in ""|*[!a-z0-9-]*) return 1 ;; esac; [ -n "$(voce "$1")" ]; }
+installato() { grep -qx "$1" "$SCELTI" 2>/dev/null; }
+fascia() { f=$(sed -n 's/^fascia=//p' /run/mantice/fascia 2>/dev/null); echo "${f:-normale}"; }
+livello() { case $1 in leggero) echo 1 ;; completo) echo 3 ;; *) echo 2 ;; esac; }
+# quelli consigliati: le password e i documenti adatti alla fascia
+consigliati_id() { if [ "$(fascia)" = leggero ]; then echo keepassxc abiword-gnumeric; else echo keepassxc libreoffice; fi; }
+pacchetti_di() { for i in "$@"; do campo "$i" 4; done | tr ' ' '\n' | sort -u; }
+
+elenco() {
+	if [ "$VIVO" = 1 ]; then s=vivo; elif [ -e "$CASA/da-rifare" ]; then s=da-rifare; else s=pronto; fi
+	printf 'STATO\t%s\t%s\n' "$s" "$(fascia)"
+	l=$(livello "$(fascia)"); c=" $(consigliati_id) "
+	grep -v '^#' "$CATALOGO" | while IFS='|' read -r id nome desc _ minima archi mb; do
+		case " $archi " in *" $ARCH "*) ;; *) continue ;; esac
+		i=no; installato "$id" && i=si
+		a=si; [ "$(livello "$minima")" -gt "$l" ] && a=no
+		k=no; case $c in *" $id "*) k=si ;; esac
+		printf 'PROGRAMMA\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$nome" "$desc" "$mb" "$i" "$a" "$k"
+	done
+}
+
+# --- avanzamento, come resurgo-installa-disco
+I=0; N=1
+passo() { I=$((I + 1)); echo "PASSO $I $N $1"; percento 0; }
+percento() { echo "PERCENTO $(( ((I - 1) * 100 + $1) / N ))"; }
+
+# --- la radice dove lavora apk
+
+montato() { awk -v m="/$1" '$2 == m && $3 == "overlay" {t = 1} END {exit !t}' /proc/mounts; }
+
+# il sistema senza lo strato: / montato un'altra volta, senza gli overlay che ci stanno sopra
+puro() {
+	[ "$VIVO" = 1 ] && return 0
+	mountpoint -q "$PURO" && return 0
+	mkdir -p "$PURO" && mount --bind / "$PURO"
+}
+
+prepara() { # cartella dello strato
+	# dal vivo la radice e' un overlay in memoria, ma fstab la rimonta in sola lettura: si apre per apk
+	if [ "$VIVO" = 1 ]; then
+		mount -o remount,rw / || errore "Non riesco a preparare il sistema."
+		trap smonta EXIT
+		return 0
+	fi
+	STRATO=$1
+	mkdir -p "$STRATO" "$RADICE"
+	rm -rf "$LAVORO" && mkdir -p "$LAVORO"
+	puro || errore "Non riesco a preparare il sistema."
+	mount -t overlay programmi-lavoro -o "lowerdir=$PURO,upperdir=$STRATO,workdir=$LAVORO" "$RADICE" \
+		|| errore "Non riesco a preparare il sistema."
+	mount --bind /dev "$RADICE/dev" && mount --bind /proc "$RADICE/proc" && mount -t tmpfs tmpfs "$RADICE/tmp" \
+		|| { smonta; errore "Non riesco a preparare il sistema."; }
+	trap smonta EXIT
+}
+
+smonta() {
+	# dal vivo la radice resta scrivibile: pulisci ci scrive ancora, ed e' comunque in memoria
+	[ "$VIVO" = 1 ] && { trap - EXIT; return 0; }
+	for m in tmp proc dev; do mountpoint -q "$RADICE/$m" && umount "$RADICE/$m"; done
+	mountpoint -q "$RADICE" && umount "$RADICE"
+	trap - EXIT
+}
+
+# il primo specchio di alpine che risponde (la lista e' in /usr/share/resurgo/programmi/specchi)
+specchio() {
+	for m in $(grep -v '^#' "$SPECCHI"); do
+		if apk --root "$RADICE" --no-interactive --cache-dir /var/cache/apk --repositories-file /dev/null \
+			-X "$m/$RAMO/main" -X "$m/$RAMO/community" update >> "$REGISTRO" 2>&1; then
+			SPECCHIO=$m; registra "specchio $m"; return 0
+		fi
+	done
+	return 1
+}
+
+# i pacchetti del sistema per il world di apk: i FISSI con la loro versione, gli altri col nome, tranne i
+# SOSTITUIBILI
+sistema() {
+	awk -F: -v fissi=" $FISSI " -v via=" $SOSTITUIBILI " '
+		function scrivi() { if (p == "" || index(via, " " p " ")) return; print index(fissi, " " o " ") ? p "=" v : p }
+		/^P:/ {p = $2} /^V:/ {v = $2} /^o:/ {o = $2} /^$/ {scrivi(); p = ""} END {scrivi()}' "$PURO/lib/apk/db/installed"
+}
+
+# apk add, del o fix nella radice. l'avanzamento di apk (--progress-fd: "fatti/totale") diventa PERCENTO
+apk_fai() {
+	azione=$1; shift
+	[ "$azione" = add ] && set -- $(sistema) "$@"
+	echo 1 > "$RUN/esito"
+	{ apk --root "$RADICE" --no-interactive --cache-dir /var/cache/apk --repositories-file /dev/null \
+		-X "$SPECCHIO/$RAMO/main" -X "$SPECCHIO/$RAMO/community" --progress-fd 3 "$azione" "$@" \
+		3>&1 >> "$REGISTRO" 2>&1; echo $? > "$RUN/esito"; } | {
+		ultimo=-1
+		while read -r f _; do
+			fatti=${f%/*}; totale=${f#*/}
+			case "$fatti$totale" in ""|*[!0-9]*) continue ;; esac
+			[ "$totale" -gt 0 ] || continue
+			p=$((fatti * 100 / totale)); [ "$p" -gt 99 ] && p=99
+			t=$(( ((I - 1) * 100 + p) / N ))
+			[ "$t" != "$ultimo" ] && { echo "PERCENTO $t"; ultimo=$t; }
+		done
+	}
+	[ "$(cat "$RUN/esito")" = 0 ]
+}
+
+# le librerie CANCELLATE che i programmi nuovi usano: apk fix le rimette (nello strato). chi le usa lo dice il
+# registro di apk: le dipendenze (so:libx265.so.215) dei pacchetti che il sistema non ha
+rimetti_cancellate() {
+	[ "$VIVO" = 1 ] && db=/lib/apk/db/installed || db=$STRATO/lib/apk/db/installed
+	dip=$(awk -F: 'NR == FNR {if (/^P:/) c[$2] = 1; next} /^P:/ {p = $2} /^D:/ && !(p in c) {print substr($0, 3)}' \
+		"$PURO/lib/apk/db/installed" "$db" | tr ' ' '\n' | grep '^so:')
+	fix=""
+	for c in $CANCELLATE; do
+		echo "$dip" | grep -q "^so:${c%%:*}[-.0-9]*[.]so" && fix="$fix ${c#*:}"
+	done
+	[ -z "$fix" ] && return 0
+	registra "rimetto$fix"
+	# senza avanzamento: la barra non deve tornare indietro
+	apk_fai fix $fix > /dev/null
+}
+
+# dopo apk, a radice smontata: via quello che non deve stare nello strato
+pulisci() { # strato
+	if [ "$VIVO" = 1 ]; then
+		rm -rf /var/cache/apk
+		for d in /usr/lib/firefox*; do
+			[ -d "$d/distribution" ] && cp /usr/share/resurgo/programmi/firefox-policies.json "$d/distribution/policies.json"
+		done
+		return 0
+	fi
+	S=$1
+	rm -rf "$S/var" "$S/tmp" "$S/run" "$S/dev" "$S/proc" "$S/sys" "$S/root" "$S/home"
+	# solo l'italiano, come nel sistema
+	[ -d "$S/usr/share/locale" ] && find "$S/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it -exec rm -rf {} +
+	# firefox: le regole senza google (ricerca, safe browsing, posizione, telemetria)
+	for d in "$S"/usr/lib/firefox*; do
+		[ -d "$d/distribution" ] && cp /usr/share/resurgo/programmi/firefox-policies.json "$d/distribution/policies.json"
+	done
+	# file e collegamenti uguali a quelli del sistema (i trigger di apk, come i collegamenti di busybox, li
+	# riscrivono): nello strato non servono, e dopo un aggiornamento nasconderebbero quelli nuovi
+	find "$S" ! -type d ! -type c | while read -r f; do
+		p=$PURO${f#"$S"}
+		if [ -L "$f" ]; then
+			[ -L "$p" ] && [ "$(readlink "$f")" = "$(readlink "$p")" ] && rm -f "$f"
+		elif [ -f "$p" ] && [ ! -L "$p" ] && cmp -s "$f" "$p"; then
+			rm -f "$f"
+		fi
+	done
+}
+
+# lo strato sopra il sistema: un overlay in sola lettura per ogni cartella in cui lo strato ha qualcosa.
+# se ce n'e' gia' uno, quello nuovo gli va sopra (le cose tolte devono sparire anche li')
+attiva() {
+	[ "$VIVO" = 1 ] && return 0
+	puro || return 1
+	ok=0
+	for d in $CARTELLE; do
+		[ -d "$STRATO/$d" ] || continue
+		# il registro di apk da solo non conta
+		if [ -z "$(find "$STRATO/$d" ! -type d ! -path "$STRATO/lib/apk/*" ! -path "$STRATO/etc/apk/*" | head -n 1)" ]; then
+			montato "$d" || continue
+		fi
+		mount -t overlay "programmi-$d" -o "ro,lowerdir=$STRATO/$d:$PURO/$d" "/$d" || ok=1
+	done
+	return $ok
+}
+
+# i menu si rifanno: il pannello riparte da capo (SIGHUP) e legge i programmi nuovi
+avvisa_pannello() { pkill -HUP -x resurgo-pannello 2>/dev/null || true; }
+
+blocca() {
+	[ "$(id -u)" = 0 ] || errore "Serve l'amministratore."
+	mkdir -p "$RUN" "$CASA"
+	chmod 755 "$RUN"
+	exec 9> "$RUN/blocco"
+	flock -n 9 || errore "Sto già installando un altro programma: aspetta che finisca."
+}
+
+spazio_libero() { df -Pm "$([ "$VIVO" = 1 ] && echo / || echo /var)" | awk 'NR == 2 {print $4}'; }
+
+# "KeePassXC", "KeePassXC e LibreOffice", "KeePassXC, AbiWord e Gnumeric"
+nomi() { for i in "$@"; do campo "$i" 2; done | awk '{t = t (NR > 1 ? ", " : "") $0}
+	END {if (!index(t, " e ")) sub(/, [^,]*$/, " e &", t); sub(/ e , /, " e ", t); print t}'; }
+
+finale() { # messaggio
+	if [ "$VIVO" = 1 ]; then
+		echo "FATTO $1 Resurgo non è installato su questo computer: quando lo spegni, i programmi aggiunti spariscono."
+	else
+		echo "FATTO $1"
+	fi
+}
+
+# --- installa e togli
+
+installa() { # id...
+	blocca
+	nuovi=""
+	for i in "$@"; do valido "$i" || errore "Questo programma non c'è."; installato "$i" || nuovi="$nuovi $i"; done
+	[ -n "$nuovi" ] || { echo "PERCENTO 100"; finale "È già installato."; exit 0; }
+	set -- $nuovi
+	# lo strato e' da rifare (aggiornamento appena fatto): si rifa' con dentro anche questi
+	if [ "$VIVO" = 0 ] && [ -e "$CASA/da-rifare" ]; then
+		for i in "$@"; do echo "$i" >> "$SCELTI"; done
+		exec 9>&-
+		exec "$0" ripara
+	fi
+	mb=0; for i in "$@"; do mb=$((mb + $(campo "$i" 7))); done
+	[ "$(spazio_libero)" -gt $((mb + mb / 2 + 100)) ] || errore "Non c'è abbastanza spazio: servono circa $((mb + mb / 2 + 100)) MB liberi."
+	N=3
+	passo "Cerco i programmi in rete"
+	prepara "$CASA/strato"
+	touch "$CASA/in-corso"
+	specchio || { smonta; rm -f "$CASA/in-corso"; senza_rete "Non riesco a raggiungere i programmi in rete. Controlla di essere collegato."; }
+	passo "Scarico e installo $(nomi "$@")"
+	registra "installa $*"
+	t0=$(date +%s)
+	prima=$(cksum < "$STRATO/lib/apk/db/installed" 2>/dev/null)
+	if ! apk_fai add $(pacchetti_di "$@") || ! rimetti_cancellate; then
+		smonta; pulisci "$STRATO"; rm -f "$CASA/in-corso"
+		# se apk si e' fermato a meta' (la rete e' caduta mentre scaricava), lo strato va rifatto da capo
+		[ "$VIVO" = 0 ] && [ "$(cksum < "$STRATO/lib/apk/db/installed" 2>/dev/null)" != "$prima" ] && touch "$CASA/da-rifare"
+		registra "installa $* non riuscita"
+		errore "Non sono riuscito a installarlo. Riprova più tardi."
+	fi
+	smonta
+	passo "Lo metto nel menu"
+	pulisci "$STRATO"
+	for i in "$@"; do echo "$i" >> "$SCELTI"; done
+	echo "$SISTEMA" > "$CASA/versione"
+	rm -f "$CASA/in-corso"
+	attiva || registra "overlay non montato"
+	avvisa_pannello
+	registra "installati $* in $(( $(date +%s) - t0 )) s, strato $(du -sm "$STRATO" 2>/dev/null | cut -f1) MB"
+	echo "PERCENTO 100"
+	n=$(nomi "$@")
+	case $n in *" e "*) finale "$n sono installati. Li trovi nel menu." ;; *) finale "$n è installato. Lo trovi nel menu." ;; esac
+}
+
+togli() { # id
+	blocca
+	valido "$1" || errore "Questo programma non c'è."
+	installato "$1" || { echo "PERCENTO 100"; finale "Non era installato."; exit 0; }
+	resto=$(grep -vx "$1" "$SCELTI")
+	# i pacchetti solo suoi: quelli che servono anche a un altro programma restano
+	via=$(pacchetti_di "$1" | while read -r p; do pacchetti_di $resto | grep -qx "$p" || echo "$p"; done)
+	if [ "$VIVO" = 0 ] && [ -e "$CASA/da-rifare" ]; then
+		printf '%s\n' $resto > "$SCELTI"
+		exec 9>&-
+		exec "$0" ripara
+	fi
+	N=2
+	passo "Tolgo $(nomi "$1")"
+	prepara "$CASA/strato"
+	touch "$CASA/in-corso"
+	SPECCHIO=$(grep -v '^#' "$SPECCHI" | head -n 1)
+	if [ -n "$via" ] && ! apk_fai del $via; then
+		smonta; rm -f "$CASA/in-corso"
+		errore "Non sono riuscito a toglierlo."
+	fi
+	smonta
+	passo "Rifaccio il menu"
+	pulisci "$STRATO"
+	printf '%s\n' $resto > "$SCELTI"
+	rm -f "$CASA/in-corso"
+	attiva || registra "overlay non montato"
+	avvisa_pannello
+	registra "tolto $1"
+	echo "PERCENTO 100"
+	n=$(nomi "$1")
+	case $n in *" e "*) finale "$n sono stati tolti." ;; *) finale "$n è stato tolto." ;; esac
+}
+
+# lo strato da capo, contro il sistema di adesso: in una cartella nuova, che prende il posto della vecchia
+# solo quando e' finito. se va male lo strato vecchio resta (ma non montato, se e' di un'altra versione)
+ripara() {
+	blocca
+	[ "$VIVO" = 0 ] || errore "Resurgo non è installato su questo computer: non c'è niente da riparare."
+	scelti=""
+	for i in $(cat "$SCELTI" 2>/dev/null); do valido "$i" && scelti="$scelti $i"; done
+	N=3
+	passo "Cerco i programmi in rete"
+	rm -rf "$CASA/strato.nuovo"
+	prepara "$CASA/strato.nuovo"
+	specchio || { smonta; rm -rf "$CASA/strato.nuovo"; senza_rete "Non riesco a raggiungere i programmi in rete. Controlla di essere collegato."; }
+	passo "Rimetto i programmi in più"
+	registra "ripara:$scelti (sistema $SISTEMA)"
+	t0=$(date +%s)
+	if [ -n "$scelti" ] && { ! apk_fai add $(pacchetti_di $scelti) || ! rimetti_cancellate; }; then
+		smonta; rm -rf "$CASA/strato.nuovo"
+		registra "ripara non riuscita"
+		errore "Non sono riuscito a rimettere i programmi. Riprova più tardi."
+	fi
+	smonta
+	passo "Li metto nel menu"
+	pulisci "$CASA/strato.nuovo"
+	rm -rf "$CASA/strato.vecchio"
+	[ -d "$CASA/strato" ] && mv "$CASA/strato" "$CASA/strato.vecchio"
+	mv "$CASA/strato.nuovo" "$CASA/strato"
+	STRATO=$CASA/strato
+	printf '%s\n' $scelti > "$SCELTI"
+	echo "$SISTEMA" > "$CASA/versione"
+	rm -f "$CASA/da-rifare" "$CASA/in-corso"
+	attiva || registra "overlay non montato"
+	rm -rf "$CASA/strato.vecchio"
+	avvisa_pannello
+	registra "ripara fatta in $(( $(date +%s) - t0 )) s, strato $(du -sm "$STRATO" 2>/dev/null | cut -f1) MB"
+	echo "PERCENTO 100"
+	finale "I programmi in più sono di nuovo a posto."
+}
+
+# all'avvio, dal servizio (dopo localmount, prima di dbus e del desktop)
+avvio() {
+	[ "$(id -u)" = 0 ] || return 1
+	[ "$VIVO" = 1 ] && return 0
+	[ -s "$SCELTI" ] || return 0
+	mkdir -p "$RUN" && chmod 755 "$RUN"
+	# fatto per un'altra versione del sistema, o rimasto a meta' (corrente staccata durante un'installazione)
+	if [ "$(cat "$CASA/versione" 2>/dev/null)" != "$SISTEMA" ] || [ -e "$CASA/in-corso" ]; then
+		touch "$CASA/da-rifare"
+		registra "strato per la versione $(cat "$CASA/versione" 2>/dev/null), sistema $SISTEMA: da rifare"
+	fi
+	if [ -e "$CASA/da-rifare" ]; then
+		( "$0" rifai > /dev/null 2>&1 & )
+		return 0
+	fi
+	attiva
+}
+
+rifai() {
+	mkdir -p "$RUN" && chmod 755 "$RUN"
+	echo "in-corso Sto rimettendo i programmi in più per la nuova versione di Resurgo." > "$AVVISO"
+	chmod 644 "$AVVISO"
+	sleep 20
+	while :; do
+		"$0" ripara > "$RUN/ripara.log" 2>&1; r=$?
+		[ "$r" = 2 ] || break
+		sleep 30
+	done
+	if [ "$r" = 0 ]; then echo "fatto I programmi in più sono di nuovo pronti." > "$AVVISO"
+	else echo "errore Non sono riuscito a rimettere i programmi in più. Riprova da Impostazioni, Programmi." > "$AVVISO"; fi
+}
+
+case ${1:-} in
+	elenco) elenco ;;
+	installa) [ $# = 2 ] || errore "uso: resurgo-programmi installa ID"; installa "$2" ;;
+	consigliati) installa $(consigliati_id) ;;
+	togli) [ $# = 2 ] || errore "uso: resurgo-programmi togli ID"; togli "$2" ;;
+	ripara) ripara ;;
+	avvio) avvio ;;
+	rifai) rifai ;;
+	*) echo "uso: resurgo-programmi elenco | installa ID | togli ID | consigliati | ripara" >&2; exit 1 ;;
+esac

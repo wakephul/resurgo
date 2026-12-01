@@ -20,13 +20,15 @@
 #include <arpa/inet.h>
 #include <string.h>
 #include <unistd.h>
+#include <time.h>
+#include <glib/gstdio.h>
 #include "finestre-protocollo.h"
 #include "dal-vivo.h"
 #include "aspetto.h"
 
 static gboolean mac, web;
 static char **argomenti;
-static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria, *batteria_icona, *batteria_testo;
+static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria, *batteria_icona, *batteria_testo, *programmi;
 static GtkWidget *compiti, *dock, *attivo; /* windows: le finestre; mac: il dock e il nome del programma attivo */
 
 /* i programmi che non vanno nel menu: le varianti di foot (c'e' gia' "Terminale"), pcmanfm col suo nome
@@ -354,6 +356,16 @@ static gboolean aggiorna(gpointer dati) {
 	}
 	if (d) g_dir_close(d);
 	gtk_widget_set_visible(batteria, trovata);
+
+	/* i programmi in piu' che si rifanno dopo un aggiornamento (resurgo-programmi rifai): "stato frase".
+	 * mentre lavora sempre, finito per dieci minuti */
+	char *avviso = leggi("/run/resurgo-programmi/avviso"), *frase = avviso ? strchr(avviso, ' ') : NULL;
+	GStatBuf st;
+	gboolean vedi = frase && (g_str_has_prefix(avviso, "in-corso ") ||
+		(g_stat("/run/resurgo-programmi/avviso", &st) == 0 && time(NULL) - st.st_mtime < 600));
+	if (vedi) gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(programmi))), frase + 1);
+	gtk_widget_set_visible(programmi, vedi);
+	g_free(avviso);
 	return G_SOURCE_CONTINUE;
 }
 
@@ -568,9 +580,13 @@ static void stato(GtkWidget *scatola) {
 	batteria_testo = gtk_label_new("");
 	gtk_box_pack_start(GTK_BOX(batteria), batteria_icona, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(batteria), batteria_testo, FALSE, FALSE, 0);
+	programmi = gtk_button_new_with_label("");
+	gtk_widget_set_no_show_all(programmi, TRUE);
+	g_signal_connect_swapped(programmi, "clicked", G_CALLBACK(lancia), (gpointer)"resurgo-impostazioni programmi");
 	gtk_box_pack_end(GTK_BOX(scatola), orologio, FALSE, FALSE, 8);
 	gtk_box_pack_end(GTK_BOX(scatola), batteria, FALSE, FALSE, 6);
 	gtk_box_pack_end(GTK_BOX(scatola), rete, FALSE, FALSE, 0);
+	gtk_box_pack_end(GTK_BOX(scatola), programmi, FALSE, FALSE, 4);
 }
 
 static void barra_windows(void) {

@@ -1,0 +1,90 @@
+#!/bin/sh
+# prova dei programmi in piu' sul sistema installato, in quattro avvii (la fase sta in ~/.prova-fase):
+#   1. installa keepassxc e abiword-gnumeric dalla rete (come le impostazioni: doas -n), li apre, riavvia
+#   2. partono ancora dopo il riavvio; toglie abiword-gnumeric; riavvia
+#   3. programmi.start installa la versione 2 dal disco "aggiornamento" e riavvia
+#   4. versione 2: lo strato non e' montato, si rifa' con la rete, keepassxc riparte
+# su x86 (32 bit) solo: installa celluloid (usa le librerie video che l'immagine cancella), riavvia, riparte.
+# partito da un file (resurgo.vivo=, prova-vivo.sh): installa quelli consigliati nella radice in memoria e apre keepassxc
+SER=$(cat /etc/resurgo-seriale)
+F=$HOME/.prova-fase
+P=/usr/sbin/resurgo-programmi
+scrivi() { echo "MISURA $*" > "$SER"; }
+strato() { echo "overlay: $(awk '$3 == "overlay" {printf "%s ", $2}' /proc/mounts) strato_mb=$(du -sm /var/lib/resurgo/programmi/strato 2>/dev/null | cut -f1) var_libero_mb=$(df -Pm /var | awk 'NR==2{print $4}') desktop: $(ls /usr/share/applications | grep -i -E 'keepass|abiword|gnumeric|celluloid' | tr '\n' ' ')"; }
+installa() { # comando id
+	t0=$(date +%s)
+	doas -n $P "$@" > /tmp/prog.log 2>&1; r=$?
+	scrivi "$* esito=$r secondi=$(( $(date +%s) - t0 )) passi: $(grep -c PASSO /tmp/prog.log) percento: $(grep PERCENTO /tmp/prog.log | cut -d' ' -f2 | tr '\n' ' ' | cut -c1-120) ultima: $(grep -E 'FATTO|ERRORE' /tmp/prog.log | tail -1)"
+	[ "$r" = 0 ] || scrivi "registro $(tail -8 /var/log/resurgo-programmi.log | tr '\n' '|')"
+}
+parte() { # comando processo
+	$1 > /tmp/parte.log 2>&1 &
+	sleep 12
+	if pgrep -x "$2" > /dev/null; then scrivi "parte $2 si"; else
+		scrivi "parte $2 NO: $(tail -4 /tmp/parte.log | tr '\n' '|') mancano: $(ldd "$(command -v "$1")" 2>&1 | grep -i 'not found\|error' | tr '\n' ' ')"
+	fi
+}
+chiudi() { pkill -x "$1"; sleep 1; }
+fase=$(cat "$F" 2>/dev/null || echo 1)
+sleep 15
+pkill -f resurgo-benvenuto
+scrivi "fase $fase versione=$(cat /etc/resurgo-versione) $(strato)"
+# la rete: il dns (unbound, cifrato) puo' metterci un po' dopo l'avvio
+for i in $(seq 30); do nslookup alpinelinux.mirror.garr.it 127.0.0.1 > /dev/null 2>&1 && break; sleep 2; done
+scrivi "rete dopo $((i * 2)) s prova: etc=$(cat /etc/resurgo-prova 2>/dev/null) lib=$(cat /lib/resurgo-prova 2>/dev/null)"
+[ "$i" = 30 ] && scrivi "dns: unbound=$(pgrep -x unbound > /dev/null && echo acceso || echo spento) slirp=$(nslookup alpinelinux.mirror.garr.it 10.0.2.3 2>&1 | tail -2 | tr '\n' ' ') 853=$(nc -z -w 5 9.9.9.9 853 && echo aperta || echo chiusa) ip=$(ip -4 addr show eth0 | grep inet)"
+if grep -q resurgo.vivo= /proc/cmdline; then
+	scrivi "elenco $($P elenco 2>&1 | head -1 | tr '\t' ',')"
+	installa consigliati
+	scrivi "vivo radice_libera_mb=$(df -Pm / | awk 'NR==2{print $4}') $(strato) scelti=$(cat /var/lib/resurgo/programmi/scelti)"
+	parte keepassxc keepassxc; scrivi "scatta keepassxc"; chiudi keepassxc
+	scrivi fine; exit 0
+fi
+if [ "$(cat /etc/apk/arch)" = x86 ]; then
+	case $fase in
+	1)
+		installa installa celluloid
+		scrivi "dopo $(strato) codifiche: $(ls /usr/lib | grep -E 'libx265|libSvtAv1Enc|libopenh264' | tr '\n' ' ')"
+		parte celluloid celluloid; scrivi "scatta celluloid"; chiudi celluloid
+		echo 2 > "$F"; sync; doas -n /sbin/reboot ;;
+	*)
+		parte celluloid celluloid; chiudi celluloid
+		scrivi fine ;;
+	esac
+	exit 0
+fi
+case $fase in
+1)
+	scrivi "elenco $($P elenco 2>&1 | cut -f1,2,5-8 | tr '\t\n' ', ')"
+	scrivi "mirror $(grep -v '^#' /etc/apk/repositories | tr '\n' ' ')"
+	installa installa keepassxc
+	installa installa abiword-gnumeric
+	scrivi "dopo $(strato)"
+	sleep 3
+	pkill -USR1 -x resurgo-pannello; sleep 3; scrivi "scatta menu"; sleep 2; pkill -USR1 -x resurgo-pannello
+	parte keepassxc keepassxc; scrivi "scatta keepassxc"; sleep 2; chiudi keepassxc
+	parte abiword abiword; scrivi "scatta abiword"; sleep 2; chiudi abiword
+	resurgo-impostazioni programmi & sleep 6; scrivi "scatta impostazioni"; sleep 2; pkill -f resurgo-impostazioni
+	echo 2 > "$F"; sync; doas -n /sbin/reboot ;;
+2)
+	parte keepassxc keepassxc; chiudi keepassxc
+	parte abiword abiword; chiudi abiword
+	parte gnumeric gnumeric; chiudi gnumeric
+	installa togli abiword-gnumeric
+	scrivi "dopo il togli $(strato) abiword=$(command -v abiword || echo via)"
+	parte keepassxc keepassxc; chiudi keepassxc
+	echo 3 > "$F"; sync; doas -n /sbin/reboot ;;
+4)
+	scrivi "dopo l'aggiornamento da-rifare=$([ -e /var/lib/resurgo/programmi/da-rifare ] && echo si || echo no) avviso: $(cat /run/resurgo-programmi/avviso 2>/dev/null) keepassxc=$(command -v keepassxc || echo manca)"
+	scrivi "scatta avviso"
+	t0=$(date +%s)
+	while [ $(( $(date +%s) - t0 )) -lt 900 ]; do grep -q '^in-corso' /run/resurgo-programmi/avviso 2>/dev/null || break; sleep 5; done
+	scrivi "rifatto in $(( $(date +%s) - t0 )) s dall'avvio del desktop, avviso: $(cat /run/resurgo-programmi/avviso 2>/dev/null) da-rifare=$([ -e /var/lib/resurgo/programmi/da-rifare ] && echo si || echo no) versione_strato=$(cat /var/lib/resurgo/programmi/versione) $(strato)"
+	scrivi "registro $(tail -4 /var/log/resurgo-programmi.log 2>/dev/null | tr '\n' '|')"
+	scrivi "scatta rifatto"
+	parte keepassxc keepassxc; chiudi keepassxc
+	echo 5 > "$F"
+	scrivi fine ;;
+3) scrivi "fase 3: desktop arrivato con /etc e /lib dello strato montati all avvio" ;; # l'aggiornamento lo fa programmi.start
+*) scrivi fine ;;
+esac

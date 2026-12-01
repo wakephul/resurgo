@@ -92,7 +92,8 @@ if [ "$MODO" = file ]; then
 	printf "$(printf '\\%03o\\%03o' $((RESTO % 256)) $((RESTO / 256)))" | dd of=$V/disco.img bs=1 seek=$((512 + 508)) conv=notrunc status=none
 	dd if=/usr/lib/grub/i386-pc/boot.img of=$V/disco.img bs=440 count=1 conv=notrunc status=none
 	echo "partizione ntfs $UUID"
-	macchina file -drive file=$V/disco.img,format=raw,if=virtio -nic none
+	# senza rete; RETE=si gli da' internet (per la prova dei programmi in piu', PROVA=programmi)
+	macchina file -drive file=$V/disco.img,format=raw,if=virtio $([ "${RETE:-}" = si ] && echo "-nic user,model=virtio-net-pci" || echo "-nic none")
 	segui file
 	exit 0
 fi
