@@ -5,6 +5,9 @@
 # virtualizzano.
 #   build/prova-sul-mac.sh           riparte dal disco dell'ultima volta (out/mac/disco.img)
 #   build/prova-sul-mac.sh da-capo   rifa il disco dall'immagine costruita
+#   build/prova-sul-mac.sh installa  l'installazione da capo: parte dalla chiavetta (una copia dell'immagine)
+#                                    con accanto un disco vuoto da 16 GB, come un pc da installare
+#   build/prova-sul-mac.sh installato  riparte dal disco installato, senza chiavetta
 # variabili: IMMAGINE (default out/resurgo-aarch64.img), MEMORIA_MB (default 1024; 512 come un pc vecchio),
 #            DISCO (default out/mac/disco.img), PROCESSORI (default 2)
 set -eu
@@ -47,16 +50,29 @@ if [ ! -x "$APP/Contents/MacOS/resurgo-vm" ] || [ "$QUI/mac/resurgo-vm.swift" -n
 	codesign -s - -f --entitlements "$M/permessi.plist" "$APP" 2>/dev/null
 fi
 
+if [ ! -f "$IMMAGINE" ]; then
+	echo "manca $IMMAGINE: va costruita prima (vedi build/costruisci.sh)" >&2
+	exit 1
+fi
+# su apfs cp -c fa una copia istantanea che non occupa spazio finche' non cambia. dd con seek allunga il
+# file senza scriverci: resta vuoto (sparso) finche' non ci si scrive
+case ${1:-} in
+installa)
+	rm -f "$M/chiavetta.img" "$M/installato.img" "$M/installato.img.efi"
+	cp -c "$IMMAGINE" "$M/chiavetta.img" 2>/dev/null || cp "$IMMAGINE" "$M/chiavetta.img"
+	dd if=/dev/null of="$M/chiavetta.img" bs=1m seek=8192 2>/dev/null
+	dd if=/dev/null of="$M/installato.img" bs=1m seek=16384 2>/dev/null
+	echo "parte dalla chiavetta: installa Resurgo sul disco da 16 GB, poi spegni e usa: build/prova-sul-mac.sh installato"
+	exec "$APP/Contents/MacOS/resurgo-vm" "$M/installato.img" "${MEMORIA_MB:-2048}" "${PROCESSORI:-2}" "$M/chiavetta.img" ;;
+installato)
+	[ -f "$M/installato.img" ] || { echo "prima: build/prova-sul-mac.sh installa" >&2; exit 1; }
+	exec "$APP/Contents/MacOS/resurgo-vm" "$M/installato.img" "${MEMORIA_MB:-2048}" "${PROCESSORI:-2}" ;;
+esac
+
 if [ "${1:-}" = da-capo ] || [ ! -f "$DISCO" ]; then
-	if [ ! -f "$IMMAGINE" ]; then
-		echo "manca $IMMAGINE: va costruita prima (vedi build/costruisci.sh)" >&2
-		exit 1
-	fi
 	rm -f "$DISCO" "$DISCO.efi"
-	# su apfs cp -c fa una copia istantanea che non occupa spazio finche' non cambia
 	cp -c "$IMMAGINE" "$DISCO" 2>/dev/null || cp "$IMMAGINE" "$DISCO"
-	# un disco da 8 GB come una chiavetta: al primo avvio resurgo allarga i dati fin li'. il file resta
-	# vuoto (sparso) finche' non ci si scrive
+	# un disco da 8 GB come una chiavetta: al primo avvio resurgo allarga i dati fin li'
 	dd if=/dev/null of="$DISCO" bs=1m seek=8192 2>/dev/null
 elif [ "$IMMAGINE" -nt "$DISCO" ]; then
 	echo "c'e' un'immagine piu' nuova del disco: per usarla, build/prova-sul-mac.sh da-capo"

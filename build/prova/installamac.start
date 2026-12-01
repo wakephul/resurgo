@@ -1,0 +1,19 @@
+#!/bin/sh
+# prova sul mac dell'installazione da capo, col motore vero e senza finestra: build/prova-sul-mac.sh installa
+# con questa immagine. dalla chiavetta (vda) installa su tutto il disco vuoto (vdb) e si spegne; dal disco
+# installato dice se il desktop e' partito e chiude la prova.
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $*" > "$SER"; }
+sleep 40
+radice=$(basename "$(readlink -f "$(awk '$2 == "/var" {print $1}' /proc/mounts)")" | sed 's/[0-9]*$//')
+if [ -b /dev/vdb ] && [ "$radice" = vda ]; then
+	dici "chiavetta: dischi $(resurgo-installa-disco elenca | tr '\n' ' ' | head -c 600)"
+	t0=$(date +%s)
+	resurgo-installa-disco installa --disco /dev/vdb --modo tutto > /tmp/installa.log 2>&1
+	dici "installa uscita $? in $(( $(date +%s) - t0 )) s: $(grep -v PERCENTO /tmp/installa.log | tr '\n' '|' | head -c 800)"
+	sync; poweroff
+else
+	dici "installato: radice su $radice, labwc $(pgrep -x labwc >/dev/null && echo si || echo no), pannello $(pgrep -f '[r]esurgo-pannello' >/dev/null && echo si || echo no)"
+	dici "partizioni $(grep -o 'vd[a-z][0-9]*' /proc/partitions | tr '\n' ' ')"
+	dici fine
+fi ) &

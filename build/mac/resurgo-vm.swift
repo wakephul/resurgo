@@ -1,18 +1,19 @@
 // fa partire un disco di resurgo aarch64 in una finestra, con Virtualization.framework di macOS.
 // niente da installare: e' la stessa parte di macOS che usano i programmi di virtualizzazione veri.
 // si compila e si avvia con build/prova-sul-mac.sh, che spiega anche le opzioni.
-//   resurgo-vm disco.img [memoria in MB] [processori]
+//   resurgo-vm disco.img [memoria in MB] [processori] [chiavetta.img]
 import Cocoa
 import Virtualization
 
 let argomenti = CommandLine.arguments
 guard argomenti.count >= 2 else {
-	print("uso: resurgo-vm disco.img [memoria in MB] [processori]")
+	print("uso: resurgo-vm disco.img [memoria in MB] [processori] [chiavetta.img]")
 	exit(2)
 }
 let disco = URL(fileURLWithPath: argomenti[1])
 let memoriaMB = argomenti.count > 2 ? UInt64(argomenti[2]) ?? 1024 : 1024
 let processori = argomenti.count > 3 ? Int(argomenti[3]) ?? 2 : 2
+let chiavetta = argomenti.count > 4 ? URL(fileURLWithPath: argomenti[4]) : nil
 // le variabili dell'uefi (l'ordine di avvio) stanno accanto al disco
 let variabili = URL(fileURLWithPath: disco.path + ".efi")
 
@@ -32,6 +33,12 @@ func configurazione() throws -> VZVirtualMachineConfiguration {
 	let unita = try VZDiskImageStorageDeviceAttachment(url: disco, readOnly: false,
 		cachingMode: .cached, synchronizationMode: .full)
 	c.storageDevices = [VZVirtioBlockDeviceConfiguration(attachment: unita)]
+	// la chiavetta, per provare l'installazione: va prima, cosi' l'uefi parte da li' e non dal disco vuoto
+	if let chiavetta {
+		let usb = try VZDiskImageStorageDeviceAttachment(url: chiavetta, readOnly: false,
+			cachingMode: .cached, synchronizationMode: .full)
+		c.storageDevices.insert(VZVirtioBlockDeviceConfiguration(attachment: usb), at: 0)
+	}
 
 	let rete = VZVirtioNetworkDeviceConfiguration()
 	rete.attachment = VZNATNetworkDeviceAttachment()

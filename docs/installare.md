@@ -87,6 +87,28 @@ Su ogni PC da installare:
 
 Quando hai finito, rispegni l'interruttore nelle impostazioni.
 
+## Provare l'installazione sul Mac
+
+Sui Mac con Apple Silicon si prova la versione ARM, senza programmi da installare:
+
+```sh
+build/prova-sul-mac.sh installa
+```
+
+Si apre una finestra con Resurgo partito dalla chiavetta (una copia di `out/resurgo-aarch64.img`), con accanto un disco vuoto da 16 GB che non occupa spazio finché non ci si scrive. Installi dal benvenuto o dal menu, scegli il disco da 16 GB, e alla fine spegni. Poi:
+
+```sh
+build/prova-sul-mac.sh installato
+```
+
+riparte dal disco installato, senza chiavetta. Prima l'immagine va costruita, in Docker sul Mac:
+
+```sh
+docker run --rm --platform linux/arm64 --privileged -v "$PWD":/resurgo -v "$PWD/out":/out -v "$PWD/out/repo/resurgo":/repo:ro -v "$HOME/.resurgo-chiavi":/chiavi:ro alpine:3.24 /resurgo/build/costruisci.sh aarch64
+```
+
+L'1/12/2026 l'ho provata così col motore vero, senza finestra (`PROVA=installamac`): dalla chiavetta l'installazione su tutto il disco dura un secondo, e dal disco installato parte il desktop.
+
 ## Cosa non è ancora provato
 
 Tutto quello che c'è sopra l'ho provato in macchine virtuali, mai su un PC vero. In particolare non ho ancora provato:
