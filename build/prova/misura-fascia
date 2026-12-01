@@ -1,0 +1,17 @@
+#!/bin/sh
+# prova della fascia del computer (leggero, normale, completo) che scrive mantice, con RAM, NUCLEI e DISCO_GB
+# di prova-qemu.sh diversi. in piu' il firmware radeon senza amdgpu, e una foto della pagina questo computer.
+SER=$(cat /etc/resurgo-seriale)
+scrivi() { echo "MISURA $*" > "$SER"; }
+sleep 15
+# la fascia si rifa' dopo che resurgo-spazio ha allargato i dati
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -e /var/lib/resurgo/spazio-allargato ] && break; sleep 3; done
+scrivi "fascia $(tr '\n' ' ' < /run/mantice/fascia) var_df_mb=$(df -Pm /var | awk 'NR==2{print $4}') allargato=$([ -e /var/lib/resurgo/spazio-allargato ] && echo si || echo no)"
+F=/lib/firmware
+scrivi "firmware radeon_file=$(find $F/radeon -type f | wc -l) radeon_link=$(find $F/radeon -type l | wc -l) rotti=$(find $F -type l | while read -r l; do [ -e "$l" ] || echo "$l"; done | wc -l) amdgpu=$([ -d $F/amdgpu ] && echo si || echo no) radeon_kb=$(du -sk $F/radeon | cut -f1) firmware_kb=$(du -sk $F | cut -f1)"
+pkill -f resurgo-benvenuto
+resurgo-impostazioni computer & sleep 6
+scrivi "scatta impostazioni-computer"
+sleep 3
+pkill -f resurgo-impostazioni
+scrivi fine

@@ -30,6 +30,8 @@ start() {
 		&& partx -u -n "$N" "$DISCO" && resize2fs "$DATI" >/dev/null 2>&1; then
 		mkdir -p /var/lib/resurgo && touch "$FATTO"
 		logger -t resurgo "spazio: dati allargati a $(df -m /var | awk 'NR==2 {print $2}') MB"
+		# mantice e' partito prima, con i dati ancora piccoli: la fascia del computer va rifatta
+		[ -x /usr/bin/mantice ] && /usr/bin/mantice fascia >/dev/null 2>&1
 		eend 0
 	else
 		logger -t resurgo "spazio: allargamento non riuscito"

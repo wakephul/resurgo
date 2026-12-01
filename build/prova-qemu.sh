@@ -9,13 +9,15 @@
 #                                 ognuno ha come numero di serie il nome del file senza .img
 #   SCATTI="4:menu"              foto a tempo (secondi dall'accensione), per esempio del menu di grub
 #   VARIABILI=/out/variabili.fd  variabili uefi che restano da una prova all'altra (le voci di efibootmgr)
+#   RAM=1024 NUCLEI=2 DISCO_GB=4  memoria in MB, processori e grandezza del disco (non lo rimpicciolisce)
+#   MODELLO_CPU=Nehalem           sui pc, il processore di qemu (senza: qemu64, che e' x86-64-v1)
 set -eu
 
 ARCH=${1:?"architettura"}
 ATTESA=${ATTESA:-60}
 IMG=/out/resurgo-$ARCH${PROVA:+-$PROVA}${NOME:+-$NOME}.img
 # sigla dei file di uscita: piu' prove della stessa architettura possono girare insieme
-SIGLA=${NOME:+-$NOME}${RAM:+-$RAM}${GIRO:+-$GIRO}
+SIGLA=${NOME:+-$NOME}${RAM:+-$RAM}${NUCLEI:+-$NUCLEI}${GIRO:+-$GIRO}
 case $ARCH in
 	x86) QEMU=qemu-system-i386; PKG=qemu-system-i386 ;;
 	x86_64) QEMU=qemu-system-x86_64; PKG=qemu-system-x86_64 ;;
@@ -51,13 +53,13 @@ case $ARCH in
 		VIDEO=virtio-gpu-pci ;;
 	*)
 		# FIRMWARE=uefi prova l'avvio uefi dei pc (edk2 di qemu), senza quello il bios
-		MACCHINA=""
+		MACCHINA=${MODELLO_CPU:+-cpu $MODELLO_CPU}
 		if [ "${FIRMWARE:-}" = uefi ]; then
 			# edk2 va passato come flash (con -bios qemu non lo carica), con la flash delle variabili scrivibile
 			E=x86_64; [ "$ARCH" = x86 ] && E=i386
 			V=${VARIABILI:-/tmp/variabili.fd}
 			[ -f "$V" ] && [ -n "${VARIABILI:-}" ] || cp /usr/share/qemu/edk2-i386-vars.fd "$V"
-			MACCHINA="-drive if=pflash,unit=0,format=raw,readonly=on,file=/usr/share/qemu/edk2-$E-code.fd -drive if=pflash,unit=1,format=raw,file=$V"
+			MACCHINA="$MACCHINA -drive if=pflash,unit=0,format=raw,readonly=on,file=/usr/share/qemu/edk2-$E-code.fd -drive if=pflash,unit=1,format=raw,file=$V"
 		fi
 		VIDEO=virtio-vga ;;
 esac
@@ -69,7 +71,8 @@ else
 	PRIMO=/tmp/disco.img
 	cp "$IMG" $PRIMO
 	# un disco da 4 GB, come la chiavetta piu' piccola: al primo avvio resurgo allarga i dati fino alla fine
-	[ "$(stat -c %s $PRIMO)" -lt 4294967296 ] && truncate -s 4G $PRIMO
+	G=${DISCO_GB:-4}
+	[ "$(stat -c %s $PRIMO)" -lt $((G * 1073741824)) ] && truncate -s "${G}G" $PRIMO
 fi
 # DISCO=usb: il disco attaccato come chiavetta usb (per provare le cose che si vedono solo dal vivo)
 DISCO_QEMU="-drive file=$PRIMO,format=raw,if=none,id=primo -device virtio-blk-pci,drive=primo,bootindex=0"
@@ -85,7 +88,7 @@ for d in ${DISCHI_IN_PIU:-}; do
 	ALTRI="$ALTRI -drive file=$f,format=raw,if=none,id=altro$k -device virtio-blk-pci,drive=altro$k,serial=$s"
 	k=$((k + 1))
 done
-$QEMU $ACC $MACCHINA -m ${RAM:-1024} -smp 2 \
+$QEMU $ACC $MACCHINA -m ${RAM:-1024} -smp ${NUCLEI:-2} \
 	$DISCO_QEMU $ALTRI \
 	-device $VIDEO -display none \
 	-nic user,model=virtio-net-pci \

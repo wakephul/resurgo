@@ -5,6 +5,7 @@
 //!   mantice mostra    stampa l'ultimo rapporto
 //!   mantice sorveglia ventole e frequenza secondo la temperatura, ogni 5 secondi (vedi sorveglia.rs)
 //!   mantice ripristina rimette ventole e frequenza come le lascia il bios
+//!   mantice fascia    riscrive solo /run/mantice/fascia (dopo che resurgo-spazio ha allargato /var)
 //!
 //! cosa regola si puo' spegnere riga per riga in /var/lib/mantice/disattivati (memoria, processore, disco,
 //! grafica, batteria, ventole). il file e' di root: il benvenuto della shell passa da
@@ -28,6 +29,7 @@ struct Hardware {
     processore: String,
     nuclei: usize,
     aes: bool,
+    livello_x86: Option<u8>, // x86-64-v1/v2/v3 dai flag del processore, None fuori da x86
     dischi: Vec<(String, bool)>, // nome, meccanico
     grafica: Vec<String>,        // driver del kernel
     cpufreq: bool,
@@ -102,6 +104,7 @@ fn rileva() -> Hardware {
     let nuclei = cpuinfo.lines().filter(|l| l.starts_with("processor")).count().max(1);
     let flag = campo("flags").or_else(|| campo("Features")).unwrap_or_default();
     let aes = flag.split_whitespace().any(|f| f == "aes");
+    let livello_x86 = cfg!(any(target_arch = "x86", target_arch = "x86_64")).then(|| livello_x86(&flag));
 
     let dischi = voci("/sys/block")
         .into_iter()
@@ -145,6 +148,7 @@ fn rileva() -> Hardware {
         processore,
         nuclei,
         aes,
+        livello_x86,
         dischi,
         grafica,
         cpufreq: esiste("/sys/devices/system/cpu/cpu0/cpufreq"),
@@ -161,6 +165,60 @@ fn profilo(ram_mb: u64) -> Profilo {
         1201..=2500 => Profilo { zram_percento: 50, swappiness: 120, schede_attive: 6 },
         _ => Profilo { zram_percento: 25, swappiness: 100, schede_attive: 0 },
     }
+}
+
+/// x86-64-v2: i flag dei processori dal 2009 circa (core i, phenom ii no); v3: avx2 e compagni (dal 2013)
+fn livello_x86(flag: &str) -> u8 {
+    let ha = |elenco: &[&str]| elenco.iter().all(|f| flag.split_whitespace().any(|x| x == *f));
+    if !ha(&["lm", "cx16", "lahf_lm", "popcnt", "sse4_1", "sse4_2", "ssse3"]) {
+        1
+    } else if !ha(&["avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe", "xsave"]) {
+        2
+    } else {
+        3
+    }
+}
+
+/// che programmi reggere: leggero, normale o completo. un sistema a 32 bit non e' mai completo
+fn fascia(bit: u32, livello_x86: Option<u8>, nuclei: usize, ram_mb: u64, var_libero_mb: u64) -> &'static str {
+    if ram_mb <= 1200 || nuclei == 1 || var_libero_mb < 1500 {
+        "leggero"
+    } else if ram_mb > 2500 && bit == 64 && nuclei >= 2 && var_libero_mb >= 4000 && livello_x86.map_or(true, |l| l >= 2) {
+        "completo"
+    } else {
+        "normale"
+    }
+}
+
+/// lo spazio libero dei dati: la libreria standard non ha statvfs, lo chiedo a df
+fn var_libero_mb() -> u64 {
+    Command::new("df")
+        .args(["-Pm", "/var"])
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).lines().nth(1)?.split_whitespace().nth(3)?.parse().ok())
+        .unwrap_or(0)
+}
+
+/// /run/mantice/fascia: righe chiave=valore, per la shell (pagina questo computer, poi i programmi)
+fn scrivi_fascia(hw: &Hardware) -> Result<(), String> {
+    let bit = usize::BITS;
+    let libero = var_libero_mb();
+    let livello = hw.livello_x86.map(|l| l.to_string()).unwrap_or_default();
+    // ponytail: basta un disco meccanico qualsiasi, non per forza quello dei dati
+    let meccanico = if hw.dischi.iter().any(|(_, m)| *m) { "si" } else { "no" };
+    let testo = format!(
+        "fascia={}\nbit={}\nlivello_x86={}\nnuclei={}\nram_mb={}\nvar_libero_mb={}\ndisco_meccanico={}\n",
+        fascia(bit, hw.livello_x86, hw.nuclei, hw.ram_mb, libero),
+        bit,
+        livello,
+        hw.nuclei,
+        hw.ram_mb,
+        libero,
+        meccanico
+    );
+    let _ = fs::create_dir_all(rad(RUN));
+    scrivi(format!("{}/fascia", RUN), &testo)
 }
 
 /// memoria compressa in ram (zram) come swap. earlyoom e' sempre acceso dal suo servizio: se lo accendesse mantice,
@@ -330,6 +388,9 @@ fn applica() -> i32 {
     if let Err(e) = scrivi(format!("{}/favilla", RUN), &format!("schede_attive={}\n", p.schede_attive)) {
         errori.push(e);
     }
+    if let Err(e) = scrivi_fascia(&hw) {
+        errori.push(e);
+    }
 
     let mut r = String::new();
     r.push_str("Ho trovato\n");
@@ -372,6 +433,13 @@ fn main() {
         Some("disattiva") => cambia_area(true, std::env::args().nth(2).as_deref()),
         Some("riattiva") => cambia_area(false, std::env::args().nth(2).as_deref()),
         Some("ripristina") => sorveglia::ripristina(),
+        Some("fascia") => match scrivi_fascia(&rileva()) {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("{}", e);
+                1
+            }
+        },
         Some("mostra") => match leggi(RAPPORTO) {
             Some(r) => {
                 println!("{}", r);
@@ -383,7 +451,7 @@ fn main() {
             }
         },
         _ => {
-            eprintln!("uso: mantice applica | mostra | sorveglia | ripristina | disattiva AREA | riattiva AREA");
+            eprintln!("uso: mantice applica | mostra | fascia | sorveglia | ripristina | disattiva AREA | riattiva AREA");
             2
         }
     };
@@ -521,5 +589,31 @@ mod prove {
         assert_eq!(profilo(970).zram_percento, 100);
         assert_eq!(profilo(1990).schede_attive, 6);
         assert_eq!(profilo(3900).schede_attive, 0);
+    }
+
+    #[test]
+    fn fasce_dei_programmi() {
+        // pc del 2008: 1 GB, 2 nuclei
+        assert_eq!(fascia(64, Some(1), 2, 970, 20000), "leggero");
+        // un solo nucleo, o poco spazio libero
+        assert_eq!(fascia(64, Some(2), 1, 3900, 20000), "leggero");
+        assert_eq!(fascia(64, Some(2), 4, 3900, 1400), "leggero");
+        // 2 GB
+        assert_eq!(fascia(64, Some(2), 2, 1990, 20000), "normale");
+        // 4 GB, 64 bit, x86-64-v2, spazio: completo
+        assert_eq!(fascia(64, Some(2), 2, 3900, 4000), "completo");
+        // ma non con poco spazio, a 32 bit o con un processore senza sse4.2
+        assert_eq!(fascia(64, Some(2), 2, 3900, 3999), "normale");
+        assert_eq!(fascia(32, Some(3), 4, 3900, 20000), "normale");
+        assert_eq!(fascia(64, Some(1), 4, 3900, 20000), "normale");
+        // fuori da x86 il livello non conta
+        assert_eq!(fascia(64, None, 4, 3900, 20000), "completo");
+
+        let core2 = "fpu cx8 cmov mmx sse sse2 lm cx16 lahf_lm ssse3 sse4_1";
+        assert_eq!(livello_x86(core2), 1);
+        let nehalem = "fpu cx8 cmov mmx sse sse2 lm cx16 lahf_lm ssse3 sse4_1 sse4_2 popcnt";
+        assert_eq!(livello_x86(nehalem), 2);
+        let haswell = format!("{} avx avx2 bmi1 bmi2 f16c fma abm movbe xsave", nehalem);
+        assert_eq!(livello_x86(&haswell), 3);
     }
 }

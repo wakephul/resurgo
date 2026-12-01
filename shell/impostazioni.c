@@ -119,6 +119,20 @@ static GtkWidget *computer(void) {
 	char *v = g_strdup_printf("Resurgo %s", versione ? versione : "?");
 	riga(g, "Sistema", v);
 	g_free(v); g_free(versione);
+	/* la fascia la scrive mantice all'avvio; la usera' anche la pagina dei programmi */
+	char *fascia = leggi("/run/mantice/fascia");
+	const char *adatto = NULL;
+	if (fascia) {
+		if (strstr(fascia, "fascia=leggero")) adatto = "leggeri";
+		else if (strstr(fascia, "fascia=normale")) adatto = "normali";
+		else if (strstr(fascia, "fascia=completo")) adatto = "completi";
+	}
+	if (adatto) {
+		char *frase = g_strdup_printf("Questo computer è adatto ai programmi %s.", adatto);
+		testo(p, frase);
+		g_free(frase);
+	}
+	g_free(fascia);
 	testo(p, "Resurgo ha guardato questo computer e l'ha regolato. Se una regolazione non ti va, "
 		"spegnila: vale dal prossimo avvio.");
 
