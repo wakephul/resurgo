@@ -226,3 +226,70 @@ Non provato:
 - le prove usano il DNS ricorsivo (`DNS=ricorsivo`), come quelle della tappa 2: con il DNS cifrato, nella macchina virtuale del server, nessun nome si risolveva.
 
 Cosa resta: un programma che apk sostituisce nel sistema (oggi solo `icu-data-en`) vale per tutto il sistema finché lo strato è montato. Se un pacchetto di Alpine dichiara di sostituire file di un altro pacchetto del sistema, la sua versione nasconde quella del sistema fino al prossimo aggiornamento: non è successo con nessun programma del catalogo, ma lo script non lo impedisce. OCRmyPDF si usa solo dal terminale.
+
+## Fatto: il motore di ricerca (passo 1)
+
+01/12/2026. Provato in QEMU x86_64 sul server, sul sistema installato. I motori di SearXNG li ho provati anche da una connessione di casa, con `curl`. x86 e aarch64 non li ho costruiti.
+
+**Un posto solo.** La scelta sta in `~/.config/resurgo/ricerca`, una riga: `searxng`, `mwmbl` o `duckduckgo`. La scrivono le Impostazioni. Se non c'è, si usa SearXNG se è installato, se no quello del sistema, `/etc/resurgo/ricerca`, che dice `mwmbl`. Favilla legge questi file a ogni ricerca, sia dalla barra sia dalla nuova scheda: la nuova scheda non ha più DuckDuckGo scritto dentro, apre `cerca:testo` e Favilla lo gira al motore scelto. Se la scelta è SearXNG e non risponde (lo si vede subito, è sullo stesso computer), Favilla cerca con Mwmbl e lo riaccende per la volta dopo: niente pagina d'errore.
+
+L'app per iPhone ora cerca con Mwmbl. Firefox ESR (solo x86, dai programmi in più) ha Mwmbl come ricerca, e Google, Bing, Amazon ed eBay tolti; segue il motore del sistema, non la scelta dell'utente, perché le sue regole valgono per tutti. LibreWolf ha già le sue regole (`distribution/policies.json` nel pacchetto): non le ho toccate.
+
+**Impostazioni, Privacy.** Sotto "Motore di ricerca" tre scelte, con una riga ciascuna. "SearXNG su questo computer" c'è solo se è installato.
+
+![La scelta del motore](foto/ricerca-impostazioni.png)
+
+**SearXNG.** Alpine 3.24 non ce l'ha. L'ho impacchettato io (`build/pacchetti/searxng`): SearXNG preso da GitHub all'ultimo commit prima del 4 settembre 2026. Dopo quella data SearXNG usa `curl_cffi`, che si porta dietro curl-impersonate, e Alpine non ha nemmeno quello. Le dipendenze sono i `py3-*` di Alpine. Quelle che mancano (msgspec, che va compilato, valkey, httpx-socks, python-socks) le scarico da PyPI quando costruisco e stanno dentro il pacchetto, in `/usr/lib/searxng`. Sul computer niente pip e niente PyPI. Delle traduzioni tengo solo l'italiano.
+
+Il pacchetto sta nell'immagine, in un repository nostro (`/usr/share/resurgo/repo`), con l'indice firmato dalla chiave di Resurgo che il sistema ha già in `/etc/apk/keys`. `resurgo-programmi` lo usa insieme allo specchio di Alpine. Nel catalogo c'è "SearXNG", per i computer completi a 64 bit: Python e le librerie arrivano da Alpine, SearXNG dal repository dell'immagine.
+
+Gira come l'utente, solo su `127.0.0.1:8888`, in un processo solo (il server di Flask). Lo accende `/usr/bin/searxng`: all'inizio della sessione (autostart di labwc), dopo l'installazione dalla pagina Programmi, o da Favilla quando serve. Se l'utente ha scelto un altro motore non parte, e le Impostazioni lo spengono. La chiave segreta la fa la prima volta, una per utente. Limiti alle richieste spenti (una persona sola), niente valkey, niente statistiche, niente suggerimenti mentre scrivi (andrebbero a un altro motore). Le immagini non passano da SearXNG: sul computer di casa non nasconderebbe niente e costa memoria.
+
+**I motori di SearXNG.** Niente Google, Bing, Startpage. Provati con `curl` da casa, una richiesta ciascuno:
+
+| motore | da casa | in SearXNG (dal server) | tenuto |
+| --- | --- | --- | --- |
+| Mwmbl | va | va | sì |
+| Wikipedia | va | va | sì |
+| Wikidata | va | tempo scaduto (3 s) | sì |
+| OpenStreetMap | va | non provato (è nella scheda Mappa) | sì |
+| Wikimedia Commons | va | non provato (scheda Immagini) | sì |
+| Brave | la pagina arriva, ma da novembre 2026 gli indirizzi dei risultati sono nascosti dietro `/go/v1/...`, che si aprono solo con il JavaScript di Brave. Succede anche al SearXNG di adesso (segnalazione aperta, #6967) | dal server "troppe richieste" | no |
+| Qwant | 403 | | no |
+| Mojeek | captcha | | no |
+| Yep | 403 | | no |
+
+Le immagini di Brave funzionano ancora, ma solo con un pezzo del codice di SearXNG più nuovo (300 righe di modifiche): per una scheda di immagini non valeva la pena, c'è Wikimedia Commons.
+
+Quindi oggi SearXNG, senza Google e Bing, per le ricerche normali ha una sola fonte vera, Mwmbl. Dà gli stessi risultati di Mwmbl, più Wikipedia, le mappe e le immagini. "Ricetta carbonara": 8 risultati, buoni (Agrodolce, Giallo Zafferano, Vice). "Orari farmacia milano": 9 risultati, tutti pagine del Corriere su farmacie di altri paesi (Cazzano di Tramigna, Porto Recanati): inutili. Con DuckDuckGo la farmacia si trova.
+
+![SearXNG in Favilla](foto/ricerca-searxng.png)
+
+**Prove in QEMU** (`PROVA=ricerca`, `build/prova/misura-ricerca`), disco da 8 GB, KVM.
+
+Computer completo (4 GB, 2 processori, Nehalem):
+
+- installato SearXNG come fa la pagina (`doas -n resurgo-programmi installa searxng`): 9 secondi, strato 145 MB (Python e le sue librerie quasi tutto);
+- acceso, risponde dopo 4 secondi, ascolta solo su 127.0.0.1;
+- memoria: SearXNG 77 MB appena acceso, 84-85 dopo le ricerche. In tutto il sistema da 159 a 255 MB usati (con due ricerche fatte), 479 con Favilla aperta su due ricerche;
+- dalla barra di Favilla, scritto con la tastiera, "ricetta carbonara": pagina di SearXNG. Dalla nuova scheda (Ctrl+T, due volte Tab, poi scritto) "orari farmacia milano": pagina di SearXNG. Che il testo sia finito nel campo della pagina e non nella barra lo deduco (dopo Tab la barra non ha più il cursore), la foto non lo mostra; la stessa strada (`cerca:testo`) l'ho provata anche lanciando Favilla con quegli indirizzi. Le ricerche in SearXNG ci mettono da 0,1 a 1,1 secondi;
+- SearXNG spento: Favilla ha cercato con Mwmbl e dopo 10 secondi SearXNG era di nuovo acceso;
+- con `duckduckgo` scritto nel file della scelta, Favilla cerca con DuckDuckGo.
+
+Computer leggero (1 GB): niente scelta, SearXNG non installato, quindi Mwmbl, dalla barra e dalla nuova scheda (foto sotto). Nella pagina Programmi SearXNG sta sotto "Per computer più potenti", e nelle Impostazioni ci sono solo Mwmbl e DuckDuckGo.
+
+![Mwmbl in Favilla](foto/ricerca-mwmbl.png)
+
+**L'immagine.** Il sistema x86_64 passa da 402.276.352 a 408.948.736 byte (6,4 MB in più, quasi tutto il pacchetto di SearXNG, che è già compresso), da 384 a 391 MB. L'app per iPhone compila (`xcodebuild` per il simulatore).
+
+Non provato:
+
+- da una casa vera dentro SearXNG: le ricerche di SearXNG partivano dal server (dove Wikidata andava in tempo scaduto). Da casa ho provato solo i motori con `curl`;
+- il clic sulle scelte delle Impostazioni: la prova scrive il file come lo scrive la pagina. Lo spegnimento di SearXNG quando si sceglie un altro motore, e l'accensione dopo l'installazione dalla pagina, non li ho visti succedere;
+- l'autostart all'inizio della sessione: nella prova SearXNG l'ho acceso a mano dopo l'installazione, come fa la pagina. Al prossimo avvio parte dall'autostart, ma non ho riavviato;
+- una configurazione "normale" (ho provato leggero e completo: per Favilla è lo stesso percorso);
+- aarch64 e x86: il pacchetto per aarch64 non l'ho costruito, quindi lì SearXNG nel catalogo c'è ma non si installa; su x86 non c'è;
+- Firefox ESR con le regole nuove (come prima, solo la simulazione di apk);
+- dal vivo (partito da un file): lì SearXNG starebbe in memoria, 145 MB in più.
+
+Cose da sapere: la pagina Privacy mostra SearXNG solo se era installato quando si sono aperte le Impostazioni. Nella pagina di SearXNG le bandierine delle lingue sono quadratini, perché nel sistema non c'è un font con le emoji. SearXNG resta fermo a settembre 2026: per aggiornarlo bisogna che Alpine abbia curl-impersonate, o impacchettarlo noi.
