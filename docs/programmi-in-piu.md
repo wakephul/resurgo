@@ -405,7 +405,7 @@ Togliere un programma di Flathub toglie anche le basi che nessuno usa più (`fla
 | cosa ha scaricato | Chromium, la sua traduzione, Platform 26.08, due estensioni GL, i codec. Il massimo dichiarato è 985 MB per la base più 200 per Chromium |
 | `/var/lib/flatpak` dopo | 2496 MB, `/var` da 21107 a 18556 MB liberi |
 | menu | Ungoogled Chromium c'è, con l'icona, subito dopo l'installazione (foto) |
-| parte | sì, con la sua pagina di benvenuto, su Wayland (foto) |
+| parte | sì, con la sua pagina di benvenuto (foto) |
 | togli Ungoogled Chromium | 3 s, `/var/lib/flatpak` torna a 5 MB, via anche la base |
 | installa ONLYOFFICE (Flatpak c'era già) | 49 s, un passo, con la base 25.08 (diversa da quella di Chromium): `/var/lib/flatpak` 3002 MB |
 | parte | sì, in italiano (foto) |
