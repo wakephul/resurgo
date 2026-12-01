@@ -143,3 +143,86 @@ Prove in QEMU (`PROVA=fascia`, script `build/prova/misura-fascia`; `prova-qemu.s
 In tutte `var_libero_mb` è uguale a quello che dice `df` dopo l'allargamento. Le regole hanno anche una prova automatica (`cargo test`, `fasce_dei_programmi`), con i livelli x86 di un Core 2, un Nehalem e un Haswell.
 
 Non provato: un sistema a 32 bit (la regola c'è e la prova automatica la copre, ma l'immagine x86 non l'ho costruita), aarch64, un PC vero, una scheda Radeon vera, l'avvio dal vivo (lì `/var` sta in memoria e lo spazio libero dipende dalla RAM).
+
+## Fatto: i programmi in più (passi 4 e 5)
+
+01/12/2026. Provato in QEMU sul server: sistema installato x86_64 (quattro avvii, con un aggiornamento A/B in mezzo), sistema installato x86 a 32 bit, e Resurgo partito da un file come dal programma per Windows. Niente su un PC vero.
+
+**La strada è cambiata.** Le immagini aggiuntive costruite con ogni versione volevano un posto da cui scaricarle, e non c'è. I programmi ora si installano sul computer, dai repository di Alpine, che sono firmati: apk controlla le firme con le chiavi che stanno nel sistema (`/etc/apk/keys`).
+
+Come funziona, sul sistema installato:
+
+- i programmi stanno in uno strato scrivibile nella partizione dei dati, `/var/lib/resurgo/programmi/strato`;
+- per installare, `resurgo-programmi` monta un overlay provvisorio: sotto il sistema in sola lettura, sopra lo strato. apk lavora lì dentro (`apk --root`), vede tutto quello che il sistema ha già e aggiunge solo quello che manca;
+- i pacchetti nostri (mesa, favilla, mantice, resurgo-shell) e il kernel col firmware sono fissati alla loro versione: se un programma ne chiedesse un'altra apk si ferma e non installa niente. Gli altri pacchetti del sistema restano tutti, ma apk li può aggiornare se un programma lo chiede. Senza questa regola KeePassXC si sarebbe portato via gnome-keyring (fa anche lui da portachiavi), e fissando tutto alla sua versione KeePassXC non si installava: vuole `icu-data-full`, che prende il posto di `icu-data-en`. Questo è l'unico pacchetto del sistema che un programma può sostituire, ed è scritto nello script;
+- dopo apk, dallo strato vanno via i file uguali a quelli del sistema (i collegamenti che il trigger di busybox riscrive, per esempio), le lingue che non sono l'italiano, e `/var`, `/tmp`, `/dev`;
+- lo strato si vede con overlay in sola lettura su `/usr`, `/etc`, `/lib`, `/bin`, `/sbin`, solo quelli in cui lo strato ha qualcosa. KeePassXC e AbiWord toccano solo `/usr`, Celluloid anche `/etc`. All'avvio li monta il servizio `resurgo-programmi`, nel runlevel boot, dopo localmount e prima di dbus, iwd, unbound e del desktop. Dopo un'installazione se ne monta uno nuovo sopra quello vecchio: i programmi già aperti continuano con quello vecchio, e il pannello riparte da solo (SIGHUP) per rifare il menu.
+
+Le librerie video che l'immagine cancella (x265 e le altre, vedi sopra) restano nel registro di apk, quindi apk crede di averle. Celluloid su x86 non partiva: "libx265.so.215 non trovata". Ora `resurgo-programmi` guarda nel registro le dipendenze dei pacchetti nuovi, e se ne chiedono una le rimette nello strato con `apk fix`.
+
+**`/etc` e `/lib` sopra un sistema acceso.** Ho fatto montare apposta anche `/etc` e `/lib` (un file di prova nello strato): a sistema acceso, con il desktop aperto, e all'avvio. In tutti e due i casi il desktop è arrivato, KeePassXC è partito, doas e la rete andavano, e da lì ha funzionato anche un aggiornamento A/B, poi il riavvio. È sicuro per due motivi: lo strato aggiunge file e non cambia quelli del sistema, e chi era già partito (init, udev, syslog) tiene aperti i file vecchi, che sono gli stessi. A quel punto dell'avvio nessun servizio ha ancora aperto file in `/etc` da scrivere, e comunque sono tutti in sola lettura. Una variante più prudente non è servita.
+
+**Aggiornamenti A/B.** Lo strato ricorda per quale versione di Resurgo è fatto. All'avvio, se la versione è un'altra (o se un'installazione si è fermata a metà, per esempio per la corrente), non lo monta e lo segna da rifare. Appena c'è la rete lo rifà da capo, in una cartella nuova che prende il posto della vecchia solo quando è finita, con i programmi che erano stati scelti. Intanto nel pannello c'è scritto "Sto rimettendo i programmi in più per la nuova versione di Resurgo.", e alla fine "I programmi in più sono di nuovo pronti." (per dieci minuti). Nel frattempo i programmi mancano, ma niente è rotto.
+
+![L'avviso nel pannello dopo l'aggiornamento](foto/programmi-avviso.png)
+
+**Partito da un file o dalla rete.** Lì la radice è già un overlay in memoria: apk installa direttamente lì, e la pagina dice che allo spegnimento i programmi spariscono. Una cosa trovata provando: `fstab` rimonta la radice in sola lettura anche dal vivo, quindi `resurgo-programmi` la riapre in scrittura prima di apk.
+
+**Lo specchio.** Nel sistema `/etc/apk/repositories` non punta più a dl-cdn.alpinelinux.org (Fastly) ma a GARR (`alpinelinux.mirror.garr.it`, la rete italiana della ricerca, a Bari). Se non risponde, `resurgo-programmi` prova RWTH Aachen e poi l'ETH di Zurigo. Ho controllato che tutti e tre abbiano v3.24 per x86, x86_64 e aarch64, main e community. GARR e Aachen erano aggiornati al giorno stesso, Zurigo di due giorni prima. La costruzione dell'immagine resta su dl-cdn.
+
+**Il comando.** `build/sistema/resurgo-programmi`, in `/usr/sbin`:
+
+- `elenco`: anche senza amministratore. Una riga `STATO` (pronto, da rifare, dal vivo) e una riga per programma, separata da tab: id, nome, descrizione, MB, installato, adatto alla fascia, consigliato. I programmi delle altre architetture non ci sono;
+- `installa ID`, `togli ID`, `consigliati` (KeePassXC più AbiWord e Gnumeric sui computer leggeri, LibreOffice sugli altri), `ripara`: scrivono PASSO, PERCENTO, FATTO, ERRORE come `resurgo-installa-disco`. Il percento viene da apk (`--progress-fd`);
+- gli id si controllano contro il catalogo e basta: ad apk arrivano solo i pacchetti scritti nel catalogo. Le regole di doas sono una per comando esatto (`/etc/doas.d/resurgo-programmi.conf`, fatto da `costruisci.sh` dal catalogo). Un'installazione alla volta (flock). Il registro è in `/var/log/resurgo-programmi.log`.
+
+**Il catalogo** è `/usr/share/resurgo/programmi/catalogo`. I pacchetti li ho controllati negli indici di Alpine 3.24 per tutte e tre le architetture. I MB sono quelli che apk dice di installare sopra il sistema x86_64 (`apk add --simulate`, pesi dall'indice).
+
+| programma | pacchetti | fascia | architetture | MB |
+| --- | --- | --- | --- | --- |
+| KeePassXC | keepassxc, keepassxc-lang | tutte | tutte | 120 |
+| LibreOffice | writer, calc, impress, lang-it | normale | tutte | 570 |
+| AbiWord e Gnumeric | abiword, gnumeric, gnumeric-lang | tutte | tutte | 80 |
+| LibreWolf | librewolf | completo | x86_64, aarch64 | 310 |
+| Firefox ESR | firefox-esr | normale | x86 (dove LibreWolf non c'è) | 300 |
+| Thunderbird | thunderbird | normale | x86_64, aarch64 | 285 |
+| Evince | evince, evince-lang | tutte | tutte | 20 |
+| Ristretto | ristretto, ristretto-lang | tutte | tutte | 12 |
+| Celluloid | celluloid, celluloid-lang | tutte | tutte | 100 |
+| Simple Scan | simple-scan, simple-scan-lang | tutte | tutte | 30 |
+| OCRmyPDF | ocrmypdf, tesseract-ocr-data-ita | completo | x86_64, aarch64 | 210 |
+
+LibreOffice di Alpine si porta dietro Python e Qt 6: per questo pesa 570 MB. Firefox ESR prende `/usr/share/resurgo/programmi/firefox-policies.json`, copiato nella sua cartella `distribution`: ricerca DuckDuckGo (quella di Resurgo) e via Google, niente Safe Browsing, posizione, telemetria, studi e Pocket. Di Firefox ESR in Alpine non c'è l'italiano (`firefox-esr-intl` porta solo icu), e nemmeno di Thunderbird.
+
+**La pagina Programmi** nelle Impostazioni: un elenco, con nome, descrizione, MB e un pulsante Installa o Togli. Sopra, "Installa quelli consigliati", se ne manca qualcuno. I programmi sopra la fascia del computer stanno sotto "Per computer più potenti", e il loro Installa prima chiede: "Su questo computer ... può essere lento." Mentre lavora, sotto il titolo ci sono il passo, la barra e alla fine la frase di `resurgo-programmi`.
+
+![La pagina Programmi](foto/programmi-impostazioni.png)
+
+![Il menu dopo l'installazione](foto/programmi-menu.png)
+
+**Prove** (`PROVA=programmi`, `build/prova/misura-programmi` e `programmi.start`; `prova-vivo.sh` ora accetta `RETE=si`). QEMU con KVM, 2 processori, 2 GB, disco da 4 GB, rete del server. I tempi dipendono dalla rete: sono quelli del server, non di una casa.
+
+| | x86_64 installato | x86 installato | dal vivo (x86_64) |
+| --- | --- | --- | --- |
+| installa KeePassXC | 8 s, strato 124 MB | | |
+| installa AbiWord e Gnumeric | 6 s, strato 194 MB | | |
+| installa Celluloid | | 11 s, strato 110 MB, rimette x265 e srt | |
+| consigliati (KeePassXC, AbiWord e Gnumeric) | | | 8 s, 211 MB di RAM in meno |
+| partono (lanciati dalla prova), anche dopo il riavvio | sì, e sono nel menu | sì | sì (KeePassXC) |
+| togli AbiWord e Gnumeric | 1 s, strato di nuovo 124 MB | | |
+| dopo l'aggiornamento alla versione 2 | strato non montato, rifatto in 6 s (10 s dopo il desktop), KeePassXC riparte | | |
+
+Nei primi giri le installazioni duravano 60-90 secondi: la colpa era il modo in cui cercavo le librerie video (un `grep` su tutti i file nuovi). Ora le cerco nel registro di apk e il resto è quasi tutto scaricare. Su una rete di casa ci vorrà di più.
+
+Con KeePassXC e AbiWord installati `/var` passa da 1770 a 1507 MB liberi. L'immagine: il sistema in erofs passa da 402.259.968 a 402.276.352 byte (16 KB in più: lo script, il servizio, il catalogo, le regole di Firefox), sempre 384 MB su x86_64.
+
+Non provato:
+
+- un PC vero, una rete di casa lenta, una rete che cade a metà installazione (in quel caso lo strato si segna da rifare, ma non l'ho visto succedere);
+- aarch64: il catalogo è controllato, l'immagine non l'ho costruita;
+- LibreOffice, LibreWolf, Firefox ESR, Thunderbird, Evince, Ristretto, Simple Scan e OCRmyPDF installati davvero: per loro ho fatto solo la simulazione di apk, che li risolve tutti. Le regole di Firefox quindi non le ho viste applicate;
+- nella pagina, il pulsante "Installa quelli consigliati", l'avviso "può essere lento" e la parte "Per computer più potenti" non li ho cliccati né visti nella foto (il comando `consigliati` sì, dal vivo);
+- su x86 l'aggiornamento A/B e il togli; dal vivo il togli;
+- le prove usano il DNS ricorsivo (`DNS=ricorsivo`), come quelle della tappa 2: con il DNS cifrato, nella macchina virtuale del server, nessun nome si risolveva.
+
+Cosa resta: un programma che apk sostituisce nel sistema (oggi solo `icu-data-en`) vale per tutto il sistema finché lo strato è montato. Se un pacchetto di Alpine dichiara di sostituire file di un altro pacchetto del sistema, la sua versione nasconde quella del sistema fino al prossimo aggiornamento: non è successo con nessun programma del catalogo, ma lo script non lo impedisce. OCRmyPDF si usa solo dal terminale.
