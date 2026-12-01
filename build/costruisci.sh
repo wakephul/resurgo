@@ -248,6 +248,21 @@ install -Dm755 "$QUI/sistema/resurgo-programmi.initd" "$R/etc/init.d/resurgo-pro
 install -Dm644 "$QUI/sistema/programmi-catalogo" "$R/usr/share/resurgo/programmi/catalogo"
 install -Dm644 "$QUI/sistema/programmi-specchi" "$R/usr/share/resurgo/programmi/specchi"
 install -Dm644 "$QUI/sistema/firefox-policies.json" "$R/usr/share/resurgo/programmi/firefox-policies.json"
+# il motore di ricerca di chi non ne ha scelto uno (favilla, impostazioni)
+install -Dm644 "$QUI/sistema/ricerca" "$R/etc/resurgo/ricerca"
+# i pacchetti nostri per i programmi in piu' che alpine non ha (searxng): un repository dentro l'immagine,
+# con l'indice firmato dalla chiave di resurgo (che il sistema ha gia' in /etc/apk/keys)
+NOSTRI="$R/usr/share/resurgo/repo/$ARCH"
+for p in searxng; do
+	for f in "$REPO/$ARCH/$p"-[0-9]*.apk; do
+		if [ -f "$f" ]; then mkdir -p "$NOSTRI"; cp "$f" "$NOSTRI/"; fi
+	done
+done
+if [ -d "$NOSTRI" ]; then
+	apk add -q --no-cache abuild >/dev/null
+	apk index -q --keys-dir "$R/etc/apk/keys" -o "$NOSTRI/APKINDEX.tar.gz" "$NOSTRI"/*.apk
+	abuild-sign -q -k /chiavi/resurgo.rsa -p resurgo.rsa.pub "$NOSTRI/APKINDEX.tar.gz"
+fi
 {
 	echo "# le impostazioni installano e tolgono i programmi del catalogo, uno per regola"
 	for c in consigliati ripara; do echo "permit nopass :resurgo cmd /usr/sbin/resurgo-programmi args $c"; done

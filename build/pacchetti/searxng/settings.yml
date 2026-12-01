@@ -1,0 +1,52 @@
+# searxng di resurgo: gira su questo computer, per una persona sola, e risponde solo a 127.0.0.1.
+# parte dalle impostazioni di searxng e tiene solo i motori qui sotto: niente google, bing, startpage.
+# provati il 01/12/2026 da una connessione di casa, e tolti: qwant (403), mojeek (captcha), yep (403), brave
+# (da novembre 2026 nasconde gli indirizzi dei risultati dietro /go/v1/, che senza javascript non si aprono)
+use_default_settings:
+  engines:
+    keep_only:
+      - mwmbl
+      - wikipedia
+      - wikidata
+      - openstreetmap
+      - wikicommons.images
+
+general:
+  instance_name: "Ricerca"
+  # le statistiche dei motori restano sul computer, ma non servono a nessuno
+  enable_metrics: false
+
+search:
+  safe_search: 0
+  # i suggerimenti mentre scrivi andrebbero a un altro motore: spenti
+  autocomplete: ""
+  default_lang: "it-IT"
+  formats: [html]
+
+server:
+  bind_address: "127.0.0.1"
+  port: 8888
+  # la chiave arriva da SEARXNG_SECRET (la fa /usr/bin/searxng, una per utente)
+  # una persona sola: niente limiti alle richieste, niente valkey
+  limiter: false
+  public_instance: false
+  # le immagini dei risultati non passano da qui: sul computer di casa non nasconderebbe niente e costa memoria
+  image_proxy: false
+  method: "GET"
+
+valkey:
+  url: false
+
+ui:
+  default_locale: "it"
+  query_in_title: true
+
+outgoing:
+  request_timeout: 3.0
+  # poca memoria: poche connessioni
+  pool_connections: 10
+  pool_maxsize: 4
+
+engines:
+  - name: mwmbl
+    disabled: false

@@ -13,6 +13,8 @@
 #include <net/if.h>
 #include <arpa/inet.h>
 #include <string.h>
+#include <signal.h>
+#include <unistd.h>
 #include "aspetto.h"
 
 static char *leggi(const char *percorso) {
@@ -638,6 +640,71 @@ static GtkWidget *rete(void) {
 	return p;
 }
 
+/* ---- il motore di ricerca ----
+ * la scelta sta in ~/.config/resurgo/ricerca, una riga: searxng, mwmbl o duckduckgo. la leggono favilla e
+ * searxng (/usr/bin/searxng, che parte con la sessione solo se e' la scelta). senza scelta: searxng se e'
+ * installato, se no quello del sistema (/etc/resurgo/ricerca) */
+static const struct { const char *id, *nome, *nota; } motori[] = {
+	{"searxng", "SearXNG su questo computer", "Gira qui e chiede a Mwmbl, Wikipedia e OpenStreetMap. Niente Google e niente Bing."},
+	{"mwmbl", "Mwmbl", "Open source e senza scopo di lucro, con un indice suo. Sulle cose vicino a te trova poco."},
+	{"duckduckgo", "DuckDuckGo (usa Bing)", "Trova bene anche in italiano, ma non è open source e i risultati li prende da Bing, di Microsoft."},
+};
+
+static gboolean searxng_installato(void) { return g_file_test("/usr/bin/searxng", G_FILE_TEST_IS_EXECUTABLE); }
+
+/* la prima riga che non e' un commento */
+static char *ricerca_letta(const char *percorso) {
+	char *testo = leggi(percorso), *id = NULL;
+	char **righe = g_strsplit(testo ? testo : "", "\n", -1);
+	for (char **r = righe; *r && !id; r++) if (*g_strstrip(*r) && **r != '#') id = g_strdup(*r);
+	g_strfreev(righe);
+	g_free(testo);
+	return id;
+}
+
+static char *ricerca_file(void) { return g_build_filename(g_get_user_config_dir(), "resurgo", "ricerca", NULL); }
+
+/* searxng acceso da /usr/bin/searxng scrive il suo numero di processo: lo si spegne solo se e' davvero lui */
+static void searxng_ferma(void) {
+	char *f = g_strdup_printf("%s/searxng-%u.pid", g_getenv("XDG_RUNTIME_DIR") ? g_getenv("XDG_RUNTIME_DIR") : "/tmp", getuid());
+	char *pid = leggi(f), *cmd = NULL, *proc = pid ? g_strdup_printf("/proc/%d/cmdline", atoi(pid)) : NULL;
+	gsize n = 0;
+	if (proc && atoi(pid) > 1 && g_file_get_contents(proc, &cmd, &n, NULL) && g_strstr_len(cmd, n, "searx.webapp")) kill(atoi(pid), SIGTERM);
+	g_free(f); g_free(pid); g_free(cmd); g_free(proc);
+}
+
+static void ricerca_cambiata(GtkToggleButton *b, gpointer id) {
+	if (!gtk_toggle_button_get_active(b)) return;
+	char *f = ricerca_file(), *dir = g_path_get_dirname(f), *riga = g_strconcat(id, "\n", NULL);
+	g_mkdir_with_parents(dir, 0700);
+	g_file_set_contents(f, riga, -1, NULL);
+	if (!strcmp(id, "searxng")) g_spawn_command_line_async("searxng", NULL); else searxng_ferma();
+	g_free(f); g_free(dir); g_free(riga);
+}
+
+static GtkWidget *ricerca(void) {
+	char *f = ricerca_file(), *scelto = ricerca_letta(f);
+	g_free(f);
+	if (scelto && !strcmp(scelto, "searxng") && !searxng_installato()) { g_free(scelto); scelto = NULL; }
+	if (!scelto) scelto = searxng_installato() ? g_strdup("searxng") : ricerca_letta("/etc/resurgo/ricerca");
+	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8), *gruppo = NULL;
+	gtk_widget_set_size_request(scatola, 480, -1);
+	gtk_widget_set_halign(scatola, GTK_ALIGN_START);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Motore di ricerca"), FALSE, FALSE, 0);
+	for (guint i = 0; i < G_N_ELEMENTS(motori); i++) {
+		if (!strcmp(motori[i].id, "searxng") && !searxng_installato()) continue;
+		GtkWidget *b = aspetto_scelta(gruppo, motori[i].nome, motori[i].nota, 0);
+		/* la scelta di aspetto.h applica l'aspetto: qui serve solo scrivere il motore */
+		g_signal_handlers_disconnect_by_func(b, aspetto_cambiata, NULL);
+		if (!gruppo) gruppo = b;
+		if (scelto && !strcmp(scelto, motori[i].id)) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(b), TRUE);
+		g_signal_connect(b, "toggled", G_CALLBACK(ricerca_cambiata), (gpointer)motori[i].id);
+		gtk_box_pack_start(GTK_BOX(scatola), b, FALSE, FALSE, 0);
+	}
+	g_free(scelto);
+	return scatola;
+}
+
 static GtkWidget *privacy(void) {
 	GtkWidget *g, *p = nuova_pagina("Privacy", &g);
 	char *conf = leggi("/etc/unbound/unbound.conf");
@@ -656,6 +723,9 @@ static GtkWidget *privacy(void) {
 		riga(g, "Blocco", "nessun elenco installato");
 	}
 	riga(g, "Telemetria", "nessuna: Resurgo non manda niente a nessuno");
+	GtkWidget *r = ricerca();
+	gtk_widget_set_margin_top(r, 12);
+	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), r, FALSE, FALSE, 0);
 	return p;
 }
 
@@ -758,6 +828,8 @@ static void prog_riga_letta(GObject *o, GAsyncResult *r, gpointer d) {
 		g_object_unref(o);
 		g_object_unref(p);
 		prog_al_lavoro = FALSE;
+		/* searxng appena installato parte subito (se e' la ricerca scelta); appena tolto si spegne */
+		if (searxng_installato()) g_spawn_command_line_async("searxng", NULL); else searxng_ferma();
 		gtk_widget_hide(prog_passo);
 		gtk_widget_hide(prog_barra);
 		programmi_riempi();

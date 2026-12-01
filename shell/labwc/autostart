@@ -4,3 +4,5 @@ swaybg -c "#5A6B70" &
 resurgo-aspetto &
 # partito da un file (programma per windows) o dalla rete: si e' qui per installare, si apre l'installatore
 if grep -q 'resurgo.vivo=' /proc/cmdline; then resurgo-installa & else resurgo-benvenuto & fi
+# searxng, il motore di ricerca sul computer, se e' installato (programmi in piu') e se e' la ricerca scelta
+command -v searxng >/dev/null && searxng &

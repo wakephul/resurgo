@@ -7,7 +7,11 @@
 		"DontCheckDefaultBrowser": true,
 		"FirefoxHome": {"SponsoredTopSites": false, "SponsoredPocket": false, "Pocket": false, "Locked": false},
 		"FirefoxSuggest": {"SponsoredSuggestions": false, "ImproveSuggest": false, "Locked": false},
-		"SearchEngines": {"Default": "DuckDuckGo", "Remove": ["Google"]},
+		"SearchEngines": {
+			"Add": [{"Name": "Mwmbl", "URLTemplate": "https://mwmbl.org/search?q={searchTerms}", "Method": "GET", "Description": "open source, senza scopo di lucro"}],
+			"Default": "Mwmbl",
+			"Remove": ["Google", "Bing", "Amazon.com", "eBay"]
+		},
 		"Permissions": {"Location": {"BlockNewRequests": true, "Locked": true}},
 		"Preferences": {
 			"geo.enabled": {"Value": false, "Status": "locked"},

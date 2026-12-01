@@ -12,4 +12,5 @@ evince|Evince|Apre e stampa i PDF.|evince evince-lang|leggero|x86 x86_64 aarch64
 ristretto|Ristretto|Guarda le foto e le immagini.|ristretto ristretto-lang|leggero|x86 x86_64 aarch64|12
 celluloid|Celluloid|Guarda i video e ascolta la musica che hai sul computer.|celluloid celluloid-lang|leggero|x86 x86_64 aarch64|100
 simple-scan|Simple Scan|Fa le scansioni con lo scanner e le salva in PDF.|simple-scan simple-scan-lang|leggero|x86 x86_64 aarch64|30
+searxng|SearXNG|Il motore di ricerca che gira sul tuo computer, senza Google e senza Bing. Lo usa Favilla.|searxng|completo|x86_64 aarch64|145
 ocrmypdf|OCRmyPDF|Rende cercabile il testo dei PDF scansionati. Si usa dal terminale.|ocrmypdf tesseract-ocr-data-ita|completo|x86_64 aarch64|210

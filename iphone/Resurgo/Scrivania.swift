@@ -187,7 +187,8 @@ final class Scrivania: UIViewController, WKNavigationDelegate {
 		if !t.contains(" ") && t.contains(".") {
 			if !t.contains("://") { u = "https://" + t }
 		} else {
-			var c = URLComponents(string: "https://duckduckgo.com/")!
+			// mwmbl: open source, senza scopo di lucro, indice suo (come favilla sui computer senza searxng)
+			var c = URLComponents(string: "https://mwmbl.org/search")!
 			c.queryItems = [URLQueryItem(name: "q", value: t)]
 			u = c.url!.absoluteString
 		}

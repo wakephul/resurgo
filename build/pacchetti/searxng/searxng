@@ -1,0 +1,17 @@
+#!/bin/sh
+# searxng di resurgo: il motore di ricerca che gira su questo computer, per questo utente, solo su
+# 127.0.0.1:8888. parte con la sessione (autostart di labwc) se la ricerca scelta nelle impostazioni e'
+# searxng, o se non se n'e' scelta nessuna. favilla lo usa, e se non risponde cerca con mwmbl
+c=${XDG_CONFIG_HOME:-$HOME/.config}/resurgo
+scelta=$(grep -v '^#' "$c/ricerca" 2>/dev/null | head -n 1)
+[ "${scelta:-searxng}" = searxng ] || exit 0
+pid=${XDG_RUNTIME_DIR:-/tmp}/searxng-$(id -u).pid
+# gia' acceso
+p=$(cat "$pid" 2>/dev/null) && grep -qs searx.webapp "/proc/$p/cmdline" && exit 0
+mkdir -p "$c"
+# la chiave che firma i cookie delle preferenze: una per utente, fatta la prima volta
+[ -s "$c/searxng-chiave" ] || (umask 077; od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "$c/searxng-chiave")
+SEARXNG_SECRET=$(cat "$c/searxng-chiave")
+export SEARXNG_SECRET SEARXNG_SETTINGS_PATH=/etc/searxng/settings.yml PYTHONPATH=/usr/lib/searxng
+echo $$ > "$pid"
+exec python3 -m searx.webapp > /dev/null 2>&1

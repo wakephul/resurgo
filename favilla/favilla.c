@@ -12,6 +12,11 @@
  *
  * senza indirizzi la scheda nuova apre /usr/share/favilla/nuova.html: ricerca e le app web (siti).
  *
+ * il motore di ricerca: quello scelto nelle impostazioni (~/.config/resurgo/ricerca); se non c'e', searxng
+ * se e' installato; se no quello del sistema (/etc/resurgo/ricerca, mwmbl). searxng gira su questo computer:
+ * se non risponde, si cerca con mwmbl e lo si accende per la prossima volta. la nuova scheda cerca aprendo
+ * cerca:testo, che favilla gira al motore.
+ *
  * schede addormentate: oltre il limite scritto da mantice in /run/mantice/favilla (schede_attive=N,
  * 0 = nessun limite) la scheda usata meno di recente si chiude, ricordando l'indirizzo, e si
  * riapre quando ci torni. la variabile FAVILLA_SCHEDE scavalca il file (per le prove).
@@ -29,7 +34,14 @@
 #define FILTRO_ID "resurgo"
 /* la pagina della nuova scheda: ricerca e le app web (siti) piu' usate */
 #define NUOVA_SCHEDA "file:///usr/share/favilla/nuova.html"
-#define CERCA "https://duckduckgo.com/?q="
+#define CERCA_SISTEMA "/etc/resurgo/ricerca"
+#define SEARXNG_PORTA 8888
+
+static const struct { const char *id, *indirizzo; } motori[] = {
+	{"searxng", "http://127.0.0.1:8888/search?q="},
+	{"mwmbl", "https://mwmbl.org/search?q="},
+	{"duckduckgo", "https://duckduckgo.com/?q="},
+};
 
 typedef struct {
 	WebKitWebView *vista;      /* NULL quando la scheda dorme */
@@ -101,7 +113,9 @@ static void scrivi_risultati(void) {
 		Scheda *s = g_ptr_array_index(schede, i);
 		const char *titolo = s->vista ? webkit_web_view_get_title(s->vista) : s->titolo;
 		char *t = g_strescape(titolo ? titolo : "", NULL);
-		char *u = g_strescape(s->url ? s->url : "", NULL);
+		/* l'indirizzo dove la pagina e' arrivata (dopo i rimandi, e cerca:testo diventato ricerca) */
+		const char *dove = s->vista && webkit_web_view_get_uri(s->vista) ? webkit_web_view_get_uri(s->vista) : s->url;
+		char *u = g_strescape(dove ? dove : "", NULL);
 		printf("  {\"url\": \"%s\", \"caricata\": %s, \"secondi\": %.2f, \"titolo\": \"%s\", \"processo\": \"%s\", \"addormentata\": %s}%s\n",
 		       u, s->finito ? "true" : "false", s->secondi, t, s->fine_processo ? s->fine_processo : "vivo",
 		       s->addormentata ? "true" : "false", i + 1 < schede->len ? "," : "");
@@ -136,6 +150,7 @@ static void controlla_fine(void) {
 }
 
 static void controlla_sonno(void);
+static gboolean decidi(WebKitWebView *v, WebKitPolicyDecision *d, WebKitPolicyDecisionType tipo, gpointer dati);
 
 /* nella barra l'indirizzo della pagina; per la nuova scheda niente, si vede "Cerca o scrivi un indirizzo" */
 static void mostra_indirizzo(const char *uri) {
@@ -193,6 +208,7 @@ static void crea_vista(Scheda *s) {
 	g_signal_connect(v, "load-changed", G_CALLBACK(caricamento), s);
 	g_signal_connect(v, "notify::title", G_CALLBACK(titolo_cambiato), s);
 	g_signal_connect(v, "web-process-terminated", G_CALLBACK(processo_finito), s);
+	g_signal_connect(v, "decide-policy", G_CALLBACK(decidi), NULL);
 	GList *figli = gtk_container_get_children(GTK_CONTAINER(s->contenitore));
 	for (GList *f = figli; f; f = f->next) gtk_widget_destroy(f->data);
 	g_list_free(figli);
@@ -275,6 +291,73 @@ static WebKitWebView *nuova_scheda(const char *url) {
 	return s->vista;
 }
 
+/* la prima riga che non e' un commento, se e' un motore che conosciamo */
+static const char *motore_da(const char *percorso) {
+	char *testo = NULL;
+	const char *trovato = NULL;
+	if (!g_file_get_contents(percorso, &testo, NULL, NULL)) return NULL;
+	char **righe = g_strsplit(testo, "\n", -1);
+	for (char **r = righe; *r && !trovato; r++) {
+		g_strstrip(*r);
+		if (!**r || **r == '#') continue;
+		for (guint i = 0; i < G_N_ELEMENTS(motori); i++) if (!strcmp(*r, motori[i].id)) trovato = motori[i].id;
+		break;
+	}
+	g_strfreev(righe);
+	g_free(testo);
+	return trovato;
+}
+
+static gboolean searxng_installato(void) { return g_file_test("/usr/bin/searxng", G_FILE_TEST_IS_EXECUTABLE); }
+
+/* searxng risponde? e' sullo stesso computer: se e' spento la connessione e' rifiutata subito */
+static gboolean searxng_acceso(void) {
+	GSocketClient *c = g_socket_client_new();
+	g_socket_client_set_timeout(c, 1);
+	GSocketConnection *conn = g_socket_client_connect_to_host(c, "127.0.0.1", SEARXNG_PORTA, NULL, NULL);
+	if (conn) g_object_unref(conn);
+	g_object_unref(c);
+	return conn != NULL;
+}
+
+/* l'indirizzo per cercare testo, col motore scelto */
+static char *indirizzo_ricerca(const char *testo) {
+	char *utente = g_build_filename(g_get_user_config_dir(), "resurgo", "ricerca", NULL);
+	const char *id = motore_da(utente);
+	g_free(utente);
+	if (id && !strcmp(id, "searxng") && !searxng_installato()) id = NULL;
+	if (!id) id = searxng_installato() ? "searxng" : motore_da(CERCA_SISTEMA);
+	if (!id) id = "mwmbl";
+	if (!strcmp(id, "searxng") && !searxng_acceso()) {
+		g_spawn_command_line_async("searxng", NULL);
+		id = "mwmbl";
+	}
+	const char *base = motori[1].indirizzo;
+	for (guint i = 0; i < G_N_ELEMENTS(motori); i++) if (!strcmp(id, motori[i].id)) base = motori[i].indirizzo;
+	char *chiave = g_uri_escape_string(testo, NULL, TRUE);
+	char *url = g_strconcat(base, chiave, NULL);
+	g_free(chiave);
+	return url;
+}
+
+/* la nuova scheda cerca aprendo cerca:testo: qui diventa la ricerca vera */
+static gboolean decidi(WebKitWebView *v, WebKitPolicyDecision *d, WebKitPolicyDecisionType tipo, gpointer dati) {
+	(void)dati;
+	if (tipo != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) return FALSE;
+	WebKitNavigationAction *a = webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(d));
+	const char *uri = webkit_uri_request_get_uri(webkit_navigation_action_get_request(a));
+	if (!uri || !g_str_has_prefix(uri, "cerca:")) return FALSE;
+	webkit_policy_decision_ignore(d);
+	char *testo = g_uri_unescape_string(uri + strlen("cerca:"), NULL);
+	if (testo && *testo) {
+		char *url = indirizzo_ricerca(testo);
+		webkit_web_view_load_uri(v, url);
+		g_free(url);
+	}
+	g_free(testo);
+	return TRUE;
+}
+
 static void vai(GtkEntry *e, gpointer dati) {
 	(void)dati;
 	char *testo = g_strstrip(g_strdup(gtk_entry_get_text(e)));
@@ -282,10 +365,8 @@ static void vai(GtkEntry *e, gpointer dati) {
 	int noto = schema && (!g_ascii_strcasecmp(schema, "http") || !g_ascii_strcasecmp(schema, "https")
 		|| !g_ascii_strcasecmp(schema, "file") || !g_ascii_strcasecmp(schema, "about"));
 	/* senza punto o con spazi non e' un indirizzo: si cerca */
-	char *chiave = g_uri_escape_string(testo, NULL, TRUE);
-	char *url = noto ? g_strdup(testo) : !strchr(testo, '.') || strchr(testo, ' ') ? g_strconcat(CERCA, chiave, NULL)
+	char *url = noto ? g_strdup(testo) : !strchr(testo, '.') || strchr(testo, ' ') ? indirizzo_ricerca(testo)
 		: g_strconcat("https://", testo, NULL);
-	g_free(chiave);
 	g_free(schema);
 	g_free(testo);
 	WebKitWebView *v = vista_corrente();

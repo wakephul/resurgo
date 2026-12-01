@@ -1,0 +1,3 @@
+# il motore di ricerca di resurgo quando l'utente non ne ha scelto uno (impostazioni, privacy, che scrive
+# ~/.config/resurgo/ricerca) e searxng non e' installato. uno tra: mwmbl, searxng, duckduckgo
+mwmbl

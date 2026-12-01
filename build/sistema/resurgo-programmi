@@ -31,6 +31,8 @@ umask 022
 
 CATALOGO=/usr/share/resurgo/programmi/catalogo
 SPECCHI=/usr/share/resurgo/programmi/specchi
+# i pacchetti nostri che alpine non ha (searxng): stanno nell'immagine, firmati con la chiave di resurgo
+NOSTRI=/usr/share/resurgo/repo
 CASA=/var/lib/resurgo/programmi
 SCELTI=$CASA/scelti
 RUN=/run/resurgo-programmi
@@ -134,7 +136,7 @@ smonta() {
 specchio() {
 	for m in $(grep -v '^#' "$SPECCHI"); do
 		if apk --root "$RADICE" --no-interactive --cache-dir /var/cache/apk --repositories-file /dev/null \
-			-X "$m/$RAMO/main" -X "$m/$RAMO/community" update >> "$REGISTRO" 2>&1; then
+			-X "$m/$RAMO/main" -X "$m/$RAMO/community" -X "$NOSTRI" update >> "$REGISTRO" 2>&1; then
 			SPECCHIO=$m; registra "specchio $m"; return 0
 		fi
 	done
@@ -155,7 +157,7 @@ apk_fai() {
 	[ "$azione" = add ] && set -- $(sistema) "$@"
 	echo 1 > "$RUN/esito"
 	{ apk --root "$RADICE" --no-interactive --cache-dir /var/cache/apk --repositories-file /dev/null \
-		-X "$SPECCHIO/$RAMO/main" -X "$SPECCHIO/$RAMO/community" --progress-fd 3 "$azione" "$@" \
+		-X "$SPECCHIO/$RAMO/main" -X "$SPECCHIO/$RAMO/community" -X "$NOSTRI" --progress-fd 3 "$azione" "$@" \
 		3>&1 >> "$REGISTRO" 2>&1; echo $? > "$RUN/esito"; } | {
 		ultimo=-1
 		while read -r f _; do
@@ -199,7 +201,7 @@ pulisci() { # strato
 	rm -rf "$S/var" "$S/tmp" "$S/run" "$S/dev" "$S/proc" "$S/sys" "$S/root" "$S/home"
 	# solo l'italiano, come nel sistema
 	[ -d "$S/usr/share/locale" ] && find "$S/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it -exec rm -rf {} +
-	# firefox: le regole senza google (ricerca, safe browsing, posizione, telemetria)
+	# firefox: le regole senza google (ricerca con mwmbl, safe browsing, posizione, telemetria)
 	for d in "$S"/usr/lib/firefox*; do
 		[ -d "$d/distribution" ] && cp /usr/share/resurgo/programmi/firefox-policies.json "$d/distribution/policies.json"
 	done

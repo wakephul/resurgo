@@ -1,0 +1,85 @@
+#!/bin/sh
+# prova del motore di ricerca, sul sistema installato. le foto e i tasti li fa prova-qemu.sh ("MISURA scatta",
+# "MISURA tasti").
+#   leggero e normale: si cerca con mwmbl (nessuna scelta, searxng non c'e'), dalla barra e dalla nuova scheda
+#   completo: installa searxng come le impostazioni (doas -n), lo accende come la sessione, cerca dalla barra e
+#   dalla nuova scheda, misura la memoria; poi searxng spento (favilla cerca con mwmbl e lo riaccende) e la
+#   scelta di duckduckgo
+SER=$(cat /etc/resurgo-seriale)
+P=/usr/sbin/resurgo-programmi
+scrivi() { echo "MISURA $*" > "$SER"; }
+tasti() { scrivi "tasti $*"; sleep $(( $# / 2 + 3 )); }
+# la foto la fa prova-qemu.sh entro un paio di secondi: si aspetta prima di andare avanti
+scatta() { scrivi "scatta $1"; sleep 5; }
+# una parola alla volta, in tasti di qemu (spazio = spc)
+scrivi_testo() { tasti $(echo "$1" | sed 's/ /_/g; s/./& /g; s/_/spc/g'); }
+fascia=$(sed -n 's/^fascia=//p' /run/mantice/fascia)
+memoria() { p=$(pgrep -f '[s]earx.webapp' | head -n 1); echo "ram_usata_mb=$(free -m | awk '/^Mem:/ {print $3}') searxng_rss_mb=$([ -n "$p" ] && awk '/^VmRSS/ {print int($2 / 1024)}' /proc/$p/status)"; }
+# favilla apre cerca:testo come la nuova scheda e dice dove e' finita (indirizzo e titolo)
+cerca() { # nome testo...
+	n=$1; shift
+	for t; do set -- "$@" "cerca:$t"; shift; done
+	favilla --misura 40 "$@" > /tmp/cerca.json 2>/dev/null
+	scrivi "cerca $n $(tr -d '\n' < /tmp/cerca.json | sed 's/"memoria_mb[^[]*//' | cut -c1-600)"
+}
+# quello che risponde searxng, letto con python (c'e', lo usa searxng): quanti risultati, da quali motori, i primi
+risultati() { # testo
+	wget -qO /tmp/r.html "http://127.0.0.1:8888/search?q=$(echo "$1" | sed 's/ /+/g')"
+	python3 - "$1" <<'FINE' > /tmp/r.txt 2>&1
+import sys, lxml.html
+t = lxml.html.parse("/tmp/r.html").getroot()
+r = t.xpath('//article[contains(@class,"result")]')
+print(sys.argv[1], ":", len(r), "risultati;", "infobox:", " ".join(x.strip() for x in t.xpath('//aside[contains(@class,"infobox")]//h2//text()'))[:60], ";",
+      "non rispondono:", " ".join(s.strip() for s in t.xpath('//*[@id="engines_msg"]//text()') if s.strip())[:200])
+for a in r[:8]:
+    print(" |", ",".join(a.xpath('.//div[contains(@class,"engines")]/span/text()')), a.xpath(".//a/@href")[0][:90])
+FINE
+	scrivi "risultati $(tr '\n' ' ' < /tmp/r.txt)"
+}
+
+sleep 15
+pkill -f resurgo-benvenuto
+scrivi "fascia $fascia $(memoria) scelta_sistema=$(grep -v '^#' /etc/resurgo/ricerca) repo: $(ls /usr/share/resurgo/repo/*/ 2>&1 | tr '\n' ' ') repo_kb=$(du -sk /usr/share/resurgo/repo 2>/dev/null | cut -f1)"
+for i in $(seq 30); do nslookup mwmbl.org 127.0.0.1 > /dev/null 2>&1 && break; sleep 2; done
+scrivi "rete dopo $((i * 2)) s"
+scrivi "elenco $($P elenco 2>&1 | grep -E 'STATO|searxng' | tr '\t\n' ', ')"
+
+if [ "$fascia" != completo ]; then
+	cerca mwmbl "ricetta carbonara" "orari farmacia milano"
+	favilla > /dev/null 2>&1 & sleep 10; scatta mwmbl-apre
+	scrivi_testo "ricetta carbonara"; tasti ret; sleep 8; scatta mwmbl-barra
+	tasti ctrl-t; sleep 4; scatta mwmbl-vuota; tasti tab tab; scrivi_testo "orari farmacia milano"; tasti ret; sleep 8; scatta mwmbl-nuova
+	resurgo-impostazioni privacy > /dev/null 2>&1 & sleep 6; scatta mwmbl-impostazioni
+	scrivi fine; exit 0
+fi
+
+t0=$(date +%s)
+doas -n $P installa searxng > /tmp/prog.log 2>&1; r=$?
+scrivi "installa searxng esito=$r secondi=$(( $(date +%s) - t0 )) ultima: $(grep -E 'FATTO|ERRORE' /tmp/prog.log | tail -1) strato_mb=$(du -sm /var/lib/resurgo/programmi/strato | cut -f1) searxng=$(command -v searxng)"
+[ "$r" = 0 ] || { scrivi "registro $(tail -8 /var/log/resurgo-programmi.log | tr '\n' '|')"; scrivi fine; exit 0; }
+scrivi "prima di searxng $(memoria)"
+# come l'autostart e le impostazioni dopo l'installazione
+t0=$(date +%s)
+searxng &
+for i in $(seq 60); do nc -z 127.0.0.1 8888 2>/dev/null && break; sleep 1; done
+scrivi "searxng risponde dopo $(( $(date +%s) - t0 )) s, ascolta su: $(awk '$2 ~ /:22B8$/ && $4 == "0A" {print $2}' /proc/net/tcp) $(memoria)"
+risultati "ricetta carbonara"
+risultati "orari farmacia milano"
+scrivi "dopo due ricerche $(memoria)"
+cerca searxng "ricetta carbonara" "orari farmacia milano"
+favilla > /dev/null 2>&1 & sleep 10; scatta searxng-apre
+scrivi_testo "ricetta carbonara"; tasti ret; sleep 8; scatta searxng-barra
+tasti ctrl-t; sleep 4; scatta searxng-vuota; tasti tab tab; scrivi_testo "orari farmacia milano"; tasti ret; sleep 8; scatta searxng-nuova
+scrivi "con favilla aperta $(memoria)"
+pkill -x favilla; sleep 2
+resurgo-impostazioni privacy > /dev/null 2>&1 & sleep 6; scatta searxng-impostazioni; pkill -f resurgo-impostazioni
+# searxng spento: favilla cerca con mwmbl e lo riaccende
+pkill -f '[s]earx.webapp'; sleep 2
+cerca spento "ricetta carbonara"
+sleep 10
+scrivi "dopo: searxng $(pgrep -f '[s]earx.webapp' > /dev/null && echo riacceso || echo spento)"
+# la scelta delle impostazioni (scritta come la scrive la pagina)
+mkdir -p ~/.config/resurgo && echo duckduckgo > ~/.config/resurgo/ricerca
+cerca duckduckgo "ricetta carbonara"
+rm -f ~/.config/resurgo/ricerca
+scrivi fine

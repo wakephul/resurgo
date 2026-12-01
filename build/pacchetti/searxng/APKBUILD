@@ -1,0 +1,58 @@
+# searxng, il motore di ricerca che gira sul computer. alpine 3.24 non ce l'ha: lo facciamo noi.
+# prende searxng da github all'ultimo commit prima del passaggio a curl_cffi (04/09/2026): curl_cffi vuole
+# curl-impersonate, che alpine non ha. le dipendenze sono i py3-* di alpine; quelle che alpine non ha
+# (msgspec, valkey, httpx-socks, python-socks) le scarico qui, da pypi, e stanno dentro il pacchetto, in
+# /usr/lib/searxng: sul computer niente pip e niente pypi. il pacchetto va nel repository dentro l'immagine
+# (/usr/share/resurgo/repo) e si installa da impostazioni, programmi
+pkgname=searxng
+pkgver=2026.9.4
+pkgrel=0
+_commit=15b0c8ef3ab02a86131040e5eabc0d5b82bb9470
+_msgspec=0.21.1
+_valkey=6.1.1
+_httpx_socks=0.13.1
+_python_socks=2.7.3
+pkgdesc="motore di ricerca che chiede a piu' motori, sul computer"
+url="https://github.com/searxng/searxng"
+arch="x86_64 aarch64"
+license="AGPL-3.0-or-later"
+depends="python3 py3-certifi py3-babel py3-flask-babel py3-flask py3-jinja2 py3-lxml py3-pygments py3-dateutil
+	py3-yaml py3-httpx py3-h2 py3-sniffio py3-markdown-it-py py3-typer py3-isodate py3-whitenoise
+	py3-typing-extensions py3-brotli"
+makedepends="python3-dev py3-setuptools"
+source="searxng-$_commit.tar.gz::https://github.com/searxng/searxng/archive/$_commit.tar.gz
+	https://files.pythonhosted.org/packages/source/m/msgspec/msgspec-$_msgspec.tar.gz
+	https://files.pythonhosted.org/packages/source/v/valkey/valkey-$_valkey.tar.gz
+	https://files.pythonhosted.org/packages/source/h/httpx-socks/httpx_socks-$_httpx_socks.tar.gz
+	https://files.pythonhosted.org/packages/source/p/python-socks/python_socks-$_python_socks.tar.gz
+	settings.yml
+	searxng"
+builddir="$srcdir"
+options="!check"
+
+build() {
+	cd "$srcdir"/msgspec-$_msgspec
+	python3 setup.py build_ext --inplace
+}
+
+package() {
+	d="$pkgdir"/usr/lib/searxng
+	mkdir -p "$d"
+	cp -r "$srcdir"/searxng-$_commit/searx "$d"/
+	# senza git searxng non sa la sua versione: la scrivo
+	cat > "$d"/searx/version_frozen.py <<-FINE
+	VERSION_STRING = "$pkgver"
+	VERSION_TAG = "$pkgver"
+	DOCKER_TAG = "$pkgver"
+	GIT_URL = "$url"
+	GIT_BRANCH = "master"
+	FINE
+	# solo l'italiano, come nel sistema (l'inglese e' nel codice)
+	find "$d"/searx/translations -mindepth 1 -maxdepth 1 -type d ! -name it -exec rm -rf {} +
+	cp -r "$srcdir"/msgspec-$_msgspec/src/msgspec "$srcdir"/valkey-$_valkey/valkey \
+		"$srcdir"/httpx_socks-$_httpx_socks/httpx_socks "$srcdir"/python_socks-$_python_socks/python_socks "$d"/
+	find "$d" -name '*.c' -delete -o -name '*.h' -delete
+	python3 -m compileall -q "$d"
+	install -Dm644 "$srcdir"/settings.yml "$pkgdir"/etc/searxng/settings.yml
+	install -Dm755 "$srcdir"/searxng "$pkgdir"/usr/bin/searxng
+}
