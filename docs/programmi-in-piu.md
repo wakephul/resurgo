@@ -96,3 +96,50 @@ Una cosa da misurare prima di fissare le soglie: Firefox ESR, sul server, con un
 5. un posto da cui scaricarle, e la pagina "Programmi" nelle Impostazioni;
 6. Favilla che salva e riempie le password in KeePassXC;
 7. Flatpak sui PC completi.
+
+## Fatto
+
+01/12/2026, passi 2 e 3. Provato su x86_64 in QEMU sul server; x86 e aarch64 non li ho costruiti.
+
+**Firmware amdgpu.** `linux-firmware-radeon` di Alpine dipende da `linux-firmware-amdgpu` (27 MB), e 48 file di radeon sono collegamenti dentro `amdgpu/`. Tolta la cartella così com'era, la pulizia dei collegamenti rotti si sarebbe portata via anche quei 48 file, senza dire niente. Ora `costruisci.sh` li copia come file veri e poi toglie `amdgpu/`. Il pacchetto resta nel registro di apk, senza file, perché radeon lo chiede come dipendenza.
+
+- sistema da 409 a 384 MB (428.097.536 e 402.259.968 byte, stessa immagine di prova costruita con e senza), l'aggiornamento da 353 a 328 MB;
+- nell'immagine: 196 file e 51 collegamenti in `radeon/`, prima 148 e 99, nessun collegamento rotto in `/lib/firmware`;
+- i 232 firmware che chiede il modulo `radeon` (`modinfo -F firmware`) ci sono tutti, controllato in un container con lo stesso kernel. Una scheda Radeon vera non l'ho provata.
+
+**Codec nel registro di apk.** Li lascio. x265, openh264, fdk-aac e svt-av1 li chiede `gst-plugins-bad` (che serve a WebKit) come librerie. Toglierli dal registro vuol dire scrivere a mano nel database di apk e lasciarlo incoerente: un `apk fix` li rimetterebbe. I file restano cancellati come prima.
+
+**Fascia del computer.** Mantice, all'avvio, scrive `/run/mantice/fascia`:
+
+```
+fascia=normale
+bit=64
+livello_x86=1
+nuclei=2
+ram_mb=3919
+var_libero_mb=5637
+disco_meccanico=si
+```
+
+Le regole sono quelle della tabella sopra: leggero fino a 1200 MB, con un solo processore o con meno di 1500 MB liberi in `/var`; completo sopra 2500 MB, a 64 bit, con almeno 2 processori, 4000 MB liberi e, sui PC, un processore x86-64-v2 (SSE4.2 e POPCNT, dal 2009 circa); il resto è normale. `livello_x86` (1, 2 o 3) viene dai flag del processore, fuori da x86 è vuoto. `disco_meccanico` è sì se c'è almeno un disco meccanico, non per forza quello dei dati.
+
+Mantice parte prima che Resurgo allarghi i dati a tutto il disco, quindi al primo avvio vedrebbe `/var` piccolo. Dopo l'allargamento `resurgo-spazio` chiama `mantice fascia`, che riscrive solo quel file.
+
+Nelle Impostazioni, in "Questo computer", c'è una riga: "Questo computer è adatto ai programmi leggeri" (o normali, o completi). La domanda al primo avvio non l'ho messa: le domande al primo avvio devono restare poche. La fascia la userà la pagina dei programmi.
+
+![Questo computer](foto/fascia-impostazioni-computer.png)
+
+Prove in QEMU (`PROVA=fascia`, script `build/prova/misura-fascia`; `prova-qemu.sh` ora accetta `NUCLEI`, `DISCO_GB` e `MODELLO_CPU`):
+
+| RAM | processori | disco | processore di QEMU | fascia |
+| --- | --- | --- | --- | --- |
+| 1 GB | 2 | 4 GB (1770 MB liberi) | qemu64 (v1) | leggero |
+| 4 GB | 2 | 4 GB (1770 MB liberi) | qemu64 (v1) | normale |
+| 4 GB | 2 | 8 GB (5637 MB liberi) | qemu64 (v1) | normale |
+| 4 GB | 1 | 8 GB | qemu64 (v1) | leggero |
+| 4 GB | 2 | 8 GB | Nehalem (v2) | completo |
+| 4 GB | 2 | 8 GB | Haswell (v3) | completo |
+
+In tutte `var_libero_mb` è uguale a quello che dice `df` dopo l'allargamento. Le regole hanno anche una prova automatica (`cargo test`, `fasce_dei_programmi`), con i livelli x86 di un Core 2, un Nehalem e un Haswell.
+
+Non provato: un sistema a 32 bit (la regola c'è e la prova automatica la copre, ma l'immagine x86 non l'ho costruita), aarch64, un PC vero, una scheda Radeon vera, l'avvio dal vivo (lì `/var` sta in memoria e lo spazio libero dipende dalla RAM).
