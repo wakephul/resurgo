@@ -244,6 +244,7 @@ install -Dm400 "$LAVORO/doas-installa" "$R/etc/doas.d/resurgo-installa.conf"
 # i programmi in piu': lo strumento, il servizio che li mostra all'avvio, il catalogo, gli specchi di alpine,
 # le regole di firefox. le impostazioni lo chiamano con doas, una regola per ogni comando esatto
 install -Dm755 "$QUI/sistema/resurgo-programmi" "$R/usr/sbin/resurgo-programmi"
+install -Dm644 "$QUI/sistema/sessione.sh" "$R/etc/profile.d/resurgo.sh"
 install -Dm755 "$QUI/sistema/resurgo-programmi.initd" "$R/etc/init.d/resurgo-programmi"
 install -Dm644 "$QUI/sistema/programmi-catalogo" "$R/usr/share/resurgo/programmi/catalogo"
 install -Dm644 "$QUI/sistema/programmi-specchi" "$R/usr/share/resurgo/programmi/specchi"
