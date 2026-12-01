@@ -244,7 +244,7 @@ pulisci() { # strato
 	if [ "$VIVO" = 1 ]; then
 		rm -rf /var/cache/apk
 		for d in /usr/lib/firefox*; do
-			[ -d "$d/distribution" ] && cp /usr/share/resurgo/programmi/firefox-policies.json "$d/distribution/policies.json"
+			[ -d "$d" ] && mkdir -p "$d/distribution" && cp /usr/share/resurgo/programmi/firefox-policies.json "$d/distribution/"
 		done
 		return 0
 	fi
@@ -252,9 +252,9 @@ pulisci() { # strato
 	rm -rf "$S/var" "$S/tmp" "$S/run" "$S/dev" "$S/proc" "$S/sys" "$S/root" "$S/home"
 	# solo l'italiano, come nel sistema
 	[ -d "$S/usr/share/locale" ] && find "$S/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it -exec rm -rf {} +
-	# firefox: le regole senza google (ricerca con mwmbl, safe browsing, posizione, telemetria)
+	# firefox: le regole (ricerca con mwmbl, niente posizione e telemetria)
 	for d in "$S"/usr/lib/firefox*; do
-		[ -d "$d/distribution" ] && cp /usr/share/resurgo/programmi/firefox-policies.json "$d/distribution/policies.json"
+		[ -d "$d" ] && mkdir -p "$d/distribution" && cp /usr/share/resurgo/programmi/firefox-policies.json "$d/distribution/"
 	done
 	# file e collegamenti uguali a quelli del sistema (i trigger di apk, come i collegamenti di busybox, li
 	# riscrivono): nello strato non servono, e dopo un aggiornamento nasconderebbero quelli nuovi
@@ -288,12 +288,15 @@ attiva() {
 # i menu si rifanno: il pannello riparte da capo (SIGHUP) e legge i programmi nuovi
 avvisa_pannello() { pkill -HUP -x resurgo-pannello 2>/dev/null || true; }
 
+# esce con 3 se un altro sta gia' lavorando (rifai allora aspetta e riprova)
 blocca() {
+	[ -n "${BLOCCATO:-}" ] && return 0
 	[ "$(id -u)" = 0 ] || errore "Serve l'amministratore."
 	mkdir -p "$RUN" "$CASA"
 	chmod 755 "$RUN"
 	exec 9> "$RUN/blocco"
-	flock -n 9 || errore "Sto già installando un altro programma: aspetta che finisca."
+	flock -n 9 || { echo "ERRORE Sto già installando un altro programma: aspetta che finisca."; exit 3; }
+	BLOCCATO=1
 }
 
 spazio_libero() { df -Pm "$([ "$VIVO" = 1 ] && echo / || echo /var)" | awk 'NR == 2 {print $4}'; }
@@ -325,11 +328,11 @@ installa() { # id...
 	done
 	[ -n "$nuovi" ] || { echo "PERCENTO 100"; finale "È già installato."; exit 0; }
 	set -- $nuovi
-	# lo strato e' da rifare (aggiornamento appena fatto): si rifa' con dentro anche questi
+	# lo strato e' da rifare (aggiornamento appena fatto): si rifa' con dentro anche questi. in scelti vanno
+	# solo se ripara riesce
 	if [ "$VIVO" = 0 ] && [ -e "$CASA/da-rifare" ]; then
-		for i in "$@"; do echo "$i" >> "$SCELTI"; done
-		exec 9>&-
-		exec "$0" ripara
+		DA_RIFARE="$(cat "$SCELTI" 2>/dev/null) $*"
+		ripara; exit 0
 	fi
 	da_apk=""; da_flathub=""; mb=0
 	for i in "$@"; do
@@ -362,6 +365,8 @@ installa() { # id...
 		pulisci "$STRATO"
 		for i in "$@"; do echo "$i" >> "$SCELTI"; done
 		echo "$SISTEMA" > "$CASA/versione"
+		# tutto sul disco prima di togliere il segno: se manca la corrente, all'avvio lo strato si rifa'
+		sync
 		rm -f "$CASA/in-corso"
 		attiva || registra "overlay non montato"
 		registra "installati $* in $(( $(date +%s) - t0 )) s, strato $(du -sm "$STRATO" 2>/dev/null | cut -f1) MB"
@@ -376,6 +381,7 @@ installa() { # id...
 			errore "Non sono riuscito a installarlo. Riprova più tardi."
 		fi
 		for i in "$@"; do echo "$i" >> "$SCELTI"; done
+		sync
 		registra "installati da flathub $* in $(( $(date +%s) - t0 )) s, /var/lib/flatpak $(du -sm /var/lib/flatpak | cut -f1) MB"
 	fi
 	avvisa_pannello
@@ -412,9 +418,8 @@ togli() { # id
 		[ -z "$f" ] || errore "Prima togli $(nomi $f)."
 	fi
 	if [ "$VIVO" = 0 ] && [ -e "$CASA/da-rifare" ]; then
-		printf '%s\n' $resto > "$SCELTI"
-		exec 9>&-
-		exec "$0" ripara
+		DA_RIFARE=$resto
+		ripara; exit 0
 	fi
 	N=2
 	passo "Tolgo $(nomi "$1")"
@@ -431,6 +436,7 @@ togli() { # id
 	printf '%s\n' $resto > "$SCELTI"
 	# flatpak via: anche flathub e le sue basi, nessun programma le usa piu'
 	[ "$1" = flatpak ] && rm -rf /var/lib/flatpak
+	sync
 	rm -f "$CASA/in-corso"
 	attiva || registra "overlay non montato"
 	avvisa_pannello
@@ -447,7 +453,8 @@ ripara() {
 	[ "$VIVO" = 0 ] || errore "Resurgo non è installato su questo computer: non c'è niente da riparare."
 	scelti=""
 	da_flathub=""
-	for i in $(cat "$SCELTI" 2>/dev/null); do
+	# quelli scelti, o (da installa e togli) la lista nuova, che va in scelti solo alla fine
+	for i in ${DA_RIFARE-$(cat "$SCELTI" 2>/dev/null)}; do
 		valido "$i" || continue
 		scelti="$scelti $i"
 		[ -n "$(app_flatpak "$i")" ] && da_flathub="$da_flathub $i"
@@ -474,6 +481,7 @@ ripara() {
 	STRATO=$CASA/strato
 	printf '%s\n' $scelti > "$SCELTI"
 	echo "$SISTEMA" > "$CASA/versione"
+	sync
 	rm -f "$CASA/da-rifare" "$CASA/in-corso"
 	attiva || registra "overlay non montato"
 	rm -rf "$CASA/strato.vecchio"
@@ -513,19 +521,26 @@ rifai() {
 	sleep 20
 	while :; do
 		"$0" ripara > "$RUN/ripara.log" 2>&1; r=$?
-		[ "$r" = 2 ] || break
+		# 2: niente rete. 3: un'altra installazione in corso, che lo strato forse lo rifa' lei
+		case $r in 2|3) ;; *) break ;; esac
 		sleep 30
+		[ -e "$CASA/da-rifare" ] || { r=0; break; }
 	done
 	if [ "$r" = 0 ]; then echo "fatto I programmi in più sono di nuovo pronti." > "$AVVISO"
 	else echo "errore Non sono riuscito a rimettere i programmi in più. Riprova da Impostazioni, Programmi." > "$AVVISO"; fi
 }
 
+# chi legge l'avanzamento (le impostazioni) puo' chiudersi a meta': il lavoro va finito lo stesso. senza SIGPIPE,
+# e quello che nessuno legge piu' si butta
+lavora() { trap '' PIPE; set -o pipefail; "$@" | { cat; cat > /dev/null; }; }
+
+unset DA_RIFARE BLOCCATO
 case ${1:-} in
 	elenco) elenco ;;
-	installa) [ $# = 2 ] || errore "uso: resurgo-programmi installa ID"; installa "$2" ;;
-	consigliati) installa $(consigliati_id) ;;
-	togli) [ $# = 2 ] || errore "uso: resurgo-programmi togli ID"; togli "$2" ;;
-	ripara) ripara ;;
+	installa) [ $# = 2 ] || errore "uso: resurgo-programmi installa ID"; lavora installa "$2" ;;
+	consigliati) lavora installa $(consigliati_id) ;;
+	togli) [ $# = 2 ] || errore "uso: resurgo-programmi togli ID"; lavora togli "$2" ;;
+	ripara) lavora ripara ;;
 	avvio) avvio ;;
 	rifai) rifai ;;
 	*) echo "uso: resurgo-programmi elenco | installa ID | togli ID | consigliati | ripara" >&2; exit 1 ;;

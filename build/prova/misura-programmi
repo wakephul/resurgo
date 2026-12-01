@@ -58,7 +58,11 @@ case $fase in
 	scrivi "elenco $($P elenco 2>&1 | cut -f1,2,5-8 | tr '\t\n' ', ')"
 	scrivi "mirror $(grep -v '^#' /etc/apk/repositories | tr '\n' ' ')"
 	installa installa keepassxc
-	installa installa abiword-gnumeric
+	# chi legge l'avanzamento se ne va dopo la prima riga (la finestra delle impostazioni chiusa): deve finire lo stesso
+	t0=$(date +%s)
+	doas -n $P installa abiword-gnumeric | head -n 1 > /tmp/prima.log
+	while pgrep -f '[r]esurgo-programmi installa' > /dev/null && [ $(( $(date +%s) - t0 )) -lt 600 ]; do sleep 2; done
+	scrivi "installa abiword-gnumeric senza lettore: prima riga $(cat /tmp/prima.log) secondi=$(( $(date +%s) - t0 )) scelti=$(tr '\n' ' ' < /var/lib/resurgo/programmi/scelti) in-corso=$([ -e /var/lib/resurgo/programmi/in-corso ] && echo si || echo no) abiword=$(command -v abiword || echo manca)"
 	scrivi "dopo $(strato)"
 	sleep 3
 	pkill -USR1 -x resurgo-pannello; sleep 3; scrivi "scatta menu"; sleep 2; pkill -USR1 -x resurgo-pannello
@@ -77,6 +81,8 @@ case $fase in
 4)
 	scrivi "dopo l'aggiornamento da-rifare=$([ -e /var/lib/resurgo/programmi/da-rifare ] && echo si || echo no) avviso: $(cat /run/resurgo-programmi/avviso 2>/dev/null) keepassxc=$(command -v keepassxc || echo manca)"
 	scrivi "scatta avviso"
+	# la persona clicca "Rimettili adesso" mentre il servizio aspetta o lavora: il servizio non deve dire errore
+	installa ripara
 	t0=$(date +%s)
 	while [ $(( $(date +%s) - t0 )) -lt 900 ]; do grep -q '^in-corso' /run/resurgo-programmi/avviso 2>/dev/null || break; sleep 5; done
 	scrivi "rifatto in $(( $(date +%s) - t0 )) s dall'avvio del desktop, avviso: $(cat /run/resurgo-programmi/avviso 2>/dev/null) da-rifare=$([ -e /var/lib/resurgo/programmi/da-rifare ] && echo si || echo no) versione_strato=$(cat /var/lib/resurgo/programmi/versione) $(strato)"
