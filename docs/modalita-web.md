@@ -1,6 +1,6 @@
-# Modalità web: i siti come app, dentro Favilla
+# Modalità web: i siti come app
 
-02/12/2026. Questa è la parte di Favilla della modalità "Solo internet": le app web, Favilla Browser che propone di aggiungerle, i file scaricati e la pagina senza connessione. Il menu con la ricerca, la barra con le app fissate e la pagina File stanno nella shell e non sono qui. Tutto è provato in QEMU x86_64, 2 GB di memoria, con `PROVA=web`.
+02/12/2026. La modalità "Solo internet" è un Resurgo più semplice, dove i siti sono app, come su un Chromebook. I documenti invece restano sul computer. Qui c'è tutto: prima la parte di Favilla (le app web, Favilla Browser che propone di aggiungerle, i file scaricati, la pagina senza connessione), poi quella della shell (il lanciatore, la barra con le app fissate, i documenti). La parte di Favilla è provata in QEMU x86_64 con 2 GB e `PROVA=web`, quella della shell con `PROVA=lanciatore`, più sotto.
 
 ## Un processo solo per tutte le finestre
 
@@ -46,7 +46,7 @@ Il nome e l'icona:
 
 Nella prova, dal sito di prova con manifest: nome "Posta" (lo `short_name`), indirizzo `http://localhost:8080/posta.html` (lo `start_url`), icona PNG di 1616 byte presa dal manifest. Poi la barra dice "Fatto: Posta è tra le app." con Apri.
 
-Per togliere un'app basta cancellare il suo `.desktop` (o, per una di partenza, nasconderla): lo farà il menu della shell col tasto destro.
+Per togliere un'app basta cancellare il suo `.desktop` (o, per una di partenza, nasconderla): lo fa il lanciatore col tasto destro, più sotto.
 
 ## La nuova scheda
 
@@ -58,7 +58,7 @@ Per togliere un'app basta cancellare il suo `.desktop` (o, per una di partenza, 
 
 Prima Favilla ignorava tutto quello che WebKit non sa mostrare. Ora lo scarica nella cartella Scaricati (quella di `user-dirs.dirs`, `~/Download` se non c'è), col nome suggerito ripulito (niente cartelle, caratteri di controllo, punti all'inizio) e senza mai sovrascrivere: un secondo `lettera.odt` diventa `lettera (2).odt`. Durante lo scaricamento la barra dice "Sto scaricando ...", alla fine "Scaricato: ..." con Apri, Mostra nella cartella e Chiudi.
 
-Apri c'è solo per documenti, immagini, audio, video, PDF e testo, e solo se il tipo dal nome e quello dal contenuto sono tutti e due di questi. Un programma, uno script o un `.desktop` non hanno Apri, e i file scaricati non sono mai eseguibili. Apri usa il programma predefinito per quel tipo; se non c'è, le immagini si aprono in Favilla e per il resto la barra lo dice. Niente va mai caricato in rete da solo.
+Apri c'è solo per documenti, immagini, audio, video, PDF e testo, e solo se il tipo dal nome e quello dal contenuto sono tutti e due di questi. Un programma, uno script o un `.desktop` non hanno Apri, e i file scaricati non sono mai eseguibili. Apri usa il programma predefinito per quel tipo; se non c'è, le immagini si aprono in Favilla e per il resto la barra lo dice. Niente va mai caricato in rete da solo. Con `mimeapps.list` della shell, per documenti, PDF, immagini e video il predefinito c'è sempre: se manca il programma vero, parte `resurgo-apri`, che dice quale installare (più sotto). Il messaggio nella barra resta per i tipi che `mimeapps.list` non conosce, come il testo semplice.
 
 ![lettera.odt scaricato](foto/web-scaricato-documento.png)
 ![Nessun programma per aprirlo](foto/web-apri-senza-programma.png)
@@ -96,12 +96,106 @@ Con il limite a 2, risvegliando Mappe si è addormentata un'altra finestra: i pr
 
 `PROVA=web` (`build/prova/misura-web`, con busybox-extras e wlrctl) serve un sito di prova con manifest e icona su `localhost:8080` e un altro sito su `127.0.0.1:8081`, dentro la macchina, senza bisogno di internet. Fa da sola, coi tasti mandati da QEMU e `wlrctl`: nuova scheda, secondo lancio, barra dell'app e Alt+A, controllo del `.desktop` e dell'icona, `--app` con l'`app_id`, il link verso l'altro sito, i due file da scaricare, le due pagine senza connessione e Riprova, la memoria con e senza limite.
 
+## La shell: il lanciatore
+
+Nel modo web la r apre il lanciatore al posto del menu. Sopra c'è la ricerca, con la scritta "Cerca tra le app, i file o sul web" sopra il campo (non dentro). Sotto, in una griglia da quattro: Favilla Browser, le app web in ordine di nome, File, Impostazioni e "Aggiungi un sito". In fondo Riavvia e Spegni. Il tasto Super lo apre come prima.
+
+![Il lanciatore, stile Windows](foto/web-lanciatore-windows.png)
+
+Scrivendo, al posto della griglia escono i risultati:
+
+1. le app col nome che contiene il testo;
+2. i file e le cartelle della casa col nome che contiene il testo. Niente indice e niente programma che gira sempre: a ogni ricerca il pannello guarda le cartelle, al massimo 5 livelli e 4000 voci, salta le cartelle nascoste e si ferma a 6 trovati. Sotto il nome c'è la cartella;
+3. "Cerca sul web: testo", che apre Favilla con `cerca:testo`, cioè col motore scelto nelle Impostazioni.
+
+Invio apre il primo. I siti visti non ci sono: Favilla non tiene una cronologia, e farne una solo per questo non mi sembrava il caso.
+
+![lettera.odt trovato in Documenti](foto/web-cerca-file.png)
+![La ricerca sul web, con mwmbl](foto/web-cerca-web.png)
+
+"Aggiungi un sito" apre Favilla sulla nuova scheda con due righe su come si fa: `favilla:nuova?aggiungi`, che Favilla tratta come la nuova scheda normale.
+
+![La nuova scheda da "Aggiungi un sito"](foto/web-aggiungi-sito.png)
+
+Il lanciatore vede le app aggiunte o tolte senza ripartire: il pannello ascolta `GAppInfoMonitor` e rifà griglia, menu e barra. Nella prova ho scritto un `.desktop` di un'app "Posta" col pannello già acceso, e dopo tre secondi era nella griglia. Se GIO non ha ancora visto un'app appena aggiunta, il pannello la cerca anche direttamente in `~/.local/share/applications`.
+
+## Le app fissate e il puntino
+
+Nella barra ci sono le app fissate e, dopo, quelle aperte che non sono fissate. Un puntino sotto un'app dice che è aperta. All'inizio sono fissate Favilla Browser, Documenti, Mappe e File. Il clic su un'app aperta porta davanti la sua ultima finestra, se no la apre. Con lo stile Windows le app stanno nella barra in basso, con lo stile Mac nel dock. Il pannello riconosce le finestre delle app dal loro `app_id` (`resurgo-web-ID`, lo mette Favilla), e per le app web mostra la loro icona, che è un file e non un'icona del tema.
+
+![Mappe aperta, col puntino](foto/web-barra-puntino.png)
+![Stile Mac: barra in alto e dock](foto/web-lanciatore-mac.png)
+![Dizionario aperto nel dock](foto/web-dock-puntino.png)
+
+Col tasto destro su un'app, nel lanciatore o nella barra, c'è "Fissa nella barra" o "Togli dalla barra", e per le app web "Rimuovi app". Lo stesso menu si apre con Maiusc+F10 sull'app che ha il fuoco. Le app fissate stanno in `~/.config/resurgo/fissati-web`, un `app_id` per riga (`fissati` per il modo completo, dove all'inizio sono Favilla, File e Terminale come prima). Rimuovere un'app aggiunta dalla persona cancella il suo `.desktop` e la sua icona. Una di partenza si nasconde con un `.desktop` della persona con `Hidden=true`, e Favilla poi non la apre più (`favilla --app libri` esce con 1).
+
+![Il menu dell'app Meteo](foto/web-menu-tasto-destro.png)
+![Meteo fissata nella barra](foto/web-meteo-fissata.png)
+
+Nel modo web `resurgo-aspetto` non apre più Favilla a tutto schermo: la casa è il desktop con la barra. Nel modo completo il menu è quello di prima, e ci sono anche le app web, con le loro icone.
+
+![Il menu del modo completo, con Posta](foto/web-menu-completo.png)
+
+Al primo avvio la scelta ora dice: "Solo internet. I siti come app, i documenti sul computer".
+
+## I documenti restano sul computer
+
+File (pcmanfm) c'è anche nel modo web, nel lanciatore e tra le app fissate. Per aprire i documenti c'è `/etc/xdg/mimeapps.list`, che per ogni tipo mette in fila i programmi di questo computer: per i testi LibreOffice Writer e poi AbiWord, per i fogli di calcolo LibreOffice Calc e poi Gnumeric, per le presentazioni LibreOffice Impress, per i PDF Evince, per le immagini Ristretto, per video e musica Celluloid. GIO prende il primo installato. In fondo a ogni fila c'è `resurgo-apri`, che quindi parte solo quando non c'è nessuno dei programmi prima.
+
+`resurgo-apri FILE` (un programmino GTK in `shell/apri.c`) fa così:
+
+- se c'è un programma per quel tipo, parte quello. Prima guarda il predefinito di `mimeapps.list`, poi gli altri;
+- le immagini, senza un visore, le apre Favilla;
+- per documenti, PDF, video e musica una finestrella dice "Per aprire lettera.odt ci vuole un programma che qui non c'è." e quale programma installare, col nome e i MB presi da `resurgo-programmi elenco`. Per i testi e i fogli di calcolo dipende dalla fascia di `/run/mantice/fascia`: AbiWord e Gnumeric sui computer leggeri, LibreOffice sugli altri. Per le presentazioni sempre LibreOffice;
+- Installa apre Impostazioni > Programmi con `resurgo-impostazioni programmi ID`, che preme da solo Installa su quel programma (con la domanda di sempre se è un programma per computer più potenti) e mostra l'avanzamento;
+- un programma, uno script o un `.desktop` non si aprono: si apre la cartella dove stanno.
+
+Il lanciatore apre i file trovati con `resurgo-apri`. File e il pulsante Apri di Favilla passano da GIO, e quindi da `mimeapps.list`. Nessun file viene mai mandato in rete.
+
+![Computer leggero: AbiWord e Gnumeric](foto/web-apri-abiword.png)
+![Computer normale: LibreOffice](foto/web-apri-libreoffice.png)
+![Installa porta qui e parte da solo](foto/web-installa-programmi.png)
+![relazione.docx aperto in AbiWord](foto/web-abiword-docx.png)
+
+Due cose che ho trovato provando:
+
+- `g_app_info_get_all_for_type` non trovava AbiWord per i file `.odt` anche ad AbiWord installato ("Nessuna applicazione registrata" anche per `gio mime`), mentre il predefinito di `mimeapps.list` sì. Per questo `resurgo-apri` guarda prima il predefinito. Con la prima versione, a LibreOffice installato, la finestrella diceva ancora che mancava;
+- AbiWord di Alpine senza `abiword-plugin-openxml` apre i `.docx` come testo illeggibile. Ora il catalogo di Programmi lo installa insieme ad AbiWord (c'è per x86, x86_64 e aarch64). La riga diceva già "Aprono anche i file di Word ed Excel".
+
+## La prova della shell
+
+`PROVA=lanciatore` (`build/prova/misura-lanciatore`, con wlrctl) mette in Documenti un `lettera.odt` e un `relazione.docx` veri (zip con il testo), poi fa da sola, coi tasti mandati da QEMU, `wlrctl` e `SIGUSR1` al pannello per aprire il lanciatore:
+
+| cosa | com'è andata |
+| --- | --- |
+| stile Windows, modo web: Favilla non si apre da sola | sì |
+| un'app Posta scritta col pannello acceso compare nella griglia | sì |
+| "map" e Invio: si apre Mappe, col puntino nella barra | sì |
+| "lettera" e Invio senza programmi: la finestrella Apri | sì, con AbiWord e Gnumeric (1 GB, fascia leggero) e con LibreOffice (1,5 GB, fascia normale) |
+| Invio su Installa: Impostazioni su Programmi, installazione dalla rete | sì: AbiWord e Gnumeric in meno di 20 secondi, LibreOffice in meno di 11 minuti |
+| "lettera" e Invio dopo: si apre in AbiWord | sì |
+| `relazione.docx` aperto come da File (`gio open`) | sì, in AbiWord col plugin; in LibreOffice sulla macchina da 1,5 GB |
+| "orari farmacia" e Invio: Favilla cerca con mwmbl | sì |
+| Maiusc+F10 su Meteo, Fissa nella barra; poi Togli dalla barra | sì, `fissati-web` cambia e la barra anche |
+| Rimuovi app su Libri (di partenza) | sì, `Hidden=true`, sparisce dalla griglia, `favilla --app libri` esce con 1 |
+| stile Mac: barra in alto e dock coi puntini, Dizionario dal lanciatore | sì |
+| "Aggiungi un sito" | sì, Favilla sulla nuova scheda con le due righe |
+| modo completo: il menu di prima con l'app Posta | sì |
+
+La rete nella macchina virtuale l'ho avuta con `DNS=ricorsivo`, come per la misura della memoria: il DNS cifrato non rispondeva.
+
+Due cose del tema, viste nelle foto: Adwaita dà ai pulsanti un'ombra leggera con regole più precise del nostro `* { box-shadow: none; }`, e i pulsanti del lanciatore sembravano schede. Ora `box-shadow: none` vale anche per tutti gli stati dei pulsanti, in tutto il sistema.
+
 ## Cosa non è provato
 
 - Lo stile Mac della barra del titolo delle app: c'è nel codice, non l'ho fotografato.
 - L'immagine x86 (32 bit) e aarch64: ho compilato e provato solo x86_64.
 - I siti veri come app aggiunte: il manifest l'ho provato solo col sito di prova. L'icona da un `<link rel=icon>` senza manifest e il cerchio con l'iniziale non li ho visti in una foto.
-- Apri con un programma installato (AbiWord, LibreOffice, un visore di immagini): nella prova non ce n'era nessuno.
+- Il pulsante Apri di Favilla con un programma installato: ho provato la stessa strada (GIO, con `gio open`) con AbiWord e LibreOffice, non il pulsante.
 - Mostra nella cartella: c'è il pulsante, non l'ho premuto nella prova.
 - Una scheda aperta solo per scaricare un file resta vuota ("Nuova scheda"): andrebbe chiusa da sola.
-- Il pannello trova il `.desktop` di un'app appena aggiunta solo se la sua cache di GIO si è già aggiornata, e per le icone che sono file (non nomi del tema) mostra quella generica: è lavoro della shell.
+- Il clic col tasto destro del mouse: nella prova ho usato Maiusc+F10, che apre lo stesso menu. QEMU nella prova non ha un puntatore assoluto.
+- Le app web aggiunte davvero da Favilla nel lanciatore: nella prova il `.desktop` l'ho scritto io, uguale a quello di Favilla.
+- PDF, immagini e video: `mimeapps.list` li manda a Evince, Ristretto e Celluloid e `resurgo-apri` sa cosa proporre, ma ho provato solo `.odt` e `.docx`.
+- I file trovati in una casa grande: il limite di 4000 voci tiene la ricerca veloce, ma un file oltre quel limite non si trova.
+- La shell a 1024x600: le foto sono a 1280x800. Il lanciatore è largo 420 punti e alto circa 440.
