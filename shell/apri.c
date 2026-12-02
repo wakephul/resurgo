@@ -3,7 +3,7 @@
  * lo usano il menu del modo solo internet (i file trovati) e mimeapps.list, dove sta in fondo all'elenco di ogni
  * tipo: quando nessuno dei programmi prima e' installato, i file aperti da File o da Favilla arrivano qui.
  *   - c'e' un programma per quel tipo: parte quello
- *   - immagini: favilla le mostra
+ *   - immagini png, jpeg, gif, webp, bmp: favilla le mostra (non gli svg, che hanno script)
  *   - documenti, pdf, video: una finestrella dice quale programma serve per la fascia di questo computer
  *     (/run/mantice/fascia, via resurgo-programmi elenco) e Installa apre Impostazioni > Programmi su quello
  *   - programmi e script: non si aprono, si apre la cartella
@@ -106,7 +106,9 @@ int main(int argc, char **argv) {
 		g_list_free(uno);
 		return ok ? 0 : 1;
 	}
-	if (mime && g_str_has_prefix(mime, "image/")) {
+	/* solo le immagini semplici: un svg e' una pagina con i suoi script, da file:// non la si apre in favilla */
+	static const char *semplici[] = {"image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", NULL};
+	if (mime && g_strv_contains(semplici, mime)) {
 		char *uri = g_file_get_uri(f);
 		char *v[] = {"favilla", uri, NULL};
 		g_spawn_async(NULL, v, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);

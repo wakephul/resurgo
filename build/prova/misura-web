@@ -3,7 +3,9 @@
 # un sito di prova su http://localhost:8080 con un manifest e un'icona, un altro sito su 127.0.0.1:8081.
 # controlla: un processo solo per tutte le finestre, la nuova scheda con le app, la barra "Vuoi ... come app?",
 # l'app aggiunta (.desktop e icona), la finestra dell'app col suo app_id, il link verso un altro sito che va in
-# Favilla Browser, i file scaricati, la pagina senza connessione con Riprova, e la memoria con il browser e 3 app.
+# Favilla Browser, l'origine in alto durante un caricamento, un link in un riquadro, la password che aspetta mentre
+# il browser fa altro, i file scaricati (anche troppi, o da dietro), la pagina senza connessione con Riprova, un
+# certificato scaduto, e la memoria con il browser e 3 app.
 SER=$(cat /etc/resurgo-seriale)
 scrivi() { echo "MISURA $*" > "$SER"; }
 tasti() { scrivi "tasti $*"; sleep $(( $# / 2 + 3 )); }
@@ -54,6 +56,30 @@ FINE
 echo 'una lettera finta' > /tmp/sito/lettera.odt
 printf '#!/bin/sh\necho ciao\n' > /tmp/sito/programma.bin
 echo '<!doctype html><meta charset="utf-8"><title>Un altro sito</title><h1>Un altro sito</h1>' > /tmp/altro/altro.html
+# dopo 3 s va verso la porta 8083, che accetta e non risponde mai: in alto deve restare localhost:8080
+cat > /tmp/sito/lenta.html <<'FINE'
+<!doctype html><html lang="it"><meta charset="utf-8"><title>Lenta</title><h1>La pagina di prima</h1>
+<script>setTimeout(() => { location = 'http://localhost:8083/finta'; }, 3000)</script>
+FINE
+# un riquadro di un altro sito (come un pagamento) con un link: cliccato resta nel riquadro
+cat > /tmp/sito/riquadro.html <<'FINE'
+<!doctype html><html lang="it"><meta charset="utf-8"><title>Riquadro</title><h1>Pagamento</h1>
+<iframe src="http://127.0.0.1:8081/dentro.html" width="500" height="150" onload="this.focus()"></iframe>
+FINE
+echo '<!doctype html><meta charset="utf-8"><title>Dentro</title><a href="dentro2.html">Paga</a>' > /tmp/altro/dentro.html
+echo '<!doctype html><meta charset="utf-8"><title>Pagato</title><h1>Pagato</h1>' > /tmp/altro/dentro2.html
+cat > /tmp/sito/accedi.html <<'FINE'
+<!doctype html><html lang="it"><meta charset="utf-8"><title>Accedi</title>
+<form id="f"><input id="u" name="utente" autofocus> <input id="p" name="password" type="password"> <button>Entra</button></form>
+<script>document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); location = 'posta.html'; });</script>
+FINE
+# sette file scaricati da uno script, senza gesti, uno ogni 0.8 s: ne passano 5. con ?tardi comincia dopo 12 s
+cp /tmp/sito/lettera.odt /tmp/sito/molti.odt
+cat > /tmp/sito/molti.html <<'FINE'
+<!doctype html><html lang="it"><meta charset="utf-8"><title>Molti</title><h1>Molti file</h1>
+<script>let i = 0; setTimeout(() => { const t = setInterval(() => { location = 'molti.odt?' + i; if (++i == 7) clearInterval(t); }, 800); },
+location.search == '?tardi' ? 12000 : 1000)</script>
+FINE
 echo '<!doctype html><meta charset="utf-8"><title>Tornata</title><h1>La connessione e tornata</h1>' > /tmp/dopo/index.html
 # i tipi dei file da scaricare (busybox li darebbe come testo)
 printf '.odt:application/vnd.oasis.opendocument.text\n.bin:application/octet-stream\n' > /tmp/tipi.conf
@@ -103,6 +129,52 @@ sleep 5
 scrivi "link_fuori richiesto=$(grep -c 'altro.html' /tmp/altro.log) app_ancora=$(finestra app_id:resurgo-web-posta title:Posta) browser_davanti=$(finestra app_id:favilla state:focused)"
 scatta link-fuori
 
+# tre app dello stesso sito, fatte a mano: dopo la proposta, se no localhost:8080 sarebbe gia' un'app
+for a in Lenta:lenta Riquadro:riquadro Accesso:accedi; do
+	id=$(echo ${a%:*} | tr A-Z a-z)
+	printf '[Desktop Entry]\nType=Application\nName=%s\nExec=favilla --app %s\nX-Resurgo-Url=http://localhost:8080/%s.html\n' ${a%:*} $id ${a#*:} > ~/.local/share/applications/resurgo-web-$id.desktop
+done
+sleep 3
+
+# --- mentre la pagina nuova non arriva, in alto resta l'origine di quella che si vede
+sleep 20 | busybox nc -l -p 8083 > /tmp/lenta.log 2>&1 &
+NC=$!
+favilla --app lenta
+sleep 9
+scrivi "lenta richiesta=$(grep -c finta /tmp/lenta.log) titolo_lenta=$(finestra app_id:resurgo-web-lenta title:Lenta)"
+scatta origine-durante-caricamento
+wlrctl toplevel close app_id:resurgo-web-lenta; kill $NC; sleep 2
+
+# --- un link dentro un riquadro d'un altro sito resta nel riquadro, non va nel browser
+wlrctl toplevel focus app_id:resurgo-web-posta; sleep 1
+favilla --app riquadro
+sleep 8
+tasti tab ret
+sleep 5
+scrivi "riquadro dentro2=$(grep -c 'dentro2.html' /tmp/altro.log) app_ancora=$(finestra app_id:resurgo-web-riquadro title:Riquadro) browser_davanti=$(finestra app_id:favilla state:focused)"
+scatta riquadro
+wlrctl toplevel close app_id:resurgo-web-riquadro; sleep 2
+
+# --- la password da salvare nell'app non sparisce per una domanda nel browser
+favilla --app accesso
+sleep 8
+tasti a n n a tab s e g r e t a ret
+sleep 4
+scatta password-app
+favilla http://127.0.0.2:8081/altro.html
+sleep 10
+scrivi "password_e_browser chieste=[$(cat ~/.config/favilla/app-chieste 2>&1 | riga)] browser_davanti=$(finestra app_id:favilla state:focused)"
+scatta password-browser
+wlrctl toplevel focus app_id:resurgo-web-accesso; sleep 2
+scatta password-ancora
+tasti alt-n
+sleep 2
+favilla http://127.0.0.3:8081/altro.html
+sleep 10
+scrivi "dopo_risposta chieste=[$(cat ~/.config/favilla/app-chieste 2>&1 | riga)]"
+scatta proposta-dopo
+wlrctl toplevel close app_id:resurgo-web-accesso; sleep 2
+
 # --- file scaricati
 wlrctl toplevel focus app_id:favilla; sleep 1
 favilla http://localhost:8080/lettera.odt
@@ -115,6 +187,22 @@ favilla http://localhost:8080/programma.bin
 sleep 6
 scatta scaricato-programma
 scrivi "scaricati $(ls -l ~/Scaricati 2>&1 | riga)"
+# troppi file da uno script: 5 e la barra. poi la stessa pagina dietro un'altra finestra: nessuno
+wlrctl toplevel focus app_id:favilla; sleep 1
+favilla http://localhost:8080/molti.html
+sleep 10
+scrivi "molti davanti=$(ls ~/Scaricati | grep -c molti)"
+scatta molti
+favilla 'http://localhost:8080/molti.html?tardi'
+sleep 3
+wlrctl toplevel focus app_id:resurgo-web-posta
+sleep 16
+scrivi "molti dietro=$(ls ~/Scaricati | grep -c molti) posta_davanti=$(finestra app_id:resurgo-web-posta state:focused)"
+# un certificato scaduto: non "Non c'e' connessione"
+wlrctl toplevel focus app_id:favilla; sleep 1
+favilla https://expired.badssl.com/
+sleep 10
+scatta certificato
 
 # --- senza connessione: una porta chiusa e un nome che non esiste. poi il sito torna e Riprova lo apre
 favilla https://nonesiste.invalid/

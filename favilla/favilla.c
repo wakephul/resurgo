@@ -27,7 +27,7 @@
  *
  * senza indirizzi la scheda nuova apre favilla:nuova (da /usr/share/favilla/nuova.html): ricerca e le app web.
  * i file scaricati vanno nella cartella Scaricati (quella di xdg); "Apri" solo per documenti, immagini e simili,
- * mai per i programmi. una pagina che non si carica mostra "Non c'e' connessione" con Riprova.
+ * mai per i programmi. si scarica solo dalla pagina davanti, al massimo 5 file per pagina, e non sotto 300 MB liberi. una pagina che non si carica mostra "Non c'e' connessione" con Riprova.
  *
  * il motore di ricerca: quello scelto nelle impostazioni (~/.config/resurgo/ricerca); se non c'e', searxng
  * se e' installato; se no quello del sistema (/etc/resurgo/ricerca, mwmbl). searxng gira su questo computer:
@@ -57,6 +57,8 @@
 #include <string.h>
 #include <unistd.h>
 #include <arpa/inet.h>
+#include <sys/statvfs.h>
+#include <glib/gstdio.h>
 
 #define FILTRO_JSON "/usr/share/favilla/blocco.json"
 #define FILTRO_PRONTO "/usr/share/favilla/filtri" /* compilato gia' nel pacchetto */
@@ -110,6 +112,9 @@ typedef struct {
 	int finito;
 	const char *fine_processo;
 	char *riempito;            /* origine, utente e impronta della password messa da favilla: inviata uguale, non si chiede */
+	int provvisorio;           /* una pagina nuova sta arrivando, ma si vede ancora quella di prima */
+	char *fuori;               /* nell'app: l'indirizzo d'un altro sito chiesto con un gesto, da aprire nel browser */
+	int scaricati;             /* i file scaricati da questa pagina */
 } Scheda;
 
 static GApplication *applicazione;
@@ -315,13 +320,30 @@ static void mostra_indirizzo(Finestra *f, const char *uri) {
 
 static void caricamento(WebKitWebView *v, WebKitLoadEvent evento, gpointer dati) {
 	Scheda *s = dati;
-	if (evento == WEBKIT_LOAD_STARTED) s->inizio = g_get_monotonic_time();
+	if (evento == WEBKIT_LOAD_STARTED) {
+		s->inizio = g_get_monotonic_time();
+		s->provvisorio = 1;
+		/* nell'app, un link o un modulo verso un altro sito (della pagina, non di un riquadro: solo la pagina fa
+		 * partire questo evento) si ferma qui e va nel browser. la richiesta e' gia' partita: il browser la rifa' */
+		gboolean via = s->fuori && !g_strcmp0(s->fuori, webkit_web_view_get_uri(v));
+		char *uri = g_steal_pointer(&s->fuori);
+		if (via) {
+			webkit_web_view_stop_loading(v);
+			apri_nel_browser(uri);
+			g_free(uri);
+			return;
+		}
+		g_free(uri);
+	}
+	if (evento == WEBKIT_LOAD_COMMITTED) { s->provvisorio = 0; s->scaricati = 0; }
 	if (evento == WEBKIT_LOAD_FINISHED && !s->finito) {
 		s->finito = 1;
 		s->secondi = (g_get_monotonic_time() - s->inizio) / 1e6;
 		controlla_fine();
 	}
-	if (s == scheda_corrente(s->fin)) mostra_indirizzo(s->fin, webkit_web_view_get_uri(v));
+	/* nell'app l'origine cambia solo quando la pagina nuova arriva davvero: prima si vede ancora la vecchia */
+	if (s == scheda_corrente(s->fin) && (!s->fin->app || evento == WEBKIT_LOAD_COMMITTED))
+		mostra_indirizzo(s->fin, webkit_web_view_get_uri(v));
 	if (evento == WEBKIT_LOAD_FINISHED) {
 		controlla_sonno();
 		if (!s->fin->app && !misura && s == scheda_corrente(s->fin)) proponi_app(s, FALSE);
@@ -330,7 +352,8 @@ static void caricamento(WebKitWebView *v, WebKitLoadEvent evento, gpointer dati)
 
 static void uri_cambiato(WebKitWebView *v, GParamSpec *p, Scheda *s) {
 	(void)p;
-	if (s->fin->app && s == scheda_corrente(s->fin)) mostra_origine(s->fin, webkit_web_view_get_uri(v));
+	/* durante un caricamento l'indirizzo e' gia' quello nuovo: si aspetta. dopo, cambia nella stessa pagina (#, history) */
+	if (s->fin->app && !s->provvisorio && s == scheda_corrente(s->fin)) mostra_origine(s->fin, webkit_web_view_get_uri(v));
 }
 
 /* il processo che disegna la pagina e' morto: segno perche' e conto la scheda come finita */
@@ -353,29 +376,53 @@ static void titolo_cambiato(WebKitWebView *v, GParamSpec *p, Scheda *s) {
 /* senza rete: una pagina nostra, semplice, al posto di quella d'errore di webkit. Riprova e' un link
  * all'indirizzo che non si e' caricato (location.reload() qui ricarica una pagina vuota) */
 static const char *pagina_offline =
-	"<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\"><title>Non c'è connessione</title><style>"
+	"<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\"><title>%s</title><style>"
 	"html,body{margin:0;background:#FFFFFF;color:#141414;font-family:\"Noto Sans\",sans-serif}"
 	"main{max-width:520px;margin:0 auto;padding:18vh 24px 24px}h1{font-size:22px;font-weight:600;margin:0 0 8px}"
 	"p{color:#5E5E5E;margin:0 0 24px;overflow-wrap:anywhere}a{display:inline-block;padding:8px 20px;color:#141414;"
 	"text-decoration:none;border:1px solid #DCDCDC;border-radius:6px;outline:none}a:hover,a:focus{background:#F2F2F2;border-color:#5E5E5E}"
-	"</style></head><body><main><h1>Non c'è connessione</h1><p>Non riesco a raggiungere %s. Controlla la rete e riprova.</p>"
+	"</style></head><body><main><h1>%s</h1><p>%s</p>"
 	"<a href=\"%s\">Riprova</a></main><script>document.querySelector('a').focus()</script></body></html>";
+#define TITOLO_OFFLINE "Non c'è connessione"
+#define TITOLO_CERTIFICATO "Collegamento non sicuro"
+
+/* la pagina nostra al posto di uri: titolo e frase, con %s per il nome del sito */
+static void pagina_errore(WebKitWebView *v, const char *uri, const char *titolo, const char *frase) {
+	char *o = origine_di(uri);
+	char *host = g_markup_escape_text(strstr(o, "//") + 2, -1), *indirizzo = g_markup_escape_text(uri, -1);
+	char *testo = g_strdup_printf(frase, host), *html = g_strdup_printf(pagina_offline, titolo, titolo, testo, indirizzo);
+	webkit_web_view_load_alternate_html(v, html, uri, NULL);
+	g_free(testo);
+	g_free(indirizzo);
+	g_free(html);
+	g_free(host);
+	g_free(o);
+}
 
 static gboolean caricamento_fallito(WebKitWebView *v, WebKitLoadEvent e, char *uri, GError *err, gpointer dati) {
-	(void)e; (void)dati;
+	(void)e;
+	((Scheda *)dati)->provvisorio = 0;
 	/* fermate da favilla stessa, o diventate un file da scaricare: non sono errori */
 	if (err->domain == WEBKIT_POLICY_ERROR || err->domain == WEBKIT_DOWNLOAD_ERROR
 		|| g_error_matches(err, WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_CANCELLED)) return FALSE;
 	char *o = origine_di(uri);
 	if (!o) return FALSE;
 	fprintf(stderr, "favilla: %s non si carica: %s\n", o, err->message);
-	char *host = g_markup_escape_text(strstr(o, "//") + 2, -1), *indirizzo = g_markup_escape_text(uri, -1);
-	char *html = g_strdup_printf(pagina_offline, host, indirizzo);
-	webkit_web_view_load_alternate_html(v, html, uri, NULL);
-	g_free(indirizzo);
-	g_free(html);
-	g_free(host);
 	g_free(o);
+	pagina_errore(v, uri, TITOLO_OFFLINE, "Non riesco a raggiungere %s. Controlla la rete e riprova.");
+	return TRUE;
+}
+
+/* certificato non valido: non e' la rete che manca, lo si dice. la pagina vera non si apre */
+static gboolean certificato_sbagliato(WebKitWebView *v, char *uri, GTlsCertificate *c, GTlsCertificateFlags errori, gpointer dati) {
+	(void)c;
+	((Scheda *)dati)->provvisorio = 0;
+	char *o = origine_di(uri);
+	if (!o) return FALSE;
+	fprintf(stderr, "favilla: %s ha un certificato non valido (%u)\n", o, errori);
+	g_free(o);
+	pagina_errore(v, uri, TITOLO_CERTIFICATO, "Il certificato di %s non è valido: questa rete potrebbe non portarti "
+		"davvero a quel sito. Succede con le reti di bar e alberghi che chiedono di entrare prima, o se qualcuno si mette in mezzo.");
 	return TRUE;
 }
 
@@ -402,7 +449,14 @@ static void barra_chiudi(void) {
 	if (proposta_attesa) { proposta_libera(proposta_attesa); proposta_attesa = NULL; }
 }
 
+/* la barra chiede una password da salvare o il conto da scegliere: un'altra domanda, anche da un'altra finestra,
+ * non la butta via. aspetta che la persona risponda */
+static gboolean barra_password(void) {
+	return attesa.fin && (attesa.password || attesa.conti) && gtk_widget_get_visible(attesa.fin->barra);
+}
+
 static gboolean barra_apri(Finestra *f, WebKitWebView *v, const char *origine, const char *testo) {
+	if (barra_password()) return FALSE;
 	barra_chiudi();
 	if (!f) return FALSE;
 	attesa.fin = f;
@@ -659,6 +713,7 @@ static void proponi(WebKitWebView *v, Scheda *s, const char *origine, const char
 	if (uguale || (attesa.password && attesa.vista == v && !strcmp(attesa.origine, origine)
 		&& !strcmp(attesa.utente, utente) && !strcmp(attesa.password, password))) return;
 	char *testo = g_strdup_printf("Salvare la password per %s?", strstr(origine, "//") + 2);
+	if (attesa.fin == s->fin) barra_chiudi(); /* una password nuova nella stessa finestra prende il posto della vecchia */
 	gboolean aperta = barra_apri(s->fin, v, origine, testo);
 	g_free(testo);
 	if (!aperta) return;
@@ -905,8 +960,9 @@ static void chiedi(Proposta *p) {
 	/* intanto la barra ha cominciato a chiedere altro (una password): l'app aspetta un'altra volta */
 	if (!f || (!p->dal_menu && gtk_widget_get_visible(f->barra))) { proposta_libera(p); return; }
 	char *testo = g_strdup_printf("Vuoi %s come app? Si apre nella sua finestra e la trovi nella barra.", p->nome);
-	barra_apri(f, p->vista, p->origine, testo);
+	gboolean aperta = barra_apri(f, p->vista, p->origine, testo);
 	g_free(testo);
+	if (!aperta) { proposta_libera(p); return; }
 	proposta_attesa = p;
 	barra_pulsante("_Aggiungi", G_CALLBACK(aggiungi_app), NULL);
 	barra_pulsante("_No", G_CALLBACK(barra_chiudi), NULL);
@@ -1002,7 +1058,8 @@ static gboolean motore(const char *origine) {
 static void proponi_app(Scheda *s, gboolean dal_menu) {
 	const char *uri = s->vista ? webkit_web_view_get_uri(s->vista) : NULL;
 	/* sulla pagina "Non c'e' connessione" il nome e l'icona del sito non ci sono */
-	gboolean offline = s->vista && !g_strcmp0(webkit_web_view_get_title(s->vista), "Non c'è connessione");
+	const char *titolo = s->vista ? webkit_web_view_get_title(s->vista) : NULL;
+	gboolean offline = !g_strcmp0(titolo, TITOLO_OFFLINE) || !g_strcmp0(titolo, TITOLO_CERTIFICATO);
 	char *o = offline ? NULL : origine_di(uri), *sito = o ? sito_di(uri) : NULL, *gia = o ? app_con_origine(o) : NULL;
 	if (offline) {
 		if (dal_menu) barra_avviso(s->fin, "Prima la pagina deve caricarsi.");
@@ -1261,6 +1318,24 @@ static gboolean apribile(const char *percorso) {
 	return si;
 }
 
+/* un'immagine che favilla puo' mostrare come file: png, jpeg, gif, webp, bmp, dal nome e dal contenuto.
+ * niente svg: e' una pagina, con i suoi script, e da file:// girerebbe come una pagina di questo computer */
+static gboolean immagine_semplice(const char *percorso) {
+	static const char *semplici[] = {"image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", NULL};
+	char *dal_nome = g_content_type_guess(percorso, NULL, 0, NULL);
+	GFile *f = g_file_new_for_path(percorso);
+	GFileInfo *i = g_file_query_info(f, G_FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, NULL);
+	gboolean nome = FALSE, contenuto = FALSE;
+	for (const char **t = semplici; *t; t++) {
+		nome |= !g_strcmp0(dal_nome, *t);
+		contenuto |= i && !g_strcmp0(g_file_info_get_content_type(i), *t);
+	}
+	if (i) g_object_unref(i);
+	g_object_unref(f);
+	g_free(dal_nome);
+	return nome && contenuto;
+}
+
 static char *cartella_scaricati(void) {
 	const char *d = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
 	return d && strcmp(d, g_get_home_dir()) ? g_strdup(d) : g_build_filename(g_get_home_dir(), "Download", NULL);
@@ -1272,7 +1347,9 @@ static char *nome_sicuro(const char *suggerito) {
 	char *b = strrchr(v, '/') ? strrchr(v, '/') + 1 : v;
 	for (char *c = b; *c; c++) if ((guchar)*c < 0x20 || *c == 0x7f || *c == '\\') *c = '_';
 	while (*b == '.' || *b == ' ') b++;
-	char *nome = *b ? g_utf8_substring(b, 0, 120) : g_strdup("scaricato");
+	/* al massimo 200 byte, tagliati tra un carattere e l'altro: col " (2)" resta sotto i 255 di un nome */
+	if (strlen(b) > 200) *g_utf8_find_prev_char(b, b + 201) = 0;
+	char *nome = *b ? g_strdup(b) : g_strdup("scaricato");
 	g_free(v);
 	return nome;
 }
@@ -1295,8 +1372,21 @@ static Finestra *fin_di_scaricamento(WebKitDownload *d) {
 	return f ? f : ultimo_browser ? ultimo_browser : ultima;
 }
 
+/* si scarica solo dalla pagina davanti, nella finestra in uso, e al massimo MAX_SCARICATI file per pagina:
+ * una pagina dietro, o uno script che scarica a ripetizione, non riempiono il disco */
+#define MAX_SCARICATI 5
+#define DISCO_MINIMO (300 * 1024 * 1024) /* sotto, lo scaricamento si ferma */
+
 static gboolean destinazione(WebKitDownload *d, char *suggerito, gpointer dati) {
 	(void)dati;
+	WebKitWebView *v = webkit_download_get_web_view(d);
+	Scheda *s = v ? g_object_get_data(G_OBJECT(v), "scheda") : NULL;
+	if (!s || s != scheda_corrente(s->fin) || !gtk_window_is_active(GTK_WINDOW(s->fin->finestra)) || ++s->scaricati > MAX_SCARICATI) {
+		fprintf(stderr, "favilla: scaricamento fermato (%s)\n", s && s->scaricati > MAX_SCARICATI ? "troppi" : "pagina non davanti");
+		if (s && s->scaricati == MAX_SCARICATI + 1) barra_avviso(s->fin, "Questa pagina vuole scaricare altri file: li ho fermati.");
+		webkit_download_cancel(d);
+		return TRUE;
+	}
 	char *dir = cartella_scaricati(), *nome = nome_sicuro(suggerito), *p;
 	g_mkdir_with_parents(dir, 0700);
 	p = percorso_libero(dir, nome);
@@ -1318,13 +1408,12 @@ static void apri_file(void) {
 	Finestra *f = attesa.fin;
 	barra_chiudi();
 	if (!p || !apribile(p)) { g_free(p); return; }
-	char *uri = g_filename_to_uri(p, NULL, NULL), *tipo = g_content_type_guess(p, NULL, 0, NULL);
+	char *uri = g_filename_to_uri(p, NULL, NULL);
 	if (!g_app_info_launch_default_for_uri(uri, NULL, NULL)) {
 		/* niente programma per questo tipo: le immagini le mostra favilla, il resto lo si dice */
-		if (g_str_has_prefix(tipo, "image/")) apri_nel_browser(uri);
+		if (immagine_semplice(p)) apri_nel_browser(uri);
 		else barra_avviso(f, "Su questo computer non c'è un programma per aprire questo file. Lo trovi nella cartella Scaricati.");
 	}
-	g_free(tipo);
 	g_free(uri);
 	g_free(p);
 }
@@ -1340,11 +1429,31 @@ static void mostra_cartella(void) {
 	g_free(dir);
 }
 
+/* ogni 16 MB: se il disco e' quasi pieno lo scaricamento si ferma */
+static void ricevuti(WebKitDownload *d, guint64 n, gpointer dati) {
+	(void)n; (void)dati;
+	guint blocco = webkit_download_get_received_data_length(d) >> 24;
+	if (GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(d), "blocco")) == blocco + 1) return;
+	g_object_set_data(G_OBJECT(d), "blocco", GUINT_TO_POINTER(blocco + 1));
+	char *dir = cartella_scaricati();
+	struct statvfs st;
+	if (!statvfs(dir, &st) && (guint64)st.f_bavail * st.f_frsize < DISCO_MINIMO) {
+		g_object_set_data(G_OBJECT(d), "pieno", GINT_TO_POINTER(1));
+		webkit_download_cancel(d);
+	}
+	g_free(dir);
+}
+
 static void scaricamento_fallito(WebKitDownload *d, GError *err, gpointer dati) {
 	(void)dati;
 	g_object_set_data(G_OBJECT(d), "fallito", GINT_TO_POINTER(1));
 	const char *p = g_object_get_data(G_OBJECT(d), "percorso");
-	char *nome = p ? g_path_get_basename(p) : g_strdup("il file"), *t = g_strdup_printf("Non sono riuscito a scaricare %s.", nome);
+	if (p) g_unlink(p); /* il pezzo scaricato non serve: il nome l'ha scelto favilla, il file e' nuovo */
+	gboolean pieno = g_object_get_data(G_OBJECT(d), "pieno") != NULL;
+	/* fermato da favilla prima di cominciare: lo si e' gia' detto */
+	if (!p || (!pieno && g_error_matches(err, WEBKIT_DOWNLOAD_ERROR, WEBKIT_DOWNLOAD_ERROR_CANCELLED_BY_USER))) return;
+	char *nome = g_path_get_basename(p), *t = g_strdup_printf(pieno ? "Il disco è quasi pieno: ho fermato %s."
+		: "Non sono riuscito a scaricare %s.", nome);
 	fprintf(stderr, "favilla: scaricamento non riuscito: %s\n", err->message);
 	barra_avviso(fin_di_scaricamento(d), t);
 	g_free(t);
@@ -1372,6 +1481,7 @@ static void scaricamento_iniziato(WebKitWebContext *c, WebKitDownload *d, gpoint
 	g_signal_connect(d, "decide-destination", G_CALLBACK(destinazione), NULL);
 	g_signal_connect(d, "failed", G_CALLBACK(scaricamento_fallito), NULL);
 	g_signal_connect(d, "finished", G_CALLBACK(scaricato), NULL);
+	g_signal_connect(d, "received-data", G_CALLBACK(ricevuti), NULL);
 }
 
 /* ---- le viste, le schede e il sonno ---- */
@@ -1407,6 +1517,7 @@ static void crea_vista(Scheda *s) {
 	s->addormentata = 0;
 	g_signal_connect(v, "load-changed", G_CALLBACK(caricamento), s);
 	g_signal_connect(v, "load-failed", G_CALLBACK(caricamento_fallito), s);
+	g_signal_connect(v, "load-failed-with-tls-errors", G_CALLBACK(certificato_sbagliato), s);
 	g_signal_connect(v, "notify::title", G_CALLBACK(titolo_cambiato), s);
 	g_signal_connect(v, "notify::uri", G_CALLBACK(uri_cambiato), s);
 	g_signal_connect(v, "web-process-terminated", G_CALLBACK(processo_finito), s);
@@ -1520,6 +1631,7 @@ static void scheda_libera(Scheda *s) {
 	g_free(s->url);
 	g_free(s->titolo);
 	g_free(s->riempito);
+	g_free(s->fuori);
 	g_free(s);
 }
 
@@ -1617,12 +1729,8 @@ static gboolean decidi(WebKitWebView *v, WebKitPolicyDecision *d, WebKitPolicyDe
 		return TRUE;
 	}
 	if (tipo != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) { g_free(o); return FALSE; }
-	if (o && gesto && fuori_dal_sito(s->fin, uri)) {
-		webkit_policy_decision_ignore(d);
-		apri_nel_browser(uri);
-		g_free(o);
-		return TRUE;
-	}
+	/* qui non si sa se e' la pagina o un riquadro (un pagamento, una mappa): lo dice l'inizio del caricamento */
+	if (o && gesto && fuori_dal_sito(s->fin, uri)) { g_free(s->fuori); s->fuori = g_strdup(uri); }
 	g_free(o);
 	/* la nuova scheda cerca aprendo cerca:testo e apre le app con favilla:app/ID */
 	gboolean cerca = g_str_has_prefix(uri, "cerca:"), app = g_str_has_prefix(uri, "favilla:app/");

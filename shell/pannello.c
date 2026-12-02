@@ -143,12 +143,19 @@ static char *nome_di(const char *app, const char *titolo) {
 
 /* un programma come tessera colorata col suo simbolo bianco dentro, lato x lato.
  * le app web hanno un'icona loro (un file): quella, della stessa misura */
+static GHashTable *icone_lette; /* "lato percorso" -> GdkPixbuf: la barra si ridisegna spesso, i file non si rileggono */
+
 static GtkWidget *tessera(const char *app, int lato) {
 	GDesktopAppInfo *i = info_di(app);
 	GIcon *icona = i ? g_app_info_get_icon(G_APP_INFO(i)) : NULL;
 	if (icona && G_IS_FILE_ICON(icona)) {
-		char *f = g_file_get_path(g_file_icon_get_file(G_FILE_ICON(icona)));
-		GdkPixbuf *p = f ? gdk_pixbuf_new_from_file_at_size(f, lato, lato, NULL) : NULL;
+		char *f = g_file_get_path(g_file_icon_get_file(G_FILE_ICON(icona))), *chiave = g_strdup_printf("%d %s", lato, f);
+		if (!icone_lette) icone_lette = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_object_unref);
+		GdkPixbuf *p = g_hash_table_lookup(icone_lette, chiave);
+		if (p) g_object_ref(p);
+		else if (f && (p = gdk_pixbuf_new_from_file_at_size(f, lato, lato, NULL)))
+			g_hash_table_insert(icone_lette, g_strdup(chiave), g_object_ref(p));
+		g_free(chiave);
 		g_free(f);
 		g_object_unref(i);
 		if (p) {
@@ -539,11 +546,14 @@ static void chiudi_menu(void) {
 	if (ricerca) gtk_entry_set_text(GTK_ENTRY(ricerca), "");
 }
 
+static void rifai_indice(void);
+
 static gboolean alterna_menu(gpointer dati) {
 	(void)dati;
 	if (gtk_widget_get_visible(menu)) {
 		chiudi_menu();
 	} else {
+		if (web) rifai_indice();
 		gtk_widget_show_all(menu);
 		gtk_widget_grab_focus(ricerca ? ricerca : elenco);
 	}
@@ -635,8 +645,9 @@ static void riempi_elenco(void) {
 
 /* ---- solo internet: il lanciatore ----
  * una ricerca e, sotto, la griglia delle app: favilla, le app web, file, impostazioni e "Aggiungi un sito".
- * scrivendo, al posto della griglia i risultati: le app per nome, i file della casa per nome (una visita
- * veloce e limitata delle cartelle, niente indice), poi la ricerca sul web col motore scelto (favilla cerca:).
+ * scrivendo, al posto della griglia i risultati: le app per nome, i file della casa per nome (un elenco letto in
+ * un thread a ogni apertura del lanciatore, cosi' il disco lento non ferma la barra), poi la ricerca sul web col
+ * motore scelto (favilla cerca:).
  * favilla non tiene una cronologia, quindi i siti visti non ci sono */
 
 static GList *app_lanciatore; /* GAppInfo, nell'ordine della griglia */
@@ -709,20 +720,46 @@ static void griglia_riempi(void) {
 	gtk_widget_show_all(griglia);
 }
 
-/* i file e le cartelle della casa col nome che contiene la chiave: al massimo 5 livelli, 4000 voci, 6 trovati.
- * niente cartelle nascoste */
-static void cerca_file(const char *dir, const char *chiave, int livello, int *viste, GPtrArray *trovati) {
+/* i file e le cartelle della casa: al massimo 5 livelli e 4000 voci, niente cartelle nascoste.
+ * si leggono in un thread quando si apre il lanciatore; la ricerca guarda solo l'elenco, in memoria */
+static GPtrArray *indice; /* percorsi; NULL finche' il primo giro non e' finito */
+static gboolean indicizzando;
+
+static void indicizza(const char *dir, int livello, GPtrArray *a) {
 	GDir *d = livello <= 5 ? g_dir_open(dir, 0, NULL) : NULL;
 	const char *n;
-	while (d && trovati->len < 6 && ++*viste < 4000 && (n = g_dir_read_name(d))) {
+	while (d && a->len < 4000 && (n = g_dir_read_name(d))) {
 		if (n[0] == '.') continue;
-		char *p = g_build_filename(dir, n, NULL), *nome = g_filename_display_name(n), *cf = g_utf8_casefold(nome, -1);
-		if (strstr(cf, chiave)) g_ptr_array_add(trovati, g_strdup(p));
-		if (g_file_test(p, G_FILE_TEST_IS_DIR) && !g_file_test(p, G_FILE_TEST_IS_SYMLINK))
-			cerca_file(p, chiave, livello + 1, viste, trovati);
-		g_free(p); g_free(nome); g_free(cf);
+		char *p = g_build_filename(dir, n, NULL);
+		g_ptr_array_add(a, p);
+		if (g_file_test(p, G_FILE_TEST_IS_DIR) && !g_file_test(p, G_FILE_TEST_IS_SYMLINK)) indicizza(p, livello + 1, a);
 	}
 	if (d) g_dir_close(d);
+}
+
+static void indice_lavoro(GTask *t, gpointer o, gpointer d, GCancellable *c) {
+	(void)o; (void)d; (void)c;
+	GPtrArray *a = g_ptr_array_new_with_free_func(g_free);
+	indicizza(g_get_home_dir(), 1, a);
+	g_task_return_pointer(t, a, (GDestroyNotify)g_ptr_array_unref);
+}
+
+static void cerca_cambiata(GtkSearchEntry *e, gpointer d);
+
+static void indice_pronto(GObject *o, GAsyncResult *r, gpointer d) {
+	(void)o; (void)d;
+	indicizzando = FALSE;
+	if (indice) g_ptr_array_unref(indice);
+	indice = g_task_propagate_pointer(G_TASK(r), NULL);
+	if (*gtk_entry_get_text(GTK_ENTRY(ricerca))) cerca_cambiata(GTK_SEARCH_ENTRY(ricerca), NULL);
+}
+
+static void rifai_indice(void) {
+	if (indicizzando) return;
+	indicizzando = TRUE;
+	GTask *t = g_task_new(NULL, NULL, indice_pronto, NULL);
+	g_task_run_in_thread(t, indice_lavoro);
+	g_object_unref(t);
 }
 
 static void riga_risultato(GtkWidget *icona, const char *testo, const char *nota, const char *chiave, gpointer dato, GDestroyNotify libera) {
@@ -763,19 +800,20 @@ static void cerca_cambiata(GtkSearchEntry *e, gpointer d) {
 			}
 			g_free(n);
 		}
-		GPtrArray *trovati = g_ptr_array_new_with_free_func(g_free);
-		int viste = 0;
 		const char *casa = g_get_home_dir();
-		cerca_file(casa, chiave, 1, &viste, trovati);
-		for (guint k = 0; k < trovati->len; k++) {
-			const char *p = g_ptr_array_index(trovati, k);
+		for (guint k = 0, n = 0; indice && k < indice->len && n < 6; k++) {
+			const char *p = g_ptr_array_index(indice, k);
+			char *bn = g_path_get_basename(p), *dn = g_filename_display_name(bn), *cf = g_utf8_casefold(dn, -1);
+			gboolean si = strstr(cf, chiave) != NULL;
+			g_free(bn); g_free(dn); g_free(cf);
+			if (!si) continue;
+			n++;
 			char *base = g_path_get_basename(p), *nome = g_filename_display_name(base), *dir = g_path_get_dirname(p);
 			char *dove = g_filename_display_name(strcmp(dir, casa) ? dir + strlen(casa) + 1 : "Casa");
 			riga_risultato(tessera_simbolo(g_file_test(p, G_FILE_TEST_IS_DIR) ? "folder-symbolic" : "text-x-generic-symbolic", 28),
 				nome, dove, "file", g_strdup(p), g_free);
 			g_free(base); g_free(nome); g_free(dir); g_free(dove);
 		}
-		g_ptr_array_free(trovati, TRUE);
 		char *t = g_strdup_printf("Cerca sul web: %s", testo);
 		riga_risultato(tessera_simbolo("system-search-symbolic", 28), t, NULL, "web", g_strdup(testo), g_free);
 		g_free(t);
@@ -848,6 +886,7 @@ static GtkWidget *crea_lanciatore(void) {
 /* un programma aggiunto o tolto (anche un'app web da favilla): menu, lanciatore e barra si rifanno */
 static void programmi_cambiati(GAppInfoMonitor *m, gpointer d) {
 	(void)m; (void)d;
+	if (icone_lette) g_hash_table_remove_all(icone_lette); /* un'app rifatta puo' avere un'icona nuova, collo stesso nome */
 	if (elenco) {
 		gtk_container_foreach(GTK_CONTAINER(elenco), (GtkCallback)gtk_widget_destroy, NULL);
 		riempi_elenco();
