@@ -63,6 +63,10 @@
 #define FILTRO_ID "resurgo"
 /* la pagina della nuova scheda: ricerca e le app web. favilla la fa da nuova.html, con le app dentro */
 #define NUOVA_SCHEDA "favilla:nuova"
+/* la nuova scheda, anche con ?aggiungi (dal pannello: "Aggiungi un sito", con due righe su come si fa) */
+static gboolean nuova_scheda_uri(const char *uri) {
+	return uri && g_str_has_prefix(uri, NUOVA_SCHEDA) && (!uri[strlen(NUOVA_SCHEDA)] || uri[strlen(NUOVA_SCHEDA)] == '?');
+}
 #define NUOVA_HTML "/usr/share/favilla/nuova.html"
 #define CERCA_SISTEMA "/etc/resurgo/ricerca"
 #define SEARXNG_PORTA 8888
@@ -306,7 +310,7 @@ static void mostra_origine(Finestra *f, const char *uri) {
 /* nella barra l'indirizzo della pagina; per la nuova scheda niente, si vede "Cerca o scrivi un indirizzo" */
 static void mostra_indirizzo(Finestra *f, const char *uri) {
 	if (f->app) mostra_origine(f, uri);
-	else gtk_entry_set_text(GTK_ENTRY(f->indirizzo), uri && strcmp(uri, NUOVA_SCHEDA) ? uri : "");
+	else gtk_entry_set_text(GTK_ENTRY(f->indirizzo), uri && !nuova_scheda_uri(uri) ? uri : "");
 }
 
 static void caricamento(WebKitWebView *v, WebKitLoadEvent evento, gpointer dati) {
@@ -1625,7 +1629,7 @@ static gboolean decidi(WebKitWebView *v, WebKitPolicyDecision *d, WebKitPolicyDe
 	if (!cerca && !app) return FALSE;
 	webkit_policy_decision_ignore(d);
 	/* solo dalla nuova scheda, che e' nostra e senza riquadri: un'altra pagina non puo' cercare ne' accendere searxng */
-	if (g_strcmp0(webkit_web_view_get_uri(v), NUOVA_SCHEDA)) return TRUE;
+	if (!nuova_scheda_uri(webkit_web_view_get_uri(v))) return TRUE;
 	if (app) {
 		apri_app(uri + strlen("favilla:app/"), FALSE);
 		return TRUE;

@@ -7,6 +7,7 @@
  * aspetto: stile (windows o mac) e modo (completo o solo internet), si applicano subito (aspetto.h).
  * questo computer: le regolazioni di mantice, area per area, con un interruttore per spegnerle (via doas).
  * programmi: quelli in piu' da installare (resurgo-programmi, via doas), con l'avanzamento nella pagina.
+ *   resurgo-impostazioni programmi ID (da resurgo-apri) apre questa pagina e installa subito quel programma.
  */
 #include <gtk/gtk.h>
 #include <ifaddrs.h>
@@ -847,6 +848,9 @@ static GtkWidget *condividi(void) {
 #define PROGRAMMI "/usr/sbin/resurgo-programmi"
 static GtkWidget *prog_righe, *prog_stato, *prog_passo, *prog_barra, *prog_esito;
 static gboolean prog_al_lavoro;
+/* resurgo-impostazioni programmi ID (da resurgo-apri): il pulsante Installa di quel programma, premuto all'apertura */
+static const char *prog_chiesto;
+static GtkWidget *prog_da_premere;
 static void programmi_riempi(void);
 
 static void prog_riga_letta(GObject *o, GAsyncResult *r, gpointer d) {
@@ -1007,6 +1011,7 @@ static void programmi_riempi(void) {
 			g_object_set_data_full(G_OBJECT(b), "nome", g_strdup(c[2]), g_free);
 			g_object_set_data(G_OBJECT(b), "cosa", installato ? "togli" : "installa");
 			if (!installato && !adatto) g_object_set_data(G_OBJECT(b), "pesante", GINT_TO_POINTER(1));
+			if (!installato && prog_chiesto && !strcmp(c[1], prog_chiesto)) prog_da_premere = b;
 			g_signal_connect(b, "clicked", G_CALLBACK(prog_clic), NULL);
 			gtk_widget_set_valign(b, installato && !strcmp(c[1], "keepassxc") ? GTK_ALIGN_START : GTK_ALIGN_CENTER);
 			gtk_box_pack_start(GTK_BOX(r), testi, TRUE, TRUE, 0);
@@ -1077,6 +1082,7 @@ static GtkWidget *informazioni(void) {
 
 int main(int argc, char **argv) {
 	gtk_init(&argc, &argv);
+	if (argc > 2 && !strcmp(argv[1], "programmi")) prog_chiesto = argv[2];
 	finestra = gtk_window_new(GTK_WINDOW_TOPLEVEL);
 	gtk_window_set_title(GTK_WINDOW(finestra), "Impostazioni");
 	/* entra in uno schermo da 1024x600 con il pannello */
@@ -1106,6 +1112,7 @@ int main(int argc, char **argv) {
 	/* la pagina da aprire (resurgo-impostazioni rete): solo dopo show_all, le pagine nascoste non si scelgono */
 	if (argc > 1) gtk_stack_set_visible_child_name(GTK_STACK(pile), argv[1]);
 	fuoco_alle_reti = argc > 1 && !strcmp(argv[1], "rete");
+	if (prog_da_premere) { gtk_widget_grab_focus(prog_da_premere); gtk_button_clicked(GTK_BUTTON(prog_da_premere)); }
 	gtk_main();
 	return 0;
 }

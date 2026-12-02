@@ -39,6 +39,8 @@ button {
 }
 button:hover { background-color: @pannello; }
 button:active, button:checked { background-color: @linea; }
+/* adwaita da' ai pulsanti un'ombra con regole piu' precise di "*": la si toglie anche qui */
+button, button:hover, button:active, button:checked, button:backdrop, button:focus { box-shadow: none; }
 button.suggested-action,
 button.suggested-action:not(:disabled):not(:backdrop) {
 	background-image: none;
@@ -92,6 +94,10 @@ stacksidebar row { border-bottom: none; padding: 8px 12px; }
 	min-width: 0;
 }
 .resurgo-pannello button:hover { background-color: @linea; }
+/* le finestre del pannello non prendono il fuoco: senza questo adwaita le disegna "in secondo piano", con lo sfondo */
+.resurgo-pannello button:not(.cerca):backdrop, .resurgo-menu .fondo button:backdrop {
+	background-image: none; background-color: transparent; border-color: transparent;
+}
 .resurgo-pannello label { color: @inchiostro; }
 .resurgo-pannello.in-alto label { font-size: 13px; }
 .resurgo-pannello.in-alto button { padding: 0 6px; }
@@ -136,6 +142,9 @@ window.resurgo-dock { background-color: transparent; }
 .resurgo-dock .tessera { border-radius: 10px; }
 .resurgo-dock .puntino, .resurgo-dock .senza-puntino { min-width: 4px; min-height: 4px; border-radius: 2px; }
 .resurgo-dock .puntino { background-color: @inchiostro; }
+/* solo internet, stile windows: le app nella barra, col puntino sotto quelle aperte */
+.resurgo-pannello .puntino, .resurgo-pannello .senza-puntino { min-width: 4px; min-height: 3px; border-radius: 2px; }
+.resurgo-pannello .puntino { background-color: @inchiostro; }
 
 .resurgo-menu {
 	background-color: #FFFFFF;
@@ -150,6 +159,11 @@ window.resurgo-dock { background-color: transparent; }
 }
 .resurgo-menu .fondo button { border: none; background-color: transparent; }
 .resurgo-menu .fondo button:hover { background-color: @linea; }
+/* il lanciatore del modo solo internet: le app in griglia, senza bordi */
+.resurgo-menu button.casella, .resurgo-menu button.casella:backdrop {
+	border: none; background-image: none; background-color: transparent; padding: 8px 4px;
+}
+.resurgo-menu button.casella:hover, .resurgo-menu button.casella:focus { background-color: @pannello; }
 
 /* le scelte del benvenuto e della pagina aspetto: pulsanti che restano premuti */
 button.scelta, button.scelta:hover, button.scelta:checked { background-image: none; }

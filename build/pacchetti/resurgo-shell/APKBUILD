@@ -2,7 +2,7 @@
 # il sorgente sta in shell/ nella radice del progetto; compila-pacchetto.sh lo copia in sorgente/.
 pkgname=resurgo-shell
 pkgver=0.1
-pkgrel=21
+pkgrel=22
 pkgdesc="pannello, menu, impostazioni e tema di resurgo"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64 armv7 riscv64"
@@ -17,7 +17,7 @@ build() {
 	local s="$startdir/sorgente" x=/usr/share/wlr-protocols/unstable/wlr-foreign-toplevel-management-unstable-v1.xml
 	wayland-scanner client-header $x finestre-protocollo.h
 	wayland-scanner private-code $x finestre-protocollo.c
-	for p in pannello impostazioni benvenuto installa; do
+	for p in pannello impostazioni benvenuto installa apri; do
 		${CC:-gcc} $CFLAGS -Wall -I. -o resurgo-$p "$s/$p.c" $([ $p = pannello ] && echo finestre-protocollo.c) \
 			$(pkg-config --cflags --libs gtk+-3.0 gtk-layer-shell-0 json-glib-1.0 wayland-client) $LDFLAGS
 	done
@@ -25,7 +25,7 @@ build() {
 
 package() {
 	local s="$startdir/sorgente"
-	for p in pannello impostazioni benvenuto installa; do install -Dm755 resurgo-$p "$pkgdir"/usr/bin/resurgo-$p; done
+	for p in pannello impostazioni benvenuto installa apri; do install -Dm755 resurgo-$p "$pkgdir"/usr/bin/resurgo-$p; done
 	install -Dm755 "$s"/resurgo-aspetto "$pkgdir"/usr/bin/resurgo-aspetto
 	install -Dm755 "$s"/resurgo-password "$pkgdir"/usr/bin/resurgo-password
 	install -Dm755 "$s"/resurgo-sfondo "$pkgdir"/usr/bin/resurgo-sfondo
@@ -33,6 +33,8 @@ package() {
 	install -Dm644 "$s"/tema/gtk-3.0/gtk.css "$pkgdir"/usr/share/themes/Resurgo/gtk-3.0/gtk.css
 	install -Dm644 "$s"/tema/openbox-3/themerc "$pkgdir"/usr/share/themes/Resurgo/openbox-3/themerc
 	for f in rc.xml menu.xml autostart environment; do install -Dm644 "$s"/labwc/$f "$pkgdir"/etc/xdg/labwc/$f; done
+	# i documenti si aprono coi programmi di questo computer, o resurgo-apri dice quale serve
+	install -Dm644 "$s"/mimeapps.list "$pkgdir"/etc/xdg/mimeapps.list
 	install -Dm644 "$s"/gtk-settings.ini "$pkgdir"/etc/gtk-3.0/settings.ini
 	install -Dm400 "$s"/doas-resurgo.conf "$pkgdir"/etc/doas.d/resurgo.conf
 	install -Dm644 "$s"/r.svg "$pkgdir"/usr/share/resurgo/r.svg

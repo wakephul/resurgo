@@ -7,7 +7,7 @@
 # (flatpak remote-info, 01/12/2026); si portano dietro flatpak
 keepassxc|KeePassXC|Tiene le tue password in un file cifrato, senza account e senza internet.|keepassxc keepassxc-lang|leggero|x86 x86_64 aarch64|120
 libreoffice|LibreOffice|Testi, fogli di calcolo e presentazioni. Apre i file di Word, Excel e PowerPoint.|libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-lang-it|normale|x86 x86_64 aarch64|570
-abiword-gnumeric|AbiWord e Gnumeric|Testi e fogli di calcolo, leggeri. Aprono anche i file di Word ed Excel.|abiword gnumeric gnumeric-lang|leggero|x86 x86_64 aarch64|80
+abiword-gnumeric|AbiWord e Gnumeric|Testi e fogli di calcolo, leggeri. Aprono anche i file di Word ed Excel.|abiword abiword-plugin-openxml gnumeric gnumeric-lang|leggero|x86 x86_64 aarch64|80
 librewolf|LibreWolf|Firefox senza Google e senza telemetria, per i siti più pesanti.|librewolf|completo|x86_64 aarch64|310
 firefox-esr|Firefox ESR|Il browser Firefox, per i siti più pesanti. Senza Google e senza telemetria.|firefox-esr|normale|x86|300
 thunderbird|Thunderbird|La posta sul computer, con più caselle e la rubrica.|thunderbird|normale|x86_64 aarch64|285

@@ -20,7 +20,7 @@ static G_GNUC_UNUSED void aspetto_leggi(gboolean *mac, gboolean *web) {
 static GtkWidget *scelta_mac, *scelta_web;
 static gboolean aspetto_subito;
 
-/* scrive e applica: resurgo-aspetto rifa' labwc e pannello (e apre favilla nel modo solo internet) */
+/* scrive e applica: resurgo-aspetto rifa' labwc e pannello */
 static G_GNUC_UNUSED void aspetto_applica(void) {
 	char *argv[] = {"resurgo-aspetto",
 		gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(scelta_mac)) ? "mac" : "windows",
@@ -121,7 +121,7 @@ static G_GNUC_UNUSED GtkWidget *aspetto_domande(gboolean subito) {
 	GtkWidget *riga2 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
 	gtk_box_set_homogeneous(GTK_BOX(riga2), TRUE);
 	GtkWidget *completo = aspetto_scelta(NULL, "Il computer completo", "Programmi, file e browser", 0);
-	scelta_web = aspetto_scelta(completo, "Solo internet", "Si apre Favilla Browser, le app sono siti", 0);
+	scelta_web = aspetto_scelta(completo, "Solo internet", "I siti come app, i documenti sul computer", 0);
 	gtk_box_pack_start(GTK_BOX(riga2), completo, TRUE, TRUE, 0);
 	gtk_box_pack_start(GTK_BOX(riga2), scelta_web, TRUE, TRUE, 0);
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(mac ? scelta_mac : win), TRUE);

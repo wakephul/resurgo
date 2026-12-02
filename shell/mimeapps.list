@@ -1,0 +1,29 @@
+# i programmi predefiniti per i documenti: quelli locali, il primo installato. resurgo-apri in fondo:
+# quando non c'e' nessuno dei programmi prima, dice quale serve e lo fa installare da Programmi.
+# AbiWord e Gnumeric per i computer leggeri, LibreOffice per gli altri (resurgo-programmi, catalogo)
+[Default Applications]
+application/vnd.oasis.opendocument.text=libreoffice-writer.desktop;abiword.desktop;resurgo-apri.desktop;
+application/msword=libreoffice-writer.desktop;abiword.desktop;resurgo-apri.desktop;
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=libreoffice-writer.desktop;abiword.desktop;resurgo-apri.desktop;
+application/rtf=libreoffice-writer.desktop;abiword.desktop;resurgo-apri.desktop;
+application/vnd.oasis.opendocument.spreadsheet=libreoffice-calc.desktop;org.gnumeric.gnumeric.desktop;resurgo-apri.desktop;
+application/vnd.ms-excel=libreoffice-calc.desktop;org.gnumeric.gnumeric.desktop;resurgo-apri.desktop;
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=libreoffice-calc.desktop;org.gnumeric.gnumeric.desktop;resurgo-apri.desktop;
+text/csv=libreoffice-calc.desktop;org.gnumeric.gnumeric.desktop;resurgo-apri.desktop;
+application/vnd.oasis.opendocument.presentation=libreoffice-impress.desktop;resurgo-apri.desktop;
+application/vnd.ms-powerpoint=libreoffice-impress.desktop;resurgo-apri.desktop;
+application/vnd.openxmlformats-officedocument.presentationml.presentation=libreoffice-impress.desktop;resurgo-apri.desktop;
+application/pdf=org.gnome.Evince.desktop;resurgo-apri.desktop;
+image/png=org.xfce.ristretto.desktop;resurgo-apri.desktop;
+image/jpeg=org.xfce.ristretto.desktop;resurgo-apri.desktop;
+image/gif=org.xfce.ristretto.desktop;resurgo-apri.desktop;
+image/webp=org.xfce.ristretto.desktop;resurgo-apri.desktop;
+image/bmp=org.xfce.ristretto.desktop;resurgo-apri.desktop;
+image/svg+xml=org.xfce.ristretto.desktop;resurgo-apri.desktop;
+video/mp4=io.github.celluloid_player.Celluloid.desktop;resurgo-apri.desktop;
+video/webm=io.github.celluloid_player.Celluloid.desktop;resurgo-apri.desktop;
+video/x-matroska=io.github.celluloid_player.Celluloid.desktop;resurgo-apri.desktop;
+audio/mpeg=io.github.celluloid_player.Celluloid.desktop;resurgo-apri.desktop;
+audio/ogg=io.github.celluloid_player.Celluloid.desktop;resurgo-apri.desktop;
+audio/flac=io.github.celluloid_player.Celluloid.desktop;resurgo-apri.desktop;
+inode/directory=resurgo-file.desktop;

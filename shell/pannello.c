@@ -5,7 +5,9 @@
  *            le finestre aperte; a destra rete, batteria se c'e', ora e data su due righe.
  *   mac: barra in alto alta 26 con la r, il programma attivo, rete, batteria, orologio;
  *        dock in basso al centro coi programmi fissati e quelli aperti (puntino sotto quelli aperti).
- *   solo internet (modo=web): la r col menu ridotto (favilla, impostazioni, spegni), rete e orologio.
+ *   solo internet (modo=web): la r apre il lanciatore, con una ricerca (app, file della casa, web) e le app
+ *        in griglia; nella barra (windows) o nel dock (mac) le app fissate e quelle aperte, col puntino.
+ * le app fissate si scelgono col tasto destro e stanno in ~/.config/resurgo/fissati (fissati-web nel modo web).
  * le finestre aperte arrivano da labwc col protocollo wlr-foreign-toplevel-management.
  * il menu si apre col tasto Super (labwc manda SIGUSR1, vedi labwc/rc.xml); SIGHUP fa ripartire il pannello
  * da capo (lo manda resurgo-aspetto quando cambia lo stile).
@@ -29,7 +31,11 @@
 static gboolean mac, web;
 static char **argomenti;
 static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria, *batteria_icona, *batteria_testo, *programmi;
-static GtkWidget *compiti, *dock, *attivo; /* windows: le finestre; mac: il dock e il nome del programma attivo */
+/* windows: i fissati e le finestre (fissi, compiti); mac: il dock e il nome del programma attivo.
+ * nel modo web anche la barra windows ha un dock, coi puntini */
+static GtkWidget *fissi, *compiti, *dock, *attivo;
+static int lato_dock = 40;
+static GtkWidget *griglia, *risultati; /* il lanciatore del modo web */
 
 /* i programmi che non vanno nel menu: le varianti di foot (c'e' gia' "Terminale"), pcmanfm col suo nome
  * (c'e' "File") e le sue preferenze, gli strumenti che arrivano con webkit e labwc */
@@ -37,12 +43,19 @@ static const char *nascosti[] = {"foot.desktop", "footclient.desktop", "foot-ser
 	"pcmanfm.desktop", "pcmanfm-desktop-pref.desktop", "libfm-pref-apps.desktop", "lxshortcut.desktop",
 	"gcr-viewer.desktop", "gcr-prompter.desktop", "org.freedesktop.Xwayland.desktop", NULL};
 
-/* i programmi fissati nella barra e nel dock: il loro .desktop e l'app_id delle loro finestre */
-static const struct { const char *desktop, *app; } fissati[] = {
+/* i programmi col nome della finestra (app_id) diverso dal .desktop. per gli altri, app web comprese
+ * (resurgo-web-ID), l'app_id e' il nome del .desktop */
+static const struct { const char *desktop, *app; } noti[] = {
 	{"favilla.desktop", "favilla"},
 	{"resurgo-file.desktop", "pcmanfm"},
 	{"resurgo-terminale.desktop", "foot"},
 };
+#define PREFISSO_WEB "resurgo-web-"
+
+/* i fissati nella barra e nel dock, per app_id, in ordine. senza il file, quelli di partenza */
+static GPtrArray *fissati;
+static const char *fissati_completo[] = {"favilla", "pcmanfm", "foot", NULL};
+static const char *fissati_web[] = {"favilla", PREFISSO_WEB "documenti", PREFISSO_WEB "mappe", "pcmanfm", NULL};
 
 static const char *giorni[] = {"lun", "mar", "mer", "gio", "ven", "sab", "dom"};
 static const char *mesi[] = {"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"};
@@ -59,12 +72,66 @@ static GDesktopAppInfo *info_di(const char *app) {
 	if (!app || !*app) return NULL;
 	/* app_id lo sceglie la finestra stessa: niente percorsi */
 	if (strchr(app, '/') || strchr(app, '\\') || strstr(app, "..")) return NULL;
-	for (guint k = 0; k < G_N_ELEMENTS(fissati); k++)
-		if (!strcmp(app, fissati[k].app)) return g_desktop_app_info_new(fissati[k].desktop);
+	for (guint k = 0; k < G_N_ELEMENTS(noti); k++)
+		if (!strcmp(app, noti[k].app)) return g_desktop_app_info_new(noti[k].desktop);
 	char *id = g_strconcat(app, ".desktop", NULL);
 	GDesktopAppInfo *i = g_desktop_app_info_new(id);
+	/* un'app web appena aggiunta da favilla: gio puo' non averla ancora vista */
+	if (!i && g_str_has_prefix(app, PREFISSO_WEB)) {
+		char *f = g_build_filename(g_get_user_data_dir(), "applications", id, NULL);
+		i = g_desktop_app_info_new_from_filename(f);
+		g_free(f);
+	}
 	g_free(id);
 	return i;
+}
+
+/* da un .desktop all'app_id delle sue finestre */
+static char *app_di(GAppInfo *info) {
+	const char *id = g_app_info_get_id(info);
+	if (!id) return g_strdup("");
+	for (guint k = 0; k < G_N_ELEMENTS(noti); k++) if (!strcmp(id, noti[k].desktop)) return g_strdup(noti[k].app);
+	return g_str_has_suffix(id, ".desktop") ? g_strndup(id, strlen(id) - 8) : g_strdup(id);
+}
+
+static char *file_fissati(void) {
+	return g_build_filename(g_get_user_config_dir(), "resurgo", web ? "fissati-web" : "fissati", NULL);
+}
+
+static void leggi_fissati(void) {
+	char *f = file_fissati(), *testo = NULL;
+	fissati = g_ptr_array_new_with_free_func(g_free);
+	if (g_file_get_contents(f, &testo, NULL, NULL)) {
+		char **righe = g_strsplit(testo, "\n", -1);
+		for (int k = 0; righe[k]; k++)
+			if (*righe[k] && !strchr(righe[k], '/')) g_ptr_array_add(fissati, g_strdup(righe[k]));
+		g_strfreev(righe);
+	} else {
+		for (const char **a = web ? fissati_web : fissati_completo; *a; a++) g_ptr_array_add(fissati, g_strdup(*a));
+	}
+	g_free(testo);
+	g_free(f);
+}
+
+static int posto_fissato(const char *app) {
+	for (guint k = 0; k < fissati->len; k++) if (!strcmp(app, g_ptr_array_index(fissati, k))) return k;
+	return -1;
+}
+
+static void ridisegna(void);
+
+static void fissa(const char *app, gboolean si) {
+	int k = posto_fissato(app);
+	if (si && k < 0) g_ptr_array_add(fissati, g_strdup(app));
+	if (!si && k >= 0) g_ptr_array_remove_index(fissati, k);
+	GString *t = g_string_new(NULL);
+	for (guint i = 0; i < fissati->len; i++) g_string_append_printf(t, "%s\n", (char *)g_ptr_array_index(fissati, i));
+	char *f = file_fissati(), *dir = g_path_get_dirname(f);
+	g_mkdir_with_parents(dir, 0700);
+	g_file_set_contents(f, t->str, -1, NULL);
+	g_free(dir); g_free(f);
+	g_string_free(t, TRUE);
+	ridisegna();
 }
 
 static char *nome_di(const char *app, const char *titolo) {
@@ -74,10 +141,25 @@ static char *nome_di(const char *app, const char *titolo) {
 	return n;
 }
 
-/* un programma come tessera colorata col suo simbolo bianco dentro, lato x lato */
+/* un programma come tessera colorata col suo simbolo bianco dentro, lato x lato.
+ * le app web hanno un'icona loro (un file): quella, della stessa misura */
 static GtkWidget *tessera(const char *app, int lato) {
 	GDesktopAppInfo *i = info_di(app);
 	GIcon *icona = i ? g_app_info_get_icon(G_APP_INFO(i)) : NULL;
+	if (icona && G_IS_FILE_ICON(icona)) {
+		char *f = g_file_get_path(g_file_icon_get_file(G_FILE_ICON(icona)));
+		GdkPixbuf *p = f ? gdk_pixbuf_new_from_file_at_size(f, lato, lato, NULL) : NULL;
+		g_free(f);
+		g_object_unref(i);
+		if (p) {
+			GtkWidget *img = gtk_image_new_from_pixbuf(p);
+			g_object_unref(p);
+			gtk_widget_set_size_request(img, lato, lato);
+			return img;
+		}
+		i = NULL;
+		icona = NULL;
+	}
 	const char *nome = icona && G_IS_THEMED_ICON(icona) ? g_themed_icon_get_names(G_THEMED_ICON(icona))[0]
 		: "application-x-executable";
 	char *simbolo = g_str_has_suffix(nome, "-symbolic") ? g_strdup(nome) : g_strconcat(nome, "-symbolic", NULL);
@@ -88,8 +170,8 @@ static GtkWidget *tessera(const char *app, int lato) {
 	gtk_box_pack_start(GTK_BOX(t), img, TRUE, TRUE, 0);
 	GtkStyleContext *s = gtk_widget_get_style_context(t);
 	gtk_style_context_add_class(s, "tessera");
-	for (guint k = 0; k < G_N_ELEMENTS(fissati); k++)
-		if (app && !strcmp(app, fissati[k].app)) gtk_style_context_add_class(s, fissati[k].app);
+	for (guint k = 0; k < G_N_ELEMENTS(noti); k++)
+		if (app && !strcmp(app, noti[k].app)) gtk_style_context_add_class(s, noti[k].app);
 	g_free(simbolo);
 	if (i) g_object_unref(i);
 	return t;
@@ -131,19 +213,93 @@ static void clic_app(GtkButton *b, gpointer d) {
 	if (i) { g_app_info_launch(G_APP_INFO(i), NULL, NULL, NULL); g_object_unref(i); }
 }
 
-static GtkWidget *pulsante_app(const char *app, int lato, gboolean aperto) {
-	GtkWidget *b = gtk_button_new();
+/* ---- il menu col tasto destro su un'app: fissarla, toglierla dalla barra, rimuoverla (solo le app web) ---- */
+
+static GtkWidget *menu_tasto;
+static void griglia_riempi(void);
+
+static void voce_fissa(GtkMenuItem *v, gpointer d) {
+	(void)d;
+	const char *app = g_object_get_data(G_OBJECT(v), "app");
+	fissa(app, posto_fissato(app) < 0);
+}
+
+/* un'app web della persona si cancella (con la sua icona); una di partenza si nasconde con Hidden=true */
+static void voce_rimuovi(GtkMenuItem *v, gpointer d) {
+	(void)d;
+	const char *app = g_object_get_data(G_OBJECT(v), "app"), *id = app + strlen(PREFISSO_WEB);
+	for (const char *c = id; *c; c++) if (!g_ascii_islower(*c) && !g_ascii_isdigit(*c) && *c != '-') return;
+	char *nome = g_strconcat(app, ".desktop", NULL);
+	char *mio = g_build_filename(g_get_user_data_dir(), "applications", nome, NULL);
+	char *sistema = g_build_filename("/usr/share/applications", nome, NULL);
+	char *icona = g_strdup_printf("%s/resurgo/app/%s.png", g_get_user_data_dir(), id);
+	if (g_file_test(sistema, G_FILE_TEST_EXISTS)) {
+		char *dir = g_path_get_dirname(mio);
+		g_mkdir_with_parents(dir, 0700);
+		g_file_set_contents(mio, "[Desktop Entry]\nType=Application\nName=App tolta\nHidden=true\n", -1, NULL);
+		g_free(dir);
+	} else {
+		g_unlink(mio);
+		g_unlink(icona);
+	}
+	g_free(nome); g_free(mio); g_free(sistema); g_free(icona);
+	if (posto_fissato(app) >= 0) fissa(app, FALSE);
+	griglia_riempi();
+}
+
+static void voce(GtkWidget *m, const char *testo, const char *app, GCallback cosa) {
+	GtkWidget *v = gtk_menu_item_new_with_label(testo);
+	g_object_set_data_full(G_OBJECT(v), "app", g_strdup(app), g_free);
+	g_signal_connect(v, "activate", cosa, NULL);
+	gtk_menu_shell_append(GTK_MENU_SHELL(m), v);
+}
+
+static void menu_app(GtkWidget *w, GdkEvent *ev) {
+	const char *app = g_object_get_data(G_OBJECT(w), "app");
+	if (!app || !*app) return;
+	if (menu_tasto) gtk_widget_destroy(menu_tasto);
+	menu_tasto = gtk_menu_new();
+	voce(menu_tasto, posto_fissato(app) < 0 ? "Fissa nella barra" : "Togli dalla barra", app, G_CALLBACK(voce_fissa));
+	if (g_str_has_prefix(app, PREFISSO_WEB)) voce(menu_tasto, "Rimuovi app", app, G_CALLBACK(voce_rimuovi));
+	gtk_widget_show_all(menu_tasto);
+	if (ev) gtk_menu_popup_at_pointer(GTK_MENU(menu_tasto), ev);
+	else gtk_menu_popup_at_widget(GTK_MENU(menu_tasto), w, GDK_GRAVITY_CENTER, GDK_GRAVITY_NORTH_WEST, NULL);
+}
+
+static gboolean clic_destro(GtkWidget *w, GdkEventButton *ev, gpointer d) {
+	(void)d;
+	if (ev->type != GDK_BUTTON_PRESS || ev->button != GDK_BUTTON_SECONDARY) return FALSE;
+	menu_app(w, (GdkEvent *)ev);
+	return TRUE;
+}
+
+/* il tasto Menu o Maiusc+F10 sul pulsante a fuoco */
+static gboolean tasto_menu_app(GtkWidget *w, gpointer d) {
+	(void)d;
+	menu_app(w, NULL);
+	return TRUE;
+}
+
+static void col_tasto_destro(GtkWidget *b, const char *app) {
 	g_object_set_data_full(G_OBJECT(b), "app", g_strdup(app), g_free);
+	g_signal_connect(b, "button-press-event", G_CALLBACK(clic_destro), NULL);
+	g_signal_connect(b, "popup-menu", G_CALLBACK(tasto_menu_app), NULL);
+}
+
+/* puntino: -1 nessuno (barra windows), 0 chiuso, 1 aperto */
+static GtkWidget *pulsante_app(const char *app, int lato, int puntino) {
+	GtkWidget *b = gtk_button_new();
+	col_tasto_destro(b, app);
 	char *n = nome_di(app, NULL);
 	gtk_widget_set_tooltip_text(b, n);
 	g_free(n);
 	GtkWidget *dentro = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
 	gtk_box_pack_start(GTK_BOX(dentro), tessera(app, lato), FALSE, FALSE, 0);
-	if (dock) {
-		GtkWidget *puntino = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-		gtk_widget_set_halign(puntino, GTK_ALIGN_CENTER);
-		gtk_style_context_add_class(gtk_widget_get_style_context(puntino), aperto ? "puntino" : "senza-puntino");
-		gtk_box_pack_start(GTK_BOX(dentro), puntino, FALSE, FALSE, 0);
+	if (puntino >= 0) {
+		GtkWidget *p = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+		gtk_widget_set_halign(p, GTK_ALIGN_CENTER);
+		gtk_style_context_add_class(gtk_widget_get_style_context(p), puntino ? "puntino" : "senza-puntino");
+		gtk_box_pack_start(GTK_BOX(dentro), p, FALSE, FALSE, 0);
 	}
 	gtk_container_add(GTK_CONTAINER(b), dentro);
 	g_signal_connect(b, "clicked", G_CALLBACK(clic_app), NULL);
@@ -184,12 +340,19 @@ static void ridisegna(void) {
 		}
 		gtk_widget_show_all(compiti);
 	}
+	if (fissi) {
+		gtk_container_foreach(GTK_CONTAINER(fissi), (GtkCallback)gtk_widget_destroy, NULL);
+		for (guint k = 0; k < fissati->len; k++)
+			gtk_box_pack_start(GTK_BOX(fissi), pulsante_app(g_ptr_array_index(fissati, k), 26, -1), FALSE, FALSE, 0);
+		gtk_widget_show_all(fissi);
+	}
 	if (dock) {
 		gtk_container_foreach(GTK_CONTAINER(dock), (GtkCallback)gtk_widget_destroy, NULL);
 		GPtrArray *visti = g_ptr_array_new();
-		for (guint k = 0; k < G_N_ELEMENTS(fissati); k++) {
-			gtk_box_pack_start(GTK_BOX(dock), pulsante_app(fissati[k].app, 40, aperto(fissati[k].app)), FALSE, FALSE, 0);
-			g_ptr_array_add(visti, (gpointer)fissati[k].app);
+		for (guint k = 0; k < fissati->len; k++) {
+			const char *app = g_ptr_array_index(fissati, k);
+			gtk_box_pack_start(GTK_BOX(dock), pulsante_app(app, lato_dock, aperto(app)), FALSE, FALSE, 0);
+			g_ptr_array_add(visti, (gpointer)app);
 		}
 		/* poi gli altri programmi aperti, una volta sola ciascuno */
 		for (GList *l = finestre; l; l = l->next) {
@@ -197,7 +360,7 @@ static void ridisegna(void) {
 			gboolean gia = !f->app || !*f->app;
 			for (guint k = 0; k < visti->len && !gia; k++) gia = !strcmp(f->app, g_ptr_array_index(visti, k));
 			if (gia) continue;
-			gtk_box_pack_start(GTK_BOX(dock), pulsante_app(f->app, 40, TRUE), FALSE, FALSE, 0);
+			gtk_box_pack_start(GTK_BOX(dock), pulsante_app(f->app, lato_dock, 1), FALSE, FALSE, 0);
 			g_ptr_array_add(visti, f->app);
 		}
 		g_ptr_array_free(visti, TRUE);
@@ -452,18 +615,12 @@ static void riempi_elenco(void) {
 		for (int k = 0; nascosti[k] && id; k++) if (!strcmp(id, nascosti[k])) nascosto = TRUE;
 		/* l'installazione solo quando resurgo gira dalla chiavetta, da un file o dalla rete */
 		if (id && !strcmp(id, "resurgo-installa.desktop") && !dal_vivo()) nascosto = TRUE;
-		/* solo internet: il menu ridotto */
-		if (web && (!id || (strcmp(id, "favilla.desktop") && strcmp(id, "resurgo-impostazioni.desktop")))) nascosto = TRUE;
 		if (nascosto) continue;
 		GtkWidget *riga = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
 		GtkWidget *nome = gtk_label_new(g_app_info_get_display_name(app));
 		gtk_label_set_xalign(GTK_LABEL(nome), 0);
 		gtk_label_set_ellipsize(GTK_LABEL(nome), PANGO_ELLIPSIZE_END);
-		char *app_id = g_strdup(id ? id : "");
-		if (g_str_has_suffix(app_id, ".desktop")) app_id[strlen(app_id) - 8] = 0;
-		/* la tessera prende i colori dei fissati dal loro app_id: qui il nome del .desktop */
-		for (guint k = 0; k < G_N_ELEMENTS(fissati); k++)
-			if (id && !strcmp(id, fissati[k].desktop)) { g_free(app_id); app_id = g_strdup(fissati[k].app); }
+		char *app_id = app_di(app);
 		gtk_box_pack_start(GTK_BOX(riga), tessera(app_id, 28), FALSE, FALSE, 0);
 		gtk_box_pack_start(GTK_BOX(riga), nome, TRUE, TRUE, 0);
 		g_free(app_id);
@@ -473,6 +630,230 @@ static void riempi_elenco(void) {
 		gtk_list_box_insert(GTK_LIST_BOX(elenco), r, -1);
 	}
 	g_list_free_full(apps, g_object_unref);
+	gtk_widget_show_all(elenco);
+}
+
+/* ---- solo internet: il lanciatore ----
+ * una ricerca e, sotto, la griglia delle app: favilla, le app web, file, impostazioni e "Aggiungi un sito".
+ * scrivendo, al posto della griglia i risultati: le app per nome, i file della casa per nome (una visita
+ * veloce e limitata delle cartelle, niente indice), poi la ricerca sul web col motore scelto (favilla cerca:).
+ * favilla non tiene una cronologia, quindi i siti visti non ci sono */
+
+static GList *app_lanciatore; /* GAppInfo, nell'ordine della griglia */
+
+static void lancia_app(GAppInfo *a) {
+	g_app_info_launch(a, NULL, NULL, NULL);
+	chiudi_menu();
+}
+
+static void clic_griglia(GtkButton *b, gpointer d) {
+	(void)d;
+	GAppInfo *a = g_object_get_data(G_OBJECT(b), "info");
+	if (a) { lancia_app(a); return; }
+	/* "Aggiungi un sito": la nuova scheda di favilla, con due righe su come si fa */
+	char *argv[] = {"favilla", "favilla:nuova?aggiungi", NULL};
+	g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+	chiudi_menu();
+}
+
+static GtkWidget *casella(GtkWidget *icona, const char *nome) {
+	GtkWidget *b = gtk_button_new(), *dentro = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+	gtk_widget_set_halign(icona, GTK_ALIGN_CENTER);
+	GtkWidget *n = gtk_label_new(nome);
+	gtk_label_set_ellipsize(GTK_LABEL(n), PANGO_ELLIPSIZE_END);
+	gtk_label_set_max_width_chars(GTK_LABEL(n), 11);
+	gtk_label_set_width_chars(GTK_LABEL(n), 11);
+	gtk_box_pack_start(GTK_BOX(dentro), icona, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(dentro), n, FALSE, FALSE, 0);
+	gtk_container_add(GTK_CONTAINER(b), dentro);
+	gtk_style_context_add_class(gtk_widget_get_style_context(b), "casella");
+	g_signal_connect(b, "clicked", G_CALLBACK(clic_griglia), NULL);
+	return b;
+}
+
+static GtkWidget *tessera_simbolo(const char *simbolo, int lato) {
+	GtkWidget *t = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), *img = gtk_image_new_from_icon_name(simbolo, GTK_ICON_SIZE_BUTTON);
+	gtk_image_set_pixel_size(GTK_IMAGE(img), lato * 11 / 20);
+	gtk_widget_set_size_request(t, lato, lato);
+	gtk_box_pack_start(GTK_BOX(t), img, TRUE, TRUE, 0);
+	gtk_style_context_add_class(gtk_widget_get_style_context(t), "tessera");
+	return t;
+}
+
+static void griglia_riempi(void) {
+	if (!griglia) return;
+	gtk_container_foreach(GTK_CONTAINER(griglia), (GtkCallback)gtk_widget_destroy, NULL);
+	g_list_free_full(app_lanciatore, g_object_unref);
+	/* favilla, le app web per nome, file e impostazioni */
+	GDesktopAppInfo *i = g_desktop_app_info_new("favilla.desktop");
+	app_lanciatore = i ? g_list_append(NULL, i) : NULL;
+	GList *tutte = g_list_sort(g_app_info_get_all(), per_nome);
+	for (GList *a = tutte; a; a = a->next) {
+		const char *id = g_app_info_get_id(a->data);
+		if (id && g_str_has_prefix(id, PREFISSO_WEB) && g_app_info_should_show(a->data))
+			app_lanciatore = g_list_append(app_lanciatore, g_object_ref(a->data));
+	}
+	g_list_free_full(tutte, g_object_unref);
+	for (const char **d = (const char *[]){"resurgo-file.desktop", "resurgo-impostazioni.desktop", NULL}; *d; d++)
+		if ((i = g_desktop_app_info_new(*d))) app_lanciatore = g_list_append(app_lanciatore, i);
+	int n = 0;
+	for (GList *a = app_lanciatore; a; a = a->next, n++) {
+		char *app = app_di(a->data);
+		GtkWidget *b = casella(tessera(app, 48), g_app_info_get_display_name(a->data));
+		g_object_set_data_full(G_OBJECT(b), "info", g_object_ref(a->data), g_object_unref);
+		col_tasto_destro(b, app);
+		g_free(app);
+		gtk_grid_attach(GTK_GRID(griglia), b, n % 4, n / 4, 1, 1);
+	}
+	gtk_grid_attach(GTK_GRID(griglia), casella(tessera_simbolo("list-add-symbolic", 48), "Aggiungi un sito"), n % 4, n / 4, 1, 1);
+	gtk_widget_show_all(griglia);
+}
+
+/* i file e le cartelle della casa col nome che contiene la chiave: al massimo 5 livelli, 4000 voci, 6 trovati.
+ * niente cartelle nascoste */
+static void cerca_file(const char *dir, const char *chiave, int livello, int *viste, GPtrArray *trovati) {
+	GDir *d = livello <= 5 ? g_dir_open(dir, 0, NULL) : NULL;
+	const char *n;
+	while (d && trovati->len < 6 && ++*viste < 4000 && (n = g_dir_read_name(d))) {
+		if (n[0] == '.') continue;
+		char *p = g_build_filename(dir, n, NULL), *nome = g_filename_display_name(n), *cf = g_utf8_casefold(nome, -1);
+		if (strstr(cf, chiave)) g_ptr_array_add(trovati, g_strdup(p));
+		if (g_file_test(p, G_FILE_TEST_IS_DIR) && !g_file_test(p, G_FILE_TEST_IS_SYMLINK))
+			cerca_file(p, chiave, livello + 1, viste, trovati);
+		g_free(p); g_free(nome); g_free(cf);
+	}
+	if (d) g_dir_close(d);
+}
+
+static void riga_risultato(GtkWidget *icona, const char *testo, const char *nota, const char *chiave, gpointer dato, GDestroyNotify libera) {
+	GtkWidget *r = gtk_list_box_row_new(), *riga = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+	GtkWidget *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), *t = gtk_label_new(testo);
+	gtk_label_set_xalign(GTK_LABEL(t), 0);
+	gtk_label_set_ellipsize(GTK_LABEL(t), PANGO_ELLIPSIZE_END);
+	gtk_box_pack_start(GTK_BOX(testi), t, FALSE, FALSE, 0);
+	if (nota) {
+		GtkWidget *x = gtk_label_new(nota);
+		gtk_label_set_xalign(GTK_LABEL(x), 0);
+		gtk_label_set_ellipsize(GTK_LABEL(x), PANGO_ELLIPSIZE_START);
+		gtk_style_context_add_class(gtk_widget_get_style_context(x), "nota");
+		gtk_box_pack_start(GTK_BOX(testi), x, FALSE, FALSE, 0);
+	}
+	gtk_widget_set_valign(testi, GTK_ALIGN_CENTER);
+	gtk_box_pack_start(GTK_BOX(riga), icona, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(riga), testi, TRUE, TRUE, 0);
+	gtk_container_add(GTK_CONTAINER(r), riga);
+	g_object_set_data_full(G_OBJECT(r), chiave, dato, libera);
+	gtk_list_box_insert(GTK_LIST_BOX(risultati), r, -1);
+}
+
+static void cerca_cambiata(GtkSearchEntry *e, gpointer d) {
+	(void)d;
+	char *testo = g_strstrip(g_strdup(gtk_entry_get_text(GTK_ENTRY(e))));
+	gtk_container_foreach(GTK_CONTAINER(risultati), (GtkCallback)gtk_widget_destroy, NULL);
+	gtk_widget_set_visible(griglia, !*testo);
+	gtk_widget_set_visible(gtk_widget_get_ancestor(risultati, GTK_TYPE_SCROLLED_WINDOW), *testo);
+	if (*testo) {
+		char *chiave = g_utf8_casefold(testo, -1);
+		for (GList *a = app_lanciatore; a; a = a->next) {
+			char *n = g_utf8_casefold(g_app_info_get_display_name(a->data), -1);
+			if (strstr(n, chiave)) {
+				char *app = app_di(a->data);
+				riga_risultato(tessera(app, 28), g_app_info_get_display_name(a->data), NULL, "info", g_object_ref(a->data), g_object_unref);
+				g_free(app);
+			}
+			g_free(n);
+		}
+		GPtrArray *trovati = g_ptr_array_new_with_free_func(g_free);
+		int viste = 0;
+		const char *casa = g_get_home_dir();
+		cerca_file(casa, chiave, 1, &viste, trovati);
+		for (guint k = 0; k < trovati->len; k++) {
+			const char *p = g_ptr_array_index(trovati, k);
+			char *base = g_path_get_basename(p), *nome = g_filename_display_name(base), *dir = g_path_get_dirname(p);
+			char *dove = g_filename_display_name(strcmp(dir, casa) ? dir + strlen(casa) + 1 : "Casa");
+			riga_risultato(tessera_simbolo(g_file_test(p, G_FILE_TEST_IS_DIR) ? "folder-symbolic" : "text-x-generic-symbolic", 28),
+				nome, dove, "file", g_strdup(p), g_free);
+			g_free(base); g_free(nome); g_free(dir); g_free(dove);
+		}
+		g_ptr_array_free(trovati, TRUE);
+		char *t = g_strdup_printf("Cerca sul web: %s", testo);
+		riga_risultato(tessera_simbolo("system-search-symbolic", 28), t, NULL, "web", g_strdup(testo), g_free);
+		g_free(t);
+		g_free(chiave);
+		gtk_widget_show_all(risultati);
+	}
+	g_free(testo);
+}
+
+static void risultato_scelto(GtkListBox *l, GtkListBoxRow *r, gpointer d) {
+	(void)l; (void)d;
+	GAppInfo *a = g_object_get_data(G_OBJECT(r), "info");
+	const char *file = g_object_get_data(G_OBJECT(r), "file"), *testo = g_object_get_data(G_OBJECT(r), "web");
+	if (a) { lancia_app(a); return; }
+	if (file) {
+		/* resurgo-apri: il programma di questo computer, o dice quale serve */
+		char *argv[] = {"resurgo-apri", (char *)file, NULL};
+		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+	} else if (testo) {
+		char *e = g_uri_escape_string(testo, NULL, FALSE), *cerca = g_strconcat("cerca:", e, NULL);
+		char *argv[] = {"favilla", cerca, NULL};
+		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+		g_free(e); g_free(cerca);
+	}
+	chiudi_menu();
+}
+
+/* invio: il primo risultato */
+static void cerca_invio(GtkEntry *e, gpointer d) {
+	(void)d;
+	GtkListBoxRow *r = gtk_list_box_get_row_at_index(GTK_LIST_BOX(risultati), 0);
+	if (r && *gtk_entry_get_text(e)) risultato_scelto(NULL, r, NULL);
+}
+
+static GtkWidget *crea_lanciatore(void) {
+	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+	gtk_container_set_border_width(GTK_CONTAINER(scatola), 12);
+	/* la stessa larghezza con la griglia e coi risultati */
+	gtk_widget_set_size_request(scatola, 420, -1);
+	GtkWidget *etichetta = gtk_label_new("Cerca tra le app, i file o sul web");
+	gtk_label_set_xalign(GTK_LABEL(etichetta), 0);
+	gtk_style_context_add_class(gtk_widget_get_style_context(etichetta), "nota");
+	ricerca = gtk_search_entry_new();
+	gtk_label_set_mnemonic_widget(GTK_LABEL(etichetta), ricerca);
+	g_signal_connect(ricerca, "search-changed", G_CALLBACK(cerca_cambiata), NULL);
+	g_signal_connect(ricerca, "activate", G_CALLBACK(cerca_invio), NULL);
+	gtk_box_pack_start(GTK_BOX(scatola), etichetta, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), ricerca, FALSE, FALSE, 0);
+	griglia = gtk_grid_new();
+	gtk_grid_set_row_spacing(GTK_GRID(griglia), 4);
+	gtk_grid_set_column_spacing(GTK_GRID(griglia), 4);
+	gtk_widget_set_margin_top(griglia, 8);
+	griglia_riempi();
+	gtk_box_pack_start(GTK_BOX(scatola), griglia, FALSE, FALSE, 0);
+	risultati = gtk_list_box_new();
+	gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(risultati), TRUE);
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(risultati), GTK_SELECTION_NONE);
+	g_signal_connect(risultati, "row-activated", G_CALLBACK(risultato_scelto), NULL);
+	GtkWidget *scorri = gtk_scrolled_window_new(NULL, NULL);
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scorri), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+	gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(scorri), 300);
+	gtk_container_add(GTK_CONTAINER(scorri), risultati);
+	gtk_widget_set_no_show_all(scorri, TRUE);
+	gtk_widget_show(risultati);
+	gtk_widget_set_margin_top(scorri, 8);
+	gtk_box_pack_start(GTK_BOX(scatola), scorri, TRUE, TRUE, 0);
+	return scatola;
+}
+
+/* un programma aggiunto o tolto (anche un'app web da favilla): menu, lanciatore e barra si rifanno */
+static void programmi_cambiati(GAppInfoMonitor *m, gpointer d) {
+	(void)m; (void)d;
+	if (elenco) {
+		gtk_container_foreach(GTK_CONTAINER(elenco), (GtkCallback)gtk_widget_destroy, NULL);
+		riempi_elenco();
+	}
+	griglia_riempi();
+	ridisegna();
 }
 
 static GtkWidget *pulsante(const char *testo, const char *comando) {
@@ -491,7 +872,7 @@ static void crea_menu(void) {
 	gtk_style_context_add_class(gtk_widget_get_style_context(menu), "resurgo-menu");
 	g_signal_connect(menu, "key-press-event", G_CALLBACK(tasto_menu), NULL);
 
-	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	GtkWidget *scatola = web ? crea_lanciatore() : gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	if (!web) {
 		ricerca = gtk_search_entry_new();
 		gtk_entry_set_placeholder_text(GTK_ENTRY(ricerca), "Cerca un programma");
@@ -504,29 +885,24 @@ static void crea_menu(void) {
 		gtk_box_pack_start(GTK_BOX(scatola), ricerca, FALSE, FALSE, 0);
 	}
 
-	elenco = gtk_list_box_new();
-	gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(elenco), TRUE);
-	gtk_list_box_set_filter_func(GTK_LIST_BOX(elenco), filtra, NULL, NULL);
-	g_signal_connect(elenco, "row-activated", G_CALLBACK(avvia_programma), NULL);
-	gtk_list_box_set_selection_mode(GTK_LIST_BOX(elenco), GTK_SELECTION_NONE);
-	riempi_elenco();
-	GtkWidget *scorri = elenco;
-	if (web) {
-		/* il menu ridotto: due righe, niente da scorrere */
-		gtk_widget_set_size_request(elenco, 240, -1);
-		gtk_widget_set_margin_top(elenco, 6);
-	} else {
+	if (!web) {
+		elenco = gtk_list_box_new();
+		gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(elenco), TRUE);
+		gtk_list_box_set_filter_func(GTK_LIST_BOX(elenco), filtra, NULL, NULL);
+		g_signal_connect(elenco, "row-activated", G_CALLBACK(avvia_programma), NULL);
+		gtk_list_box_set_selection_mode(GTK_LIST_BOX(elenco), GTK_SELECTION_NONE);
+		riempi_elenco();
 		/* le finestre del pannello prendono la misura naturale: l'elenco deve chiedere la sua altezza.
 		 * 340 x 320 sta comodo anche a 1024x600 sopra la barra */
-		scorri = gtk_scrolled_window_new(NULL, NULL);
+		GtkWidget *scorri = gtk_scrolled_window_new(NULL, NULL);
 		gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scorri), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
 		gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(scorri), 320);
 		gtk_scrolled_window_set_min_content_width(GTK_SCROLLED_WINDOW(scorri), 340);
 		gtk_container_add(GTK_CONTAINER(scorri), elenco);
+		gtk_widget_set_margin_start(scorri, 6);
+		gtk_widget_set_margin_end(scorri, 6);
+		gtk_box_pack_start(GTK_BOX(scatola), scorri, TRUE, TRUE, 0);
 	}
-	gtk_widget_set_margin_start(scorri, 6);
-	gtk_widget_set_margin_end(scorri, 6);
-	gtk_box_pack_start(GTK_BOX(scatola), scorri, TRUE, TRUE, 0);
 
 	GtkWidget *fondo = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
 	gtk_style_context_add_class(gtk_widget_get_style_context(fondo), "fondo");
@@ -535,7 +911,8 @@ static void crea_menu(void) {
 		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Spegni", "doas -n /sbin/poweroff"), FALSE, FALSE, 0);
 		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Riavvia", "doas -n /sbin/reboot"), FALSE, FALSE, 0);
 	} else {
-		gtk_box_pack_start(GTK_BOX(fondo), pulsante("Spegni", "doas -n /sbin/poweroff"), FALSE, FALSE, 0);
+		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Spegni", "doas -n /sbin/poweroff"), FALSE, FALSE, 0);
+		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Riavvia", "doas -n /sbin/reboot"), FALSE, FALSE, 0);
 	}
 	gtk_box_pack_start(GTK_BOX(scatola), fondo, FALSE, FALSE, 0);
 	gtk_container_add(GTK_CONTAINER(menu), scatola);
@@ -594,7 +971,13 @@ static void barra_windows(void) {
 	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
 	gtk_container_set_border_width(GTK_CONTAINER(scatola), 3);
 	gtk_box_pack_start(GTK_BOX(scatola), la_r(22), FALSE, FALSE, 0);
-	if (!web) {
+	if (web) {
+		/* solo internet: le app fissate e quelle aperte, col puntino, come nel dock */
+		lato_dock = 26;
+		dock = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);
+		gtk_box_pack_start(GTK_BOX(scatola), dock, TRUE, TRUE, 8);
+		ridisegna();
+	} else {
 		/* sembra un campo di ricerca, ma la barra non prende la tastiera: apre il menu con la ricerca */
 		GtkWidget *cerca = gtk_button_new(), *dentro = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 		gtk_box_pack_start(GTK_BOX(dentro), gtk_image_new_from_icon_name("system-search-symbolic", GTK_ICON_SIZE_BUTTON), FALSE, FALSE, 0);
@@ -606,8 +989,9 @@ static void barra_windows(void) {
 		gtk_style_context_add_class(gtk_widget_get_style_context(cerca), "cerca");
 		g_signal_connect_swapped(cerca, "clicked", G_CALLBACK(alterna_menu), NULL);
 		gtk_box_pack_start(GTK_BOX(scatola), cerca, FALSE, FALSE, 4);
-		for (guint k = 0; k < G_N_ELEMENTS(fissati); k++)
-			gtk_box_pack_start(GTK_BOX(scatola), pulsante_app(fissati[k].app, 26, FALSE), FALSE, FALSE, 0);
+		fissi = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+		gtk_box_pack_start(GTK_BOX(scatola), fissi, FALSE, FALSE, 0);
+		ridisegna();
 		compiti = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);
 		gtk_box_pack_start(GTK_BOX(scatola), compiti, TRUE, TRUE, 8);
 	}
@@ -627,7 +1011,6 @@ static void barra_mac(void) {
 	stato(scatola);
 	gtk_container_add(GTK_CONTAINER(barra), scatola);
 	gtk_widget_show_all(barra);
-	if (web) return;
 
 	/* il dock: una finestra a parte, in basso al centro, con gli angoli tondi (serve la trasparenza) */
 	GtkWidget *w = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -650,6 +1033,7 @@ int main(int argc, char **argv) {
 	argomenti = argv;
 	gtk_init(&argc, &argv);
 	aspetto_leggi(&mac, &web);
+	leggi_fissati();
 
 	if (mac) barra_mac(); else barra_windows();
 	crea_menu();
@@ -658,6 +1042,7 @@ int main(int argc, char **argv) {
 	g_timeout_add_seconds(10, aggiorna, NULL);
 	g_unix_signal_add(SIGUSR1, alterna_menu, NULL);
 	g_unix_signal_add(SIGHUP, riparti, NULL);
+	g_signal_connect(g_app_info_monitor_get(), "changed", G_CALLBACK(programmi_cambiati), NULL);
 	gtk_main();
 	return 0;
 }

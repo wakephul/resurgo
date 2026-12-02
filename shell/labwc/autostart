@@ -2,7 +2,7 @@
 resurgo-password inizio
 # lo sfondo scelto, scuro o chiaro
 resurgo-sfondo &
-# il pannello (e favilla nel modo solo internet), con lo stile scelto
+# il pannello, con lo stile scelto
 resurgo-aspetto &
 # partito da un file (programma per windows) o dalla rete: si e' qui per installare, si apre l'installatore
 if grep -q 'resurgo.vivo=' /proc/cmdline; then resurgo-installa & else resurgo-benvenuto & fi

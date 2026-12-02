@@ -19,6 +19,7 @@
 	a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; border-radius: 8px; color: #141414; text-decoration: none; font-size: 13px; }
 	a:hover, a:focus { background: #F3F3F3; outline: none; }
 	img { width: 48px; height: 48px; }
+	p { margin: 16px 4px 0; color: #5E5E5E; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -26,11 +27,14 @@
 	<form id="cerca">
 		<input id="testo" type="text" placeholder="Cerca o scrivi un indirizzo" autofocus autocomplete="off">
 	</form>
+	<p id="aggiungi" hidden>Apri il sito che vuoi: Favilla ti chiede se lo vuoi come app. Puoi farlo anche dal menu, con Aggiungi come app.</p>
 	<ul>
 <!-- app -->
 	</ul>
 </main>
 <script>
+	// dal pannello, "Aggiungi un sito": come si fa
+	if (location.search === '?aggiungi') document.getElementById('aggiungi').hidden = false;
 	// con un punto e senza spazi e' un indirizzo, se no si cerca: cerca:testo lo gira favilla al motore scelto
 	document.getElementById('cerca').onsubmit = function (e) {
 		e.preventDefault();

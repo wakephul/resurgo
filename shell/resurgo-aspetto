@@ -3,7 +3,7 @@
 #   resurgo-aspetto              lo applica com'e' (all'avvio di labwc, dall'autostart)
 #   resurgo-aspetto mac web      prima lo scrive (dal benvenuto e dalle impostazioni)
 # stile mac: pulsanti delle finestre a sinistra, con un rc.xml in ~/.config/labwc preso da quello di sistema.
-# il pannello si rifa' da solo col segnale HUP; nel modo solo internet si apre favilla, grande.
+# il pannello si rifa' da solo col segnale HUP. nel modo solo internet la casa e' il desktop con la barra delle app.
 C=${XDG_CONFIG_HOME:-$HOME/.config}
 F=$C/resurgo/aspetto
 if [ $# -eq 2 ]; then
@@ -19,5 +19,4 @@ fi
 # all'avvio labwc ha gia' letto il file giusto; dopo un cambio lo rilegge
 [ $# -eq 2 ] && labwc --reconfigure 2>/dev/null
 pkill -HUP -f '^resurgo-pannello' || { resurgo-pannello & }
-if grep -q '^modo=web' "$F" 2>/dev/null && ! pgrep -x favilla >/dev/null; then favilla --grande & fi
 exit 0
