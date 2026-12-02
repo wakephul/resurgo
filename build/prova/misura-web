@@ -1,0 +1,153 @@
+#!/bin/sh
+# prova delle app web di favilla (PROVA=web, con busybox-extras per httpd e wlrctl per le finestre).
+# un sito di prova su http://localhost:8080 con un manifest e un'icona, un altro sito su 127.0.0.1:8081.
+# controlla: un processo solo per tutte le finestre, la nuova scheda con le app, la barra "Vuoi ... come app?",
+# l'app aggiunta (.desktop e icona), la finestra dell'app col suo app_id, il link verso un altro sito che va in
+# Favilla Browser, i file scaricati, la pagina senza connessione con Riprova, e la memoria con il browser e 3 app.
+SER=$(cat /etc/resurgo-seriale)
+scrivi() { echo "MISURA $*" > "$SER"; }
+tasti() { scrivi "tasti $*"; sleep $(( $# / 2 + 3 )); }
+scatta() { scrivi "scatta $1"; sleep 5; }
+riga() { tr '\n' ' ' | cut -c1-900; }
+finestra() { wlrctl toplevel find "$@" >/dev/null 2>&1 && echo si || echo no; }
+# memoria vera (pss, MB) di favilla e dei processi di webkit
+memoria() {
+	for d in /proc/[0-9]*; do
+		case $(cat $d/comm 2>/dev/null) in favilla*|WebKit*) awk '/^Pss:/ {print $2}' $d/smaps_rollup 2>/dev/null ;; esac
+	done | awk '{s += $1} END {print int(s / 1024)}'
+}
+processi() { printf 'favilla=%s web=%s rete=%s' $(pgrep -x favilla | wc -l) $(pgrep -f WebKitWebProcess | wc -l) $(pgrep -f WebKitNetworkProcess | wc -l); }
+
+# --- i siti di prova
+mkdir -p /tmp/sito /tmp/altro /tmp/dopo
+base64 -d > /tmp/sito/icona.png <<'FINE'
+iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAADJUlEQVR42u3dwY3iUBRFQSdGQoRE
+srBGYITBluCdetINgM8pqWfRPcviDrnz6XLdc17UjY8cDid2KJzggXCih8GJHgYnehic8EFwwgfB
+iR4GJ3wQnPBBcOKHQPgGgvANBPEbBMI3EMRvEAjfQBC/QSB+g0D4BoL4DQLxGwTiNwjEbxCI3yAQ
+v0EgfoNA/AaB+A0C8RsE4jcIxG8QiN8gEL9BAIABIH6DQPwGgfgtjsCXYlkAvhDLIvBFWBqBL8Gy
+AHwBlkXg4S2NwKNbFoAHtzQCj21ZAB7asggmPJBbPwgAAACA2T/6uPkADkEAAABZAJMexjUA7IoA
+AAAAAACAIoBpj+I6AHZBAAAAWQATH8S1AHyFAAAAsgCmPobrAfgIAQAAAAAAAEUAkx/CNQFsQgAA
+AAAAAEARwPRHcF0AbyEAAAAAAACgCKDwAK4N4CUCAP47HAAAAAAAAAAAYDOAyocHAICnCAAAAAAA
+AAAAAAAAAACADoDSBwcAgAcEAAAAAAAAAAAAAAAAAAAAAAAAAAAATAdQ+9AAAHCHAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/GAsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAA/F4wAAD4qxAAAAAAAAAAAAAAAAAAAAB+IcYAAMB+AYD/IgmAdPwAAAAAAAAAAAAAAAAA
+QA9ABQEAtqwdAAAAAAAAAAAAQBBAAQEA4gcAAAAAAACAIAIAxA8AAAAAAAAAQQQAiB8AAAAAAAAA
+gggAED8AAABQRQCA+AEAAIAqAgDEDwAAAAAAAABBBACIHwAAAKgiAED8AAAAQBUBAOJPIwBA/AAA
+AEAVAQDi928BAwACEz8EJn4ADAAITPwQmPgBMAAgMPFDYOKHwMQPgAEAgYkfAhM/BCZ+CEz8EJj4
+ITDxQ2Dih8DED4GJHwITPwQmfghM/BCY+CEw8YMgfAeB+B0E4ncgCN9BIH4HgvAdBOJ3IAjfgSB8
+B4H4HQjCdyAI38EgegeC8B0IwncwiN7BIHoHg+gdEIJ3SRS+CTcehxc95m7j23Wue3LuEAAAAABJ
+RU5ErkJggg==
+FINE
+cat > /tmp/sito/manifest.json <<'FINE'
+{"name": "Posta di prova", "short_name": "Posta", "start_url": "/posta.html",
+ "icons": [{"src": "icona.png", "sizes": "192x192", "type": "image/png"}]}
+FINE
+cat > /tmp/sito/index.html <<'FINE'
+<!doctype html><html lang="it"><meta charset="utf-8"><title>Posta di prova</title><link rel="manifest" href="manifest.json">
+<h1>Posta di prova</h1><p><a href="lettera.odt">lettera.odt</a> <a href="programma.bin">programma.bin</a></p>
+FINE
+cat > /tmp/sito/posta.html <<'FINE'
+<!doctype html><html lang="it"><meta charset="utf-8"><title>Posta</title><link rel="manifest" href="manifest.json">
+<h1>La posta</h1><p>Tre messaggi nuovi.</p><p><a id="fuori" href="http://127.0.0.1:8081/altro.html">Un altro sito</a></p>
+<script>document.getElementById('fuori').focus()</script>
+FINE
+echo 'una lettera finta' > /tmp/sito/lettera.odt
+printf '#!/bin/sh\necho ciao\n' > /tmp/sito/programma.bin
+echo '<!doctype html><meta charset="utf-8"><title>Un altro sito</title><h1>Un altro sito</h1>' > /tmp/altro/altro.html
+echo '<!doctype html><meta charset="utf-8"><title>Tornata</title><h1>La connessione e tornata</h1>' > /tmp/dopo/index.html
+# i tipi dei file da scaricare (busybox li darebbe come testo)
+printf '.odt:application/vnd.oasis.opendocument.text\n.bin:application/octet-stream\n' > /tmp/tipi.conf
+busybox-extras httpd -p 8080 -h /tmp/sito -c /tmp/tipi.conf
+busybox-extras httpd -f -vv -p 8081 -h /tmp/altro 2> /tmp/altro.log &
+
+sleep 15
+pkill -f resurgo-benvenuto
+for i in $(seq 30); do nslookup it.wiktionary.org 127.0.0.1 > /dev/null 2>&1 && break; sleep 2; done
+scrivi "rete dns=$(nslookup it.wiktionary.org 127.0.0.1 2>&1 | grep -c Address) https=$(wget -q -T 15 -O /dev/null https://it.wiktionary.org/ && echo si || echo no) $(ip -4 -o addr show scope global | awk '{print $4}')"
+scrivi "inizio ram_usata_mb=$(free -m | awk '/^Mem:/ {print $3}') mantice=[$(cat /run/mantice/favilla 2>&1 | riga)]"
+
+# --- un processo solo: la prima favilla tiene tutto, le altre passano la richiesta ed escono
+FAVILLA_SCHEDE=0 favilla > /tmp/favilla.err 2>&1 &
+sleep 12
+scatta nuova-scheda
+favilla http://localhost:8080/; u=$?
+sleep 8
+scrivi "secondo_lancio uscita=$u processi: $(processi) browser=$(finestra app_id:favilla)"
+scatta barra-app
+
+# --- aggiungere il sito come app
+wlrctl toplevel focus app_id:favilla; sleep 1
+tasti alt-a
+sleep 4
+scatta app-aggiunta
+scrivi "desktop $(cat ~/.local/share/applications/resurgo-web-posta.desktop 2>&1 | riga)"
+scrivi "icona $(ls -l ~/.local/share/resurgo/app/ 2>&1 | riga) testa=$(head -c 8 ~/.local/share/resurgo/app/posta.png | od -An -c | riga)"
+scrivi "chieste $(cat ~/.config/favilla/app-chieste 2>&1 | riga)"
+
+# --- l'app dalla riga di comando: la sua finestra, il suo app_id
+favilla --app posta; u=$?
+sleep 8
+scrivi "app uscita=$u app_id_posta=$(finestra app_id:resurgo-web-posta) titolo_posta=$(finestra app_id:resurgo-web-posta title:Posta) processi: $(processi)"
+scatta app-finestra
+favilla --app nonce; scrivi "app_sconosciuta uscita=$?"
+# un'app di partenza, senza rete vera va bene lo stesso: conta la finestra
+favilla --app dizionario
+sleep 10
+scrivi "app_id_dizionario=$(finestra app_id:resurgo-web-dizionario)"
+scatta app-dizionario
+wlrctl toplevel focus app_id:resurgo-web-posta; sleep 2
+
+# --- nell'app il link verso un altro sito (gia' a fuoco) si apre in Favilla Browser, l'app resta sulla sua pagina
+tasti ret
+sleep 5
+scrivi "link_fuori richiesto=$(grep -c 'altro.html' /tmp/altro.log) app_ancora=$(finestra app_id:resurgo-web-posta title:Posta) browser_davanti=$(finestra app_id:favilla state:focused)"
+scatta link-fuori
+
+# --- file scaricati
+wlrctl toplevel focus app_id:favilla; sleep 1
+favilla http://localhost:8080/lettera.odt
+sleep 6
+scatta scaricato-documento
+tasti alt-a
+sleep 3
+scatta apri-senza-programma
+favilla http://localhost:8080/programma.bin
+sleep 6
+scatta scaricato-programma
+scrivi "scaricati $(ls -l ~/Scaricati 2>&1 | riga)"
+
+# --- senza connessione: una porta chiusa e un nome che non esiste. poi il sito torna e Riprova lo apre
+favilla https://nonesiste.invalid/
+sleep 6
+scatta offline-nome
+favilla http://localhost:8082/
+sleep 6
+scatta offline
+busybox-extras httpd -p 8082 -h /tmp/dopo
+# Riprova ha il fuoco nella pagina
+tasti ret
+sleep 5
+scatta riprova
+
+# --- memoria: Favilla con una pagina e 3 app. prima senza limite, poi con 2 schede sveglie
+pkill -x favilla
+sleep 4
+for limite in 0 2; do
+	FAVILLA_SCHEDE=$limite favilla https://www.ilpost.it/ >> /tmp/favilla.err 2>&1 &
+	sleep 25
+	for a in mappe meteo dizionario; do favilla --app $a; sleep 25; done
+	sleep 20
+	scrivi "ram limite=$limite favilla_e_webkit_mb=$(memoria) sistema_usata_mb=$(free -m | awk '/^Mem:/ {print $3}') processi: $(processi)"
+	scatta ram-$limite
+	if [ $limite = 2 ]; then
+		# l'app addormentata si risveglia quando la si usa
+		wlrctl toplevel focus app_id:resurgo-web-mappe
+		sleep 20
+		scrivi "risvegliata favilla_e_webkit_mb=$(memoria) processi: $(processi)"
+		scatta risvegliata
+	fi
+	pkill -x favilla
+	sleep 5
+done
+scrivi "errori $(grep -v -i -E 'egl|mesa|dri' /tmp/favilla.err | sort | uniq -c | sort -rn | head -n 12 | riga)"
+scrivi "fine"

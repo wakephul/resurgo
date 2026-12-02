@@ -3,7 +3,7 @@
 # le liste di blocco si scaricano e si convertono al momento della compilazione.
 pkgname=favilla
 pkgver=0.1
-pkgrel=10
+pkgrel=11
 pkgdesc="browser leggero di resurgo, con blocco della pubblicita'"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64"
@@ -21,7 +21,7 @@ _liste="https://easylist.to/easylist/easylist.txt
 	https://easylist-downloads.adblockplus.org/easylistitaly.txt"
 
 build() {
-	${CC:-gcc} $CFLAGS -Wall -o favilla favilla.c $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1 libsecret-1) $LDFLAGS
+	${CC:-gcc} $CFLAGS -Wall -o favilla favilla.c $(pkg-config --cflags --libs gtk+-3.0 gtk+-wayland-3.0 gio-unix-2.0 webkit2gtk-4.1 libsoup-3.0 libsecret-1) $LDFLAGS
 	mkdir -p liste
 	for u in $_liste; do
 		curl -sfL -o "liste/$(basename "$u")" "$u"
@@ -43,4 +43,19 @@ package() {
 	install -Dm644 favilla.svg "$pkgdir"/usr/share/icons/hicolor/scalable/apps/favilla.svg
 	install -Dm644 favilla-symbolic.svg "$pkgdir"/usr/share/icons/hicolor/symbolic/apps/favilla-symbolic.svg
 	install -Dm644 dns-blocco.conf "$pkgdir"/usr/share/favilla/dns-blocco.conf
+	# le app web di partenza: id, nome, indirizzo, descrizione, colore e l'iniziale disegnata a tratti
+	# (niente testo nell'svg: non dipende dai caratteri installati)
+	install -d "$pkgdir"/usr/share/applications "$pkgdir"/usr/share/favilla/app
+	while IFS='|' read -r id nome url nota colore lettera; do
+		printf '[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nExec=favilla --app %s\nIcon=/usr/share/favilla/app/%s.svg\nCategories=Network;\nStartupWMClass=resurgo-web-%s\nX-Resurgo-Url=%s\n' \
+			"$nome" "$nota" "$id" "$id" "$id" "$url" > "$pkgdir"/usr/share/applications/resurgo-web-$id.desktop
+		printf '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="%s"/><path d="%s" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>\n' \
+			"$colore" "$lettera" > "$pkgdir"/usr/share/favilla/app/$id.svg
+	done <<-FINE
+	documenti|Documenti|https://cryptpad.fr/|Scrivere insieme ad altri, su cryptpad.fr|#3F6FB5|M18 15v18h4a9 9 0 0 0 0-18z
+	mappe|Mappe|https://www.openstreetmap.org/|openstreetmap.org|#2E8B57|M15 33V15l9 11 9-11v18
+	meteo|Meteo|https://www.ilmeteo.it/|ilmeteo.it|#5A6B70|M15 33V15l9 11 9-11v18
+	libri|Libri|https://www.liberliber.it/|liberliber.it|#8E2414|M19 15v18h11
+	dizionario|Dizionario|https://it.wiktionary.org/|it.wiktionary.org|#C4311B|M18 15v18h4a9 9 0 0 0 0-18z
+	FINE
 }

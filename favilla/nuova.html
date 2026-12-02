@@ -1,6 +1,7 @@
 <!doctype html>
-<!-- la nuova scheda di favilla: una barra per cercare o andare a un indirizzo e le app web piu' usate.
-     niente loghi di marca: un cerchio colorato con l'iniziale. si aprono nella stessa scheda. -->
+<!-- la nuova scheda di favilla: una barra per cercare o andare a un indirizzo e le app web.
+     favilla la serve come favilla:nuova e mette le app (i file resurgo-web-*.desktop) al posto del segno
+     qui sotto, con le loro icone dentro la pagina. ogni app si apre nella sua finestra. -->
 <html lang="it">
 <head>
 <meta charset="utf-8">
@@ -17,7 +18,7 @@
 	ul { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(auto-fill, 96px); gap: 16px 8px; justify-content: center; }
 	a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; border-radius: 8px; color: #141414; text-decoration: none; font-size: 13px; }
 	a:hover, a:focus { background: #F3F3F3; outline: none; }
-	b { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-size: 20px; font-weight: 600; }
+	img { width: 48px; height: 48px; }
 </style>
 </head>
 <body>
@@ -26,11 +27,7 @@
 		<input id="testo" type="text" placeholder="Cerca o scrivi un indirizzo" autofocus autocomplete="off">
 	</form>
 	<ul>
-		<li><a href="https://www.openstreetmap.org/"><b style="background:#2E8B57">M</b>Mappe</a></li>
-		<li><a href="https://cryptpad.fr/"><b style="background:#3F6FB5">D</b>Documenti</a></li>
-		<li><a href="https://www.liberliber.it/"><b style="background:#8E2414">L</b>Libri</a></li>
-		<li><a href="https://it.wiktionary.org/"><b style="background:#C4311B">D</b>Dizionario</a></li>
-		<li><a href="https://www.ilmeteo.it/"><b style="background:#5A6B70">M</b>Meteo</a></li>
+<!-- app -->
 	</ul>
 </main>
 <script>
