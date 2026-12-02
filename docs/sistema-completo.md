@@ -85,7 +85,7 @@ Il problema era nel mio programmino per il Mac. Con la cache del disco lasciata 
 
 ## Cosa manca
 
-- Favilla non sa ancora scaricare file: non c'è niente che gestisca i download.
+- ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
 - Un controllo della partizione AVVIO (FAT) all'avvio, per il caso raro della corrente che manca durante un aggiornamento.
 - Le altre lingue, quando si potrà scegliere.
 - Gli scatti nella finestra del Mac non li ho misurati da fuori: dentro Resurgo il processore è quasi fermo.
