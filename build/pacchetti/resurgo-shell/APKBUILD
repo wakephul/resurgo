@@ -2,14 +2,15 @@
 # il sorgente sta in shell/ nella radice del progetto; compila-pacchetto.sh lo copia in sorgente/.
 pkgname=resurgo-shell
 pkgver=0.1
-pkgrel=33
+pkgrel=34
 pkgdesc="pannello, menu, impostazioni e tema di resurgo"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64 armv7 riscv64"
 license="GPL-3.0-or-later"
 depends="dbus gnome-keyring gtk+3.0 gtk-layer-shell font-noto adwaita-icon-theme librsvg doas wlr-randr labwc foot pcmanfm swaybg json-glib"
-# le finestre aperte nella barra e nel dock: protocollo wlr-foreign-toplevel-management, generato da wayland-scanner
-makedepends="gtk+3.0-dev gtk-layer-shell-dev json-glib-dev wayland-dev wlr-protocols"
+# le finestre aperte nella barra e nel dock: protocollo wlr-foreign-toplevel-management, generato da wayland-scanner;
+# e quando nessuno usa il computer (ext-idle-notify), per sospendere a batteria
+makedepends="gtk+3.0-dev gtk-layer-shell-dev json-glib-dev wayland-dev wlr-protocols wayland-protocols"
 builddir="$srcdir"
 options="!check"
 
@@ -17,8 +18,11 @@ build() {
 	local s="$startdir/sorgente" x=/usr/share/wlr-protocols/unstable/wlr-foreign-toplevel-management-unstable-v1.xml
 	wayland-scanner client-header $x finestre-protocollo.h
 	wayland-scanner private-code $x finestre-protocollo.c
+	x=/usr/share/wayland-protocols/staging/ext-idle-notify/ext-idle-notify-v1.xml
+	wayland-scanner client-header $x inattivo-protocollo.h
+	wayland-scanner private-code $x inattivo-protocollo.c
 	for p in pannello impostazioni benvenuto installa apri; do
-		${CC:-gcc} $CFLAGS -Wall -I. -o resurgo-$p "$s/$p.c" $([ $p = pannello ] && echo finestre-protocollo.c) \
+		${CC:-gcc} $CFLAGS -Wall -I. -o resurgo-$p "$s/$p.c" $([ $p = pannello ] && echo finestre-protocollo.c inattivo-protocollo.c) \
 			$(pkg-config --cflags --libs gtk+-3.0 gtk-layer-shell-0 json-glib-1.0 wayland-client) $LDFLAGS
 	done
 }
@@ -29,6 +33,7 @@ package() {
 	install -Dm755 "$s"/resurgo-aspetto "$pkgdir"/usr/bin/resurgo-aspetto
 	install -Dm755 "$s"/resurgo-password "$pkgdir"/usr/bin/resurgo-password
 	install -Dm755 "$s"/resurgo-sfondo "$pkgdir"/usr/bin/resurgo-sfondo
+	install -Dm755 "$s"/resurgo-luce "$pkgdir"/usr/bin/resurgo-luce
 	for f in scuro chiaro; do install -Dm644 "$s"/sfondi/$f.jpg "$pkgdir"/usr/share/resurgo/sfondi/$f.jpg; done
 	install -Dm644 "$s"/tema/gtk-3.0/gtk.css "$pkgdir"/usr/share/themes/Resurgo/gtk-3.0/gtk.css
 	install -Dm644 "$s"/tema/openbox-3/themerc "$pkgdir"/usr/share/themes/Resurgo/openbox-3/themerc

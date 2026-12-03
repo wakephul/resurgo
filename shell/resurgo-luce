@@ -1,0 +1,24 @@
+#!/bin/sh
+# la luce dello schermo, dai tasti del portatile (labwc/rc.xml): resurgo-luce su|giu, un decimo alla volta.
+# scrive in /sys/class/backlight, che una regola di udev fa scrivibile al gruppo video (costruisci.sh).
+# lo schermo e' il primo che c'e', prima quelli del bios (firmware), poi platform, poi i driver video (raw).
+# mai a zero: lo schermo nero sembra un computer spento.
+# ponytail: su qualche portatile il kernel (acpi_video) cambia gia' la luce da solo col tasto, e allora si muove
+# di due passi; si vedra' sui pc veri se serve video.brightness_switch_enabled=0
+L=
+for t in firmware platform raw; do
+	for d in /sys/class/backlight/*; do
+		[ -z "$L" ] && [ "$(cat "$d/type" 2>/dev/null)" = "$t" ] && L=$d
+	done
+done
+[ -n "$L" ] || exit 0
+max=$(cat "$L/max_brightness") ora=$(cat "$L/brightness")
+passo=$((max / 10)); [ "$passo" -gt 0 ] || passo=1
+case $1 in
+	su) ora=$((ora + passo)) ;;
+	giu) ora=$((ora - passo)) ;;
+	*) echo "uso: resurgo-luce su|giu" >&2; exit 2 ;;
+esac
+[ "$ora" -le "$max" ] || ora=$max
+[ "$ora" -ge 1 ] || ora=1
+echo "$ora" > "$L/brightness"

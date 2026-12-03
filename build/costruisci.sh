@@ -210,7 +210,7 @@ servizio() { mkdir -p "$R/etc/runlevels/$1"; ln -sf "/etc/init.d/$2" "$R/etc/run
 for s in devfs dmesg udev udev-trigger udev-settle resurgo-dischi; do servizio sysinit $s; done
 for s in root localmount modules sysctl hostname bootmisc syslog networking resurgo-programmi; do servizio boot $s; done
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
-for s in dbus iwd seatd resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti resurgo-stampanti; do servizio default $s; done
+for s in dbus iwd seatd acpid resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti resurgo-stampanti; do servizio default $s; done
 for s in mount-ro killprocs; do servizio shutdown $s; done
 # bluetooth: in nessun runlevel. parte solo quando compare un adattatore: lo dice udev a openrc (hotplug);
 # se succede all'inizio dell'avvio openrc lo rimanda al runlevel dopo. senza adattatore niente bluetoothd
@@ -329,6 +329,19 @@ install -Dm755 "$QUI/sistema/resurgo-stampanti.initd" "$R/etc/init.d/resurgo-sta
 	for c in trova aggiungi spegni; do echo "permit nopass :resurgo cmd /usr/sbin/resurgo-stampanti args $c"; done
 } > "$LAVORO/doas-stampanti"
 install -Dm400 "$LAVORO/doas-stampanti" "$R/etc/doas.d/resurgo-stampanti.conf"
+# la sospensione (resurgo-sospendi). acpid di busybox, gia' nel sistema, guarda il coperchio e il tasto di accensione e
+# chiama i suoi script (al posto di quello di busybox, che spegneva subito). elogind darebbe lo stesso con 1 MB in
+# piu', pam e un'altra gestione delle sessioni accanto a seatd. l'utente sospende con doas, solo senza argomenti
+install -Dm755 "$QUI/sistema/resurgo-sospendi" "$R/usr/sbin/resurgo-sospendi"
+printf '#!/bin/sh\nexec /usr/sbin/resurgo-sospendi coperchio\n' > "$LAVORO/coperchio"
+install -Dm755 "$LAVORO/coperchio" "$R/etc/acpi/LID/00000080"
+printf '#!/bin/sh\nexec /usr/sbin/resurgo-sospendi tasto\n' > "$LAVORO/tasto"
+install -Dm755 "$LAVORO/tasto" "$R/etc/acpi/PWRF/00000080"
+printf '# il menu del pannello, il tasto di sospensione e il pannello dopo i minuti a batteria\npermit nopass :resurgo cmd /usr/sbin/resurgo-sospendi args\n' > "$LAVORO/doas-sospendi"
+install -Dm400 "$LAVORO/doas-sospendi" "$R/etc/doas.d/resurgo-sospendi.conf"
+# la luce dello schermo dai tasti del portatile (resurgo-luce, nella shell): il file del kernel scrivibile dal gruppo video
+echo 'ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"' \
+	> "$R/etc/udev/rules.d/90-resurgo-luce.rules"
 
 # configurazione di grub, uguale per tutte le architetture e per i dischi installati (l'installatore la prende
 # da /usr/share/resurgo). grubenv dice quale sistema avviare. un sistema nuovo parte "in prova" con tre tentativi:

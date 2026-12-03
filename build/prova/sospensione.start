@@ -1,0 +1,45 @@
+#!/bin/sh
+# prova della sospensione (PROVA=sospensione): dice sulla seriale se acpid gira e ha i suoi script, cosa sa fare il
+# kernel (/sys/power/state, mem_sleep), cosa farebbero il coperchio e il tasto di accensione (resurgo-sospendi con
+# RESURGO_PROVA=1, passando dagli script di acpid), poi sospende davvero per 10 s con la sveglia dell'orologio
+# (wakealarm, come fa rtcwake) e dice se dopo rete, pipewire, pannello e ora ci sono ancora.
+# se la macchina virtuale non si risveglia l'ultima riga resta "sospendo": "fine" non arriva
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+vivi() { dici "$1: rete $(ip route | grep -c '^default') strade, pipewire $(pgrep -u resurgo -x pipewire | head -n 1), wireplumber $(pgrep -u resurgo -x wireplumber | head -n 1), pannello $(pgrep -u resurgo -f resurgo-pannello | head -n 1), ora $(date '+%H:%M:%S') $(cat /run/resurgo-ora 2>/dev/null)"; }
+# il desktop parte dopo il login su tty1: si aspetta il pannello fino a tre minuti
+for i in $(seq 1 90); do pgrep -u resurgo -f resurgo-pannello >/dev/null && break; sleep 2; done
+sleep 10
+dici "acpid: $(pidof acpid || echo NON gira), script: $(ls -l /etc/acpi/LID/00000080 /etc/acpi/PWRF/00000080 2>&1 | awk '{print $1, $NF}' | tr '\n' ' ')"
+dici "acpid legge: $(ls -l /proc/$(pidof acpid)/fd 2>/dev/null | grep -o '/dev/input/event[0-9]*' | tr '\n' ' ')"
+dici "/sys/power/state: $(cat /sys/power/state 2>&1), mem_sleep: $(cat /sys/power/mem_sleep 2>&1), disk: $(cat /sys/power/disk 2>&1)"
+dici "sveglia dell'orologio: $(ls /sys/class/rtc/*/wakealarm 2>&1 | tr '\n' ' ')"
+dici "doas: $(cat /etc/doas.d/resurgo-sospendi.conf | grep -v '^#')"
+dici "luce: $(cat /etc/udev/rules.d/90-resurgo-luce.rules | cut -c1-60)..., schermi $(ls /sys/class/backlight 2>/dev/null | tr '\n' ' ')"
+# cosa farebbero gli eventi: senza scelte, poi con le tre scelte del coperchio
+dici "coperchio, senza scelte: $(RESURGO_PROVA=1 /etc/acpi/LID/00000080 2>&1 | tr '\n' ' ')"
+F=/home/resurgo/.config/resurgo/energia
+mkdir -p "${F%/*}"
+for c in spegni niente sospendi; do
+	echo "coperchio=$c" > "$F"
+	dici "coperchio, scelta $c: $(RESURGO_PROVA=1 /etc/acpi/LID/00000080 2>&1 | tr '\n' ' ')"
+done
+rm -f "$F"
+dici "tasto di accensione: $(RESURGO_PROVA=1 /etc/acpi/PWRF/00000080 2>&1 | tr '\n' ' ')"
+dici "sospendi dal menu: $(RESURGO_PROVA=1 /usr/sbin/resurgo-sospendi 2>&1 | tr '\n' ' ')"
+vivi prima
+# la sveglia tra 10 s, poi la sospensione vera, come dal menu
+S=$(ls /sys/class/rtc/*/wakealarm 2>/dev/null | head -n 1)
+if [ -n "$S" ] && grep -q -E 'mem|freeze' /sys/power/state; then
+	echo 0 > "$S"; echo +10 > "$S"
+	dici "sospendo per 10 s (sveglia $(cat "$S"))"
+	sleep 1
+	/usr/sbin/resurgo-sospendi
+	dici "dopo: uscita $?, $(grep resurgo-sospendi /var/log/messages | tail -n 3 | sed 's/.*resurgo-sospendi[^:]*: //' | tr '\n' '|')"
+	vivi "subito dopo"
+	sleep 30
+	vivi "30 s dopo"
+else
+	dici "niente sveglia dell'orologio o niente sospensione: non provo a sospendere"
+fi
+dici fine ) &

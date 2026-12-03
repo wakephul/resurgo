@@ -9,6 +9,7 @@
  * questo computer: le regolazioni di mantice, area per area, con un interruttore per spegnerle (via doas).
  * bluetooth: i dispositivi vicini e quelli accoppiati, con bluetoothctl.
  * stampanti: quelle aggiunte con la pagina di prova, e cerca e aggiungi (resurgo-stampanti, via doas).
+ * batteria e coperchio (solo sui portatili): cosa fa il coperchio chiuso e dopo quanto sospendere a batteria.
  * programmi: quelli in piu' da installare (resurgo-programmi, via doas), con l'avanzamento nella pagina.
  *   resurgo-impostazioni programmi ID (da resurgo-apri) apre questa pagina e installa subito quel programma.
  */
@@ -232,7 +233,7 @@ static void vista_cambiata(GtkToggleButton *b, gpointer riga) {
 }
 
 /* una fila di scelte come quelle dell'aspetto; la prima e' quella di partenza */
-static GtkWidget *vista_fila(const char *riga, const char *scelto, const char *const *scelte) {
+static GtkWidget *vista_fila(const char *riga, const char *scelto, const char *const *scelte, GCallback cambiata) {
 	GtkWidget *fila = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12), *prima = NULL;
 	gtk_box_set_homogeneous(GTK_BOX(fila), TRUE);
 	for (int k = 0; scelte[k]; k += 3) {
@@ -241,7 +242,7 @@ static GtkWidget *vista_fila(const char *riga, const char *scelto, const char *c
 		g_object_set_data(G_OBJECT(b), "valore", (gpointer)scelte[k]);
 		if (!prima) prima = b;
 		if (scelto && !strcmp(scelto, scelte[k])) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(b), TRUE);
-		g_signal_connect(b, "toggled", G_CALLBACK(vista_cambiata), (gpointer)riga);
+		g_signal_connect(b, "toggled", cambiata, (gpointer)riga);
 		gtk_box_pack_start(GTK_BOX(fila), b, TRUE, TRUE, 0);
 	}
 	return fila;
@@ -259,11 +260,11 @@ static GtkWidget *vedere_meglio(void) {
 	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Testo"), FALSE, FALSE, 8);
 	static const char *const testi[] = {"normale", "Normale", "La grandezza di sempre",
 		"grande", "Grande", "Un quarto più grande", "molto-grande", "Molto grande", "Una volta e mezzo", NULL};
-	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("testo", scelto, testi), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("testo", scelto, testi, G_CALLBACK(vista_cambiata)), FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Contrasto"), FALSE, FALSE, 8);
 	static const char *const contrasti[] = {"no", "Normale", "Grigi chiari e linee sottili",
 		"si", "Contrasto alto", "Testo nero, bordi scuri, finestra attiva in rosso", NULL};
-	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("contrasto", t && strstr(t, "contrasto=si") ? "si" : "no", contrasti), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("contrasto", t && strstr(t, "contrasto=si") ? "si" : "no", contrasti, G_CALLBACK(vista_cambiata)), FALSE, FALSE, 0);
 	GtkWidget *n = gtk_label_new("Il testo cambia subito, nel terminale dalle prossime finestre. "
 		"Il contrasto cambia subito nella barra e nei bordi delle finestre, dentro le finestre vale dalle prossime finestre.");
 	gtk_style_context_add_class(gtk_widget_get_style_context(n), "nota");
@@ -284,6 +285,89 @@ static GtkWidget *aspetto(void) {
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), d, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), sfondo(), FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), vedere_meglio(), FALSE, FALSE, 0);
+	return p;
+}
+
+/* ---- batteria e coperchio, solo sui portatili ----
+ * le scelte in ~/.config/resurgo/energia: coperchio=sospendi|spegni|niente, letta da resurgo-sospendi quando acpid
+ * vede il coperchio chiuso, e inattivo=minuti (0 mai), letta dal pannello, che sospende dopo quei minuti senza
+ * usarlo a batteria. senza file: sospendi e 15 */
+static char *energia_file(void) {
+	return g_build_filename(g_get_user_config_dir(), "resurgo", "energia", NULL);
+}
+
+/* il valore di una riga del file, o NULL */
+static char *energia_valore(const char *riga) {
+	char *f = energia_file(), *t = leggi(f), *valore = NULL, *prefisso = g_strconcat(riga, "=", NULL);
+	char **righe = g_strsplit(t ? t : "", "\n", -1);
+	for (int k = 0; righe[k]; k++)
+		if (g_str_has_prefix(righe[k], prefisso)) { g_free(valore); valore = g_strdup(righe[k] + strlen(prefisso)); }
+	g_strfreev(righe);
+	g_free(f); g_free(t); g_free(prefisso);
+	return valore;
+}
+
+/* cambia una riga del file, le altre restano */
+static void energia_cambiata(GtkToggleButton *b, gpointer riga) {
+	if (!gtk_toggle_button_get_active(b)) return;
+	char *f = energia_file(), *t = leggi(f), *prefisso = g_strconcat(riga, "=", NULL), *cartella = g_path_get_dirname(f);
+	char **righe = g_strsplit(t ? t : "", "\n", -1);
+	GString *nuovo = g_string_new("");
+	for (int k = 0; righe[k]; k++)
+		if (*righe[k] && !g_str_has_prefix(righe[k], prefisso)) g_string_append_printf(nuovo, "%s\n", righe[k]);
+	g_string_append_printf(nuovo, "%s%s\n", prefisso, (char *)g_object_get_data(G_OBJECT(b), "valore"));
+	g_mkdir_with_parents(cartella, 0755);
+	g_file_set_contents(f, nuovo->str, -1, NULL);
+	g_string_free(nuovo, TRUE);
+	g_strfreev(righe);
+	g_free(f); g_free(t); g_free(prefisso); g_free(cartella);
+}
+
+/* un portatile: ha il coperchio, o una batteria del computer (non quella del mouse senza fili, scope Device) */
+static gboolean portatile(void) {
+	if (g_file_test("/proc/acpi/button/lid", G_FILE_TEST_IS_DIR)) return TRUE;
+	GDir *d = g_dir_open("/sys/class/power_supply", 0, NULL);
+	const char *nome;
+	gboolean si = FALSE;
+	while (d && !si && (nome = g_dir_read_name(d))) {
+		char *p = g_strdup_printf("/sys/class/power_supply/%s/type", nome), *tipo = leggi(p);
+		g_free(p);
+		p = g_strdup_printf("/sys/class/power_supply/%s/scope", nome);
+		char *scope = leggi(p);
+		si = tipo && !strcmp(tipo, "Battery") && !(scope && !strcmp(scope, "Device"));
+		g_free(p); g_free(tipo); g_free(scope);
+	}
+	if (d) g_dir_close(d);
+	return si;
+}
+
+static GtkWidget *energia(void) {
+	GtkWidget *g, *p = nuova_pagina("Batteria e coperchio", &g);
+	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	gtk_widget_set_size_request(scatola, 480, -1);
+	gtk_widget_set_halign(scatola, GTK_ALIGN_START);
+	char *coperchio = energia_valore("coperchio"), *minuti = energia_valore("inattivo");
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Quando chiudi il coperchio"), FALSE, FALSE, 8);
+	static const char *const coperchi[] = {"sospendi", "Sospendi", "Riapri e sei dove eri",
+		"spegni", "Spegni", "Si spegne del tutto", "niente", "Non fare niente", "Resta acceso", NULL};
+	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("coperchio", coperchio, coperchi, G_CALLBACK(energia_cambiata)), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Se non lo usi, a batteria"), FALSE, FALSE, 8);
+	static const char *const tempi[] = {"15", "Dopo 15 minuti", "Si sospende da solo",
+		"30", "Dopo 30 minuti", "Si sospende da solo", "0", "Mai", "Resta acceso finché c'è carica", NULL};
+	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("inattivo", minuti, tempi, G_CALLBACK(energia_cambiata)), FALSE, FALSE, 0);
+	char *stato = leggi("/sys/power/state");
+	gboolean sa = stato && (strstr(stato, "mem") || strstr(stato, "freeze"));
+	GtkWidget *n = gtk_label_new(sa ? "Con uno schermo esterno collegato, chiudere il coperchio non fa niente. Mentre suona "
+		"musica o un video non si sospende da solo. Alcuni computer vecchi non si risvegliano bene: se succede, scegli "
+		"Spegni o Non fare niente."
+		: "Questo computer non sa sospendersi: Sospendi e i minuti non fanno niente, Spegni sì.");
+	gtk_style_context_add_class(gtk_widget_get_style_context(n), "nota");
+	gtk_label_set_xalign(GTK_LABEL(n), 0);
+	gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
+	gtk_label_set_max_width_chars(GTK_LABEL(n), 60);
+	gtk_box_pack_start(GTK_BOX(scatola), n, FALSE, FALSE, 8);
+	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), scatola, FALSE, FALSE, 0);
+	g_free(coperchio); g_free(minuti); g_free(stato);
 	return p;
 }
 
@@ -1637,6 +1721,7 @@ int main(int argc, char **argv) {
 	gtk_stack_add_titled(GTK_STACK(pile), programmi(), "programmi", "Programmi");
 	gtk_stack_add_titled(GTK_STACK(pile), aggiornamenti(), "aggiornamenti", "Aggiornamenti");
 	gtk_stack_add_titled(GTK_STACK(pile), schermo(), "schermo", "Schermo");
+	if (portatile()) gtk_stack_add_titled(GTK_STACK(pile), energia(), "energia", "Batteria e coperchio");
 	gtk_stack_add_titled(GTK_STACK(pile), condividi(), "condividi", "Altri computer");
 	gtk_stack_add_titled(GTK_STACK(pile), informazioni(), "informazioni", "Informazioni");
 	GtkWidget *lato = gtk_stack_sidebar_new();

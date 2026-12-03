@@ -1,0 +1,76 @@
+#!/bin/sh
+# sospendere il computer: resta acceso solo quanto serve a tenere la memoria, si riprende in pochi secondi da dove
+# si era. lo chiamano:
+#   resurgo-sospendi             adesso: Sospendi nel menu del pannello, il tasto di sospensione (labwc) e il
+#                                pannello dopo i minuti senza usarlo a batteria. dall'utente con doas, senza argomenti
+#   resurgo-sospendi coperchio   il coperchio chiuso (acpid, /etc/acpi/LID/00000080): fa quello scelto nelle
+#                                impostazioni (coperchio=sospendi|spegni|niente in ~/.config/resurgo/energia,
+#                                senza scelta sospende), ma con uno schermo esterno collegato non fa niente
+#   resurgo-sospendi tasto       il tasto di accensione (acpid, /etc/acpi/PWRF/00000080): col desktop acceso non fa
+#                                niente, perche' labwc apre il menu del pannello (Spegni, Riavvia, Sospendi);
+#                                senza desktop spegne, come faceva acpid da solo
+# con RESURGO_PROVA=1 dice cosa farebbe senza farlo (build/prova/sospensione.start).
+# al risveglio: l'ora si ricontrolla da internet e, se dopo 20 s non c'e' rete, iwd riparte.
+# ponytail: niente blocco dello schermo al risveglio (resurgo non ha password per entrare)
+SCELTE=/home/resurgo/.config/resurgo/energia
+
+dici() { logger -t resurgo-sospendi "$1"; [ -z "${RESURGO_PROVA:-}" ] || echo "$1"; }
+prova() { [ -n "${RESURGO_PROVA:-}" ]; }
+
+# uno schermo collegato che non e' quello del portatile (eDP, LVDS, DSI; Virtual nelle macchine virtuali)
+esterno() {
+	for s in /sys/class/drm/card*-*/status; do
+		case $s in *-eDP-*|*-LVDS-*|*-DSI-*|*-Virtual-*) continue ;; esac
+		[ "$(cat "$s" 2>/dev/null)" = connected ] && return 0
+	done
+	return 1
+}
+
+case ${1:-} in
+coperchio)
+	# riaperto prima di arrivare qui: anche l'evento rimasto in coda mentre il computer era sospeso
+	if grep -qs open /proc/acpi/button/lid/*/state; then dici "coperchio gia' riaperto: niente"; exit 0; fi
+	if esterno; then dici "coperchio chiuso con uno schermo esterno: niente"; exit 0; fi
+	case $(sed -n 's/^coperchio=//p' "$SCELTE" 2>/dev/null | tail -n 1) in
+		niente) dici "coperchio chiuso: niente, come scelto"; exit 0 ;;
+		spegni) dici "coperchio chiuso: spengo, come scelto"; prova || poweroff; exit 0 ;;
+	esac ;;
+tasto)
+	if pidof labwc >/dev/null; then dici "tasto di accensione: il menu lo apre labwc"; exit 0; fi
+	dici "tasto di accensione senza desktop: spengo"; prova || poweroff; exit 0 ;;
+'') ;;
+*) echo "uso: resurgo-sospendi [coperchio|tasto]" >&2; exit 2 ;;
+esac
+
+# mem e' quella scelta dal kernel in /sys/power/mem_sleep (deep, cioe' S3, sui pc vecchi; s2idle dove manca);
+# freeze dove mem non c'e'
+case " $(cat /sys/power/state 2>/dev/null) " in
+	*" mem "*) modo=mem ;;
+	*" freeze "*) modo=freeze ;;
+	*) dici "questo computer non sa sospendersi (/sys/power/state: $(cat /sys/power/state 2>/dev/null))"; exit 1 ;;
+esac
+# non durante l'installazione o un aggiornamento: se il computer non si risveglia bene il disco resta a meta'.
+# e non col sistema preso dalla rete (nbd): al risveglio il collegamento potrebbe non esserci piu'
+if pgrep -f 'sbin/resurgo-(aggiorna|installa-disco)( |$)' >/dev/null; then dici "sto installando o aggiornando: non sospendo"; exit 1; fi
+if grep -q 'resurgo\.vivo=nbd' /proc/cmdline; then dici "il sistema arriva dalla rete: non sospendo"; exit 1; fi
+# una volta sola: coperchio, menu e pannello possono arrivare insieme. il blocco resta per i 20 s dopo il
+# risveglio (lo tiene il controllo della rete): un coperchio che rimbalza non risospende subito
+exec 9>/run/resurgo-sospendi.blocco
+flock -n 9 || { dici "gia' in sospensione: niente"; exit 0; }
+
+dici "sospendo ($modo, mem_sleep: $(cat /sys/power/mem_sleep 2>/dev/null))"
+prova && exit 0
+prima=$(date +%s)
+echo "$modo" > /sys/power/state || { dici "la sospensione non e' riuscita"; exit 1; }
+dici "risvegliato dopo $(( $(date +%s) - prima )) s"
+
+# l'ora: al risveglio il kernel la riprende dall'orologio del computer, ntpd riparte e la ricontrolla da internet
+rc-service resurgo-ora restart >/dev/null 2>&1 9>&- &
+# il wi-fi: iwd di solito si ricollega da solo; se dopo 20 s non c'e' nessuna rete, riparte.
+# ponytail: la rete via cavo (udhcpc) resta com'era, il suo indirizzo di solito vale ancora
+sleep 20
+if ! ip route | grep -q '^default' && rc-service iwd status >/dev/null 2>&1; then
+	dici "nessuna rete dopo il risveglio: riparto iwd"
+	rc-service iwd restart >/dev/null 2>&1 9>&-
+fi
+exit 0

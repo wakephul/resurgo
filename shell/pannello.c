@@ -12,6 +12,7 @@
  * il menu si apre col tasto Super (labwc manda SIGUSR1, vedi labwc/rc.xml); SIGHUP fa ripartire il pannello
  * da capo (lo manda resurgo-aspetto quando cambia lo stile).
  * il volume e' quello dell'uscita in uso di pipewire, con wpctl; SIGUSR2 lo fa rileggere (i tasti del volume).
+ * a batteria, dopo i minuti scelti senza usarlo, sospende (resurgo-sospendi via doas); Sospendi anche nel menu.
  */
 #include <gtk/gtk.h>
 #include <gdk/gdkwayland.h>
@@ -25,7 +26,9 @@
 #include <unistd.h>
 #include <time.h>
 #include <glib/gstdio.h>
+#include <glob.h>
 #include "finestre-protocollo.h"
+#include "inattivo-protocollo.h"
 #include "dal-vivo.h"
 #include "aspetto.h"
 
@@ -442,8 +445,14 @@ static void gestore_finito(void *d, struct zwlr_foreign_toplevel_manager_v1 *g) 
 
 static const struct zwlr_foreign_toplevel_manager_v1_listener ascolta_gestore = {nuova_finestra, gestore_finito};
 
+static struct ext_idle_notifier_v1 *inattivita;
+
 static void globale(void *d, struct wl_registry *r, uint32_t nome, const char *interfaccia, uint32_t versione) {
 	(void)d;
+	if (!strcmp(interfaccia, ext_idle_notifier_v1_interface.name)) {
+		inattivita = wl_registry_bind(r, nome, &ext_idle_notifier_v1_interface, 1);
+		return;
+	}
 	if (strcmp(interfaccia, zwlr_foreign_toplevel_manager_v1_interface.name)) return;
 	struct zwlr_foreign_toplevel_manager_v1 *g =
 		wl_registry_bind(r, nome, &zwlr_foreign_toplevel_manager_v1_interface, MIN(versione, 3));
@@ -463,6 +472,84 @@ static void ascolta_finestre(void) {
 	sedile = gdk_wayland_seat_get_wl_seat(gdk_display_get_default_seat(schermo));
 	struct wl_registry *r = wl_display_get_registry(gdk_wayland_display_get_wl_display(schermo));
 	wl_registry_add_listener(r, &ascolta_registro, NULL);
+}
+
+/* ---- sospendere quando nessuno lo usa, solo a batteria ----
+ * labwc dice quando nessuno tocca tastiera e mouse da N minuti (ext-idle-notify, che rispetta i programmi che
+ * chiedono di restare svegli). i minuti stanno in ~/.config/resurgo/energia (inattivo=, 0 mai, senza la riga 15),
+ * scelti nelle impostazioni: li rilegge l'orologio ogni 10 s. se in quel momento si e' attaccati alla corrente o
+ * sta suonando qualcosa, si riprova ogni minuto finche' nessuno lo tocca */
+static struct ext_idle_notification_v1 *notifica;
+static int minuti_inattivo = -1;
+static guint riprova;
+
+/* a batteria: una batteria del computer che si scarica (non quella del mouse senza fili, scope Device) */
+static gboolean a_batteria(void) {
+	GDir *d = g_dir_open("/sys/class/power_supply", 0, NULL);
+	const char *nome;
+	gboolean si = FALSE;
+	while (d && !si && (nome = g_dir_read_name(d))) {
+		char *p = g_strdup_printf("/sys/class/power_supply/%s/status", nome), *stato = leggi(p);
+		g_free(p);
+		p = g_strdup_printf("/sys/class/power_supply/%s/scope", nome);
+		char *scope = leggi(p);
+		si = stato && !strcmp(stato, "Discharging") && !(scope && !strcmp(scope, "Device"));
+		g_free(p); g_free(stato); g_free(scope);
+	}
+	if (d) g_dir_close(d);
+	return si;
+}
+
+/* qualcosa che suona: pipewire tiene la scheda aperta (RUNNING) solo mentre suona, musica o video */
+static gboolean suona(void) {
+	glob_t g;
+	gboolean si = FALSE;
+	if (glob("/proc/asound/card*/pcm*p/sub*/status", 0, NULL, &g) == 0) {
+		for (size_t k = 0; k < g.gl_pathc && !si; k++) {
+			char *s = leggi(g.gl_pathv[k]);
+			si = s && strstr(s, "RUNNING");
+			g_free(s);
+		}
+		globfree(&g);
+	}
+	return si;
+}
+
+static gboolean prova_a_sospendere(gpointer dati) {
+	(void)dati;
+	if (!a_batteria() || suona()) return G_SOURCE_CONTINUE;
+	g_spawn_command_line_async("doas -n /usr/sbin/resurgo-sospendi", NULL);
+	riprova = 0;
+	return G_SOURCE_REMOVE;
+}
+
+static void inattivo(void *d, struct ext_idle_notification_v1 *n) {
+	(void)d; (void)n;
+	if (!riprova && prova_a_sospendere(NULL)) riprova = g_timeout_add_seconds(60, prova_a_sospendere, NULL);
+}
+
+static void di_nuovo_attivo(void *d, struct ext_idle_notification_v1 *n) {
+	(void)d; (void)n;
+	if (riprova) g_source_remove(riprova);
+	riprova = 0;
+}
+
+static const struct ext_idle_notification_v1_listener ascolta_inattivo = {inattivo, di_nuovo_attivo};
+
+static void inattivo_leggi(void) {
+	if (!inattivita || !sedile) return;
+	char *f = g_build_filename(g_get_user_config_dir(), "resurgo", "energia", NULL), *t = leggi(f);
+	char *r = t ? strstr(t, "inattivo=") : NULL;
+	int m = r ? atoi(r + 9) : 15;
+	g_free(f); g_free(t);
+	if (m == minuti_inattivo) return;
+	minuti_inattivo = m;
+	di_nuovo_attivo(NULL, NULL);
+	if (notifica) ext_idle_notification_v1_destroy(notifica);
+	notifica = NULL;
+	if (m <= 0) return;
+	notifica = ext_idle_notifier_v1_get_idle_notification(inattivita, m * 60000, sedile);
+	ext_idle_notification_v1_add_listener(notifica, &ascolta_inattivo, NULL);
 }
 
 /* ---- il volume: wpctl sull'uscita in uso di pipewire. l'altoparlante apre una finestrella col cursore e Muto ---- */
@@ -652,6 +739,7 @@ static gboolean aggiorna(gpointer dati) {
 	gtk_widget_set_visible(programmi, vedi);
 	g_free(avviso);
 	volume_mostra(NULL);
+	inattivo_leggi();
 	return G_SOURCE_CONTINUE;
 }
 
@@ -1066,14 +1154,14 @@ static void crea_menu(void) {
 
 	GtkWidget *fondo = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
 	gtk_style_context_add_class(gtk_widget_get_style_context(fondo), "fondo");
-	if (!web) {
-		gtk_box_pack_start(GTK_BOX(fondo), pulsante("Impostazioni", "resurgo-impostazioni"), FALSE, FALSE, 0);
-		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Spegni", "doas -n /sbin/poweroff"), FALSE, FALSE, 0);
-		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Riavvia", "doas -n /sbin/reboot"), FALSE, FALSE, 0);
-	} else {
-		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Spegni", "doas -n /sbin/poweroff"), FALSE, FALSE, 0);
-		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Riavvia", "doas -n /sbin/reboot"), FALSE, FALSE, 0);
-	}
+	if (!web) gtk_box_pack_start(GTK_BOX(fondo), pulsante("Impostazioni", "resurgo-impostazioni"), FALSE, FALSE, 0);
+	gtk_box_pack_end(GTK_BOX(fondo), pulsante("Spegni", "doas -n /sbin/poweroff"), FALSE, FALSE, 0);
+	gtk_box_pack_end(GTK_BOX(fondo), pulsante("Riavvia", "doas -n /sbin/reboot"), FALSE, FALSE, 0);
+	/* Sospendi solo se il kernel sa sospendere questo computer (resurgo-sospendi sceglie mem o freeze) */
+	char *sospensioni = leggi("/sys/power/state");
+	if (sospensioni && (strstr(sospensioni, "mem") || strstr(sospensioni, "freeze")))
+		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Sospendi", "doas -n /usr/sbin/resurgo-sospendi"), FALSE, FALSE, 0);
+	g_free(sospensioni);
 	gtk_box_pack_start(GTK_BOX(scatola), fondo, FALSE, FALSE, 0);
 	gtk_container_add(GTK_CONTAINER(menu), scatola);
 }
