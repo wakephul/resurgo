@@ -12,6 +12,7 @@
  * il menu si apre col tasto Super (labwc manda SIGUSR1, vedi labwc/rc.xml); SIGHUP fa ripartire il pannello
  * da capo (lo manda resurgo-aspetto quando cambia lo stile).
  * il volume e' quello dell'uscita in uso di pipewire, con wpctl; SIGUSR2 lo fa rileggere (i tasti del volume).
+ * a batteria, dopo i minuti scelti senza usarlo, sospende (resurgo-sospendi via doas); Sospendi anche nel menu.
  */
 #include <gtk/gtk.h>
 #include <gdk/gdkwayland.h>
@@ -25,8 +26,11 @@
 #include <unistd.h>
 #include <time.h>
 #include <glib/gstdio.h>
+#include <glob.h>
 #include "finestre-protocollo.h"
+#include "inattivo-protocollo.h"
 #include "dal-vivo.h"
+#include "lingua.h"
 #include "aspetto.h"
 
 static gboolean mac, web;
@@ -59,8 +63,8 @@ static GPtrArray *fissati;
 static const char *fissati_completo[] = {"favilla", "pcmanfm", "foot", NULL};
 static const char *fissati_web[] = {"favilla", PREFISSO_WEB "documenti", PREFISSO_WEB "mappe", "pcmanfm", NULL};
 
-static const char *giorni[] = {"lun", "mar", "mer", "gio", "ven", "sab", "dom"};
-static const char *mesi[] = {"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"};
+/* i giorni e i mesi corti dell'orologio (stile mac), una frase sola per lingua: si dividono agli spazi */
+static char **giorni, **mesi;
 
 static char *leggi(const char *percorso) {
 	char *testo = NULL;
@@ -268,8 +272,8 @@ static void menu_app(GtkWidget *w, GdkEvent *ev) {
 	if (!app || !*app) return;
 	if (menu_tasto) gtk_widget_destroy(menu_tasto);
 	menu_tasto = gtk_menu_new();
-	voce(menu_tasto, posto_fissato(app) < 0 ? "Fissa nella barra" : "Togli dalla barra", app, G_CALLBACK(voce_fissa));
-	if (g_str_has_prefix(app, PREFISSO_WEB)) voce(menu_tasto, "Rimuovi app", app, G_CALLBACK(voce_rimuovi));
+	voce(menu_tasto, posto_fissato(app) < 0 ? _("Fissa nella barra") : _("Togli dalla barra"), app, G_CALLBACK(voce_fissa));
+	if (g_str_has_prefix(app, PREFISSO_WEB)) voce(menu_tasto, _("Rimuovi app"), app, G_CALLBACK(voce_rimuovi));
 	gtk_widget_show_all(menu_tasto);
 	if (ev) gtk_menu_popup_at_pointer(GTK_MENU(menu_tasto), ev);
 	else gtk_menu_popup_at_widget(GTK_MENU(menu_tasto), w, GDK_GRAVITY_CENTER, GDK_GRAVITY_NORTH_WEST, NULL);
@@ -442,8 +446,14 @@ static void gestore_finito(void *d, struct zwlr_foreign_toplevel_manager_v1 *g) 
 
 static const struct zwlr_foreign_toplevel_manager_v1_listener ascolta_gestore = {nuova_finestra, gestore_finito};
 
+static struct ext_idle_notifier_v1 *inattivita;
+
 static void globale(void *d, struct wl_registry *r, uint32_t nome, const char *interfaccia, uint32_t versione) {
 	(void)d;
+	if (!strcmp(interfaccia, ext_idle_notifier_v1_interface.name)) {
+		inattivita = wl_registry_bind(r, nome, &ext_idle_notifier_v1_interface, 1);
+		return;
+	}
 	if (strcmp(interfaccia, zwlr_foreign_toplevel_manager_v1_interface.name)) return;
 	struct zwlr_foreign_toplevel_manager_v1 *g =
 		wl_registry_bind(r, nome, &zwlr_foreign_toplevel_manager_v1_interface, MIN(versione, 3));
@@ -465,6 +475,86 @@ static void ascolta_finestre(void) {
 	wl_registry_add_listener(r, &ascolta_registro, NULL);
 }
 
+/* ---- sospendere quando nessuno lo usa, solo a batteria ----
+ * labwc dice quando nessuno tocca tastiera e mouse da N minuti (ext-idle-notify, che rispetta i programmi che
+ * chiedono di restare svegli). i minuti stanno in ~/.config/resurgo/energia (inattivo=, 0 mai, senza la riga 15),
+ * scelti nelle impostazioni: li rilegge l'orologio ogni 10 s. se in quel momento si e' attaccati alla corrente o
+ * sta suonando qualcosa, si riprova ogni minuto finche' nessuno lo tocca */
+static struct ext_idle_notification_v1 *notifica;
+static int minuti_inattivo = -1;
+static guint riprova;
+
+/* a batteria: una batteria del computer che si scarica (non quella del mouse senza fili, scope Device) */
+static gboolean a_batteria(void) {
+	GDir *d = g_dir_open("/sys/class/power_supply", 0, NULL);
+	const char *nome;
+	gboolean si = FALSE;
+	while (d && !si && (nome = g_dir_read_name(d))) {
+		char *p = g_strdup_printf("/sys/class/power_supply/%s/status", nome), *stato = leggi(p);
+		g_free(p);
+		p = g_strdup_printf("/sys/class/power_supply/%s/scope", nome);
+		char *scope = leggi(p);
+		si = stato && !strcmp(stato, "Discharging") && !(scope && !strcmp(scope, "Device"));
+		g_free(p); g_free(stato); g_free(scope);
+	}
+	if (d) g_dir_close(d);
+	return si;
+}
+
+/* qualcosa che suona: pipewire tiene la scheda aperta (RUNNING) solo mentre suona, musica o video */
+/* ponytail: le cuffie bluetooth non aprono la scheda alsa, con quelle si sospende anche mentre suona; per
+ * contarle servirebbe chiedere a pipewire (wpctl status) ogni minuto */
+static gboolean suona(void) {
+	glob_t g;
+	gboolean si = FALSE;
+	if (glob("/proc/asound/card*/pcm*p/sub*/status", 0, NULL, &g) == 0) {
+		for (size_t k = 0; k < g.gl_pathc && !si; k++) {
+			char *s = leggi(g.gl_pathv[k]);
+			si = s && strstr(s, "RUNNING");
+			g_free(s);
+		}
+		globfree(&g);
+	}
+	return si;
+}
+
+static gboolean prova_a_sospendere(gpointer dati) {
+	(void)dati;
+	if (!a_batteria() || suona()) return G_SOURCE_CONTINUE;
+	g_spawn_command_line_async("doas -n /usr/sbin/resurgo-sospendi", NULL);
+	riprova = 0;
+	return G_SOURCE_REMOVE;
+}
+
+static void inattivo(void *d, struct ext_idle_notification_v1 *n) {
+	(void)d; (void)n;
+	if (!riprova && prova_a_sospendere(NULL)) riprova = g_timeout_add_seconds(60, prova_a_sospendere, NULL);
+}
+
+static void di_nuovo_attivo(void *d, struct ext_idle_notification_v1 *n) {
+	(void)d; (void)n;
+	if (riprova) g_source_remove(riprova);
+	riprova = 0;
+}
+
+static const struct ext_idle_notification_v1_listener ascolta_inattivo = {inattivo, di_nuovo_attivo};
+
+static void inattivo_leggi(void) {
+	if (!inattivita || !sedile) return;
+	char *f = g_build_filename(g_get_user_config_dir(), "resurgo", "energia", NULL), *t = leggi(f);
+	char *r = t ? strstr(t, "inattivo=") : NULL;
+	int m = r ? atoi(r + 9) : 15;
+	g_free(f); g_free(t);
+	if (m == minuti_inattivo) return;
+	minuti_inattivo = m;
+	di_nuovo_attivo(NULL, NULL);
+	if (notifica) ext_idle_notification_v1_destroy(notifica);
+	notifica = NULL;
+	if (m <= 0) return;
+	notifica = ext_idle_notifier_v1_get_idle_notification(inattivita, m * 60000, sedile);
+	ext_idle_notification_v1_add_listener(notifica, &ascolta_inattivo, NULL);
+}
+
 /* ---- il volume: wpctl sull'uscita in uso di pipewire. l'altoparlante apre una finestrella col cursore e Muto ---- */
 
 static gboolean volume_fermo; /* il cursore e Muto si spostano da qui: niente comandi */
@@ -477,7 +567,7 @@ static void volume_icona(void) {
 	gtk_image_set_from_icon_name(GTK_IMAGE(gtk_button_get_image(GTK_BUTTON(volume))),
 		muto || !v ? "audio-volume-muted-symbolic" : v < 34 ? "audio-volume-low-symbolic"
 		: v < 67 ? "audio-volume-medium-symbolic" : "audio-volume-high-symbolic", GTK_ICON_SIZE_BUTTON);
-	char *nota = muto ? g_strdup("Volume: muto") : g_strdup_printf("Volume: %d%%", v);
+	char *nota = muto ? g_strdup(_("Volume: muto")) : g_strdup_printf(_("Volume: %d%%"), v);
 	gtk_widget_set_tooltip_text(volume, nota);
 	g_free(nota);
 }
@@ -564,13 +654,13 @@ static void crea_volume(void) {
 	g_signal_connect(volume_finestra, "leave-notify-event", G_CALLBACK(volume_uscito), NULL);
 	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
 	gtk_container_set_border_width(GTK_CONTAINER(scatola), 12);
-	GtkWidget *t = gtk_label_new("Volume");
+	GtkWidget *t = gtk_label_new(_("Volume"));
 	gtk_label_set_xalign(GTK_LABEL(t), 0);
 	volume_scala = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 100, 5);
 	gtk_scale_set_draw_value(GTK_SCALE(volume_scala), FALSE);
 	gtk_widget_set_size_request(volume_scala, 220, -1);
 	g_signal_connect(volume_scala, "value-changed", G_CALLBACK(volume_cambiato), NULL);
-	volume_muto = gtk_check_button_new_with_label("Muto");
+	volume_muto = gtk_check_button_new_with_label(_("Muto"));
 	g_signal_connect(volume_muto, "toggled", G_CALLBACK(muto_cambiato), NULL);
 	gtk_box_pack_start(GTK_BOX(scatola), t, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(scatola), volume_scala, FALSE, FALSE, 0);
@@ -583,10 +673,21 @@ static void crea_volume(void) {
 static gboolean aggiorna(gpointer dati) {
 	(void)dati;
 	GDateTime *ora = g_date_time_new_now_local();
+	if (!giorni) {
+		/* traduttori: i sette giorni corti, da lunedi', separati da uno spazio */
+		giorni = g_strsplit(_("lun mar mer gio ven sab dom"), " ", 7);
+		/* traduttori: i dodici mesi corti, separati da uno spazio */
+		mesi = g_strsplit(_("gen feb mar apr mag giu lug ago set ott nov dic"), " ", 12);
+		if (g_strv_length(giorni) != 7 || g_strv_length(mesi) != 12) {
+			g_strfreev(giorni); g_strfreev(mesi);
+			giorni = g_strsplit("lun mar mer gio ven sab dom", " ", 7);
+			mesi = g_strsplit("gen feb mar apr mag giu lug ago set ott nov dic", " ", 12);
+		}
+	}
 	char *t = mac ? g_strdup_printf("%s %d %s %02d:%02d", giorni[g_date_time_get_day_of_week(ora) - 1],
 			g_date_time_get_day_of_month(ora), mesi[g_date_time_get_month(ora) - 1],
 			g_date_time_get_hour(ora), g_date_time_get_minute(ora))
-		: g_date_time_format(ora, "%H:%M\n%d/%m/%Y");
+		: g_date_time_format(ora, _("%H:%M\n%d/%m/%Y"));
 	gtk_label_set_text(GTK_LABEL(orologio), t);
 	g_free(t);
 	g_date_time_unref(ora);
@@ -609,7 +710,7 @@ static gboolean aggiorna(gpointer dati) {
 	gtk_image_set_from_icon_name(GTK_IMAGE(gtk_button_get_image(GTK_BUTTON(rete))),
 		!*indirizzo ? "network-offline-symbolic" : senza_fili ? "network-wireless-signal-good-symbolic"
 		: "network-wired-symbolic", GTK_ICON_SIZE_BUTTON);
-	char *nota = *indirizzo ? g_strdup_printf("Rete collegata (%s)", indirizzo) : g_strdup("Nessuna rete");
+	char *nota = *indirizzo ? g_strdup_printf(_("Rete collegata (%s)"), indirizzo) : g_strdup(_("Nessuna rete"));
 	gtk_widget_set_tooltip_text(rete, nota);
 	g_free(nota);
 
@@ -652,6 +753,7 @@ static gboolean aggiorna(gpointer dati) {
 	gtk_widget_set_visible(programmi, vedi);
 	g_free(avviso);
 	volume_mostra(NULL);
+	inattivo_leggi();
 	return G_SOURCE_CONTINUE;
 }
 
@@ -837,7 +939,7 @@ static void griglia_riempi(void) {
 		g_free(app);
 		gtk_grid_attach(GTK_GRID(griglia), b, n % 4, n / 4, 1, 1);
 	}
-	gtk_grid_attach(GTK_GRID(griglia), casella(tessera_simbolo("list-add-symbolic", 48), "Aggiungi un sito"), n % 4, n / 4, 1, 1);
+	gtk_grid_attach(GTK_GRID(griglia), casella(tessera_simbolo("list-add-symbolic", 48), _("Aggiungi un sito")), n % 4, n / 4, 1, 1);
 	gtk_widget_show_all(griglia);
 }
 
@@ -930,12 +1032,12 @@ static void cerca_cambiata(GtkSearchEntry *e, gpointer d) {
 			if (!si) continue;
 			n++;
 			char *base = g_path_get_basename(p), *nome = g_filename_display_name(base), *dir = g_path_get_dirname(p);
-			char *dove = g_filename_display_name(strcmp(dir, casa) ? dir + strlen(casa) + 1 : "Casa");
+			char *dove = g_filename_display_name(strcmp(dir, casa) ? dir + strlen(casa) + 1 : _("Casa"));
 			riga_risultato(tessera_simbolo(g_file_test(p, G_FILE_TEST_IS_DIR) ? "folder-symbolic" : "text-x-generic-symbolic", 28),
 				nome, dove, "file", g_strdup(p), g_free);
 			g_free(base); g_free(nome); g_free(dir); g_free(dove);
 		}
-		char *t = g_strdup_printf("Cerca sul web: %s", testo);
+		char *t = g_strdup_printf(_("Cerca sul web: %s"), testo);
 		riga_risultato(tessera_simbolo("system-search-symbolic", 28), t, NULL, "web", g_strdup(testo), g_free);
 		g_free(t);
 		g_free(chiave);
@@ -974,7 +1076,7 @@ static GtkWidget *crea_lanciatore(void) {
 	gtk_container_set_border_width(GTK_CONTAINER(scatola), 12);
 	/* la stessa larghezza con la griglia e coi risultati */
 	gtk_widget_set_size_request(scatola, 420, -1);
-	GtkWidget *etichetta = gtk_label_new("Cerca tra le app, i file o sul web");
+	GtkWidget *etichetta = gtk_label_new(_("Cerca tra le app, i file o sul web"));
 	gtk_label_set_xalign(GTK_LABEL(etichetta), 0);
 	gtk_style_context_add_class(gtk_widget_get_style_context(etichetta), "nota");
 	ricerca = gtk_search_entry_new();
@@ -1035,7 +1137,7 @@ static void crea_menu(void) {
 	GtkWidget *scatola = web ? crea_lanciatore() : gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	if (!web) {
 		ricerca = gtk_search_entry_new();
-		gtk_entry_set_placeholder_text(GTK_ENTRY(ricerca), "Cerca un programma");
+		gtk_entry_set_placeholder_text(GTK_ENTRY(ricerca), _("Cerca un programma"));
 		g_signal_connect(ricerca, "search-changed", G_CALLBACK(ricerca_cambiata), NULL);
 		g_signal_connect(ricerca, "activate", G_CALLBACK(ricerca_invio), NULL);
 		gtk_widget_set_margin_start(ricerca, 12);
@@ -1066,14 +1168,14 @@ static void crea_menu(void) {
 
 	GtkWidget *fondo = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
 	gtk_style_context_add_class(gtk_widget_get_style_context(fondo), "fondo");
-	if (!web) {
-		gtk_box_pack_start(GTK_BOX(fondo), pulsante("Impostazioni", "resurgo-impostazioni"), FALSE, FALSE, 0);
-		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Spegni", "doas -n /sbin/poweroff"), FALSE, FALSE, 0);
-		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Riavvia", "doas -n /sbin/reboot"), FALSE, FALSE, 0);
-	} else {
-		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Spegni", "doas -n /sbin/poweroff"), FALSE, FALSE, 0);
-		gtk_box_pack_end(GTK_BOX(fondo), pulsante("Riavvia", "doas -n /sbin/reboot"), FALSE, FALSE, 0);
-	}
+	if (!web) gtk_box_pack_start(GTK_BOX(fondo), pulsante(_("Impostazioni"), "resurgo-impostazioni"), FALSE, FALSE, 0);
+	gtk_box_pack_end(GTK_BOX(fondo), pulsante(_("Spegni"), "doas -n /sbin/poweroff"), FALSE, FALSE, 0);
+	gtk_box_pack_end(GTK_BOX(fondo), pulsante(_("Riavvia"), "doas -n /sbin/reboot"), FALSE, FALSE, 0);
+	/* Sospendi solo se il kernel sa sospendere questo computer (resurgo-sospendi sceglie mem o freeze) */
+	char *sospensioni = leggi("/sys/power/state");
+	if (sospensioni && (strstr(sospensioni, "mem") || strstr(sospensioni, "freeze")))
+		gtk_box_pack_end(GTK_BOX(fondo), pulsante(_("Sospendi"), "doas -n /usr/sbin/resurgo-sospendi"), FALSE, FALSE, 0);
+	g_free(sospensioni);
 	gtk_box_pack_start(GTK_BOX(scatola), fondo, FALSE, FALSE, 0);
 	gtk_container_add(GTK_CONTAINER(menu), scatola);
 }
@@ -1098,7 +1200,7 @@ static GtkWidget *la_r(int lato) {
 	GtkWidget *r = gtk_button_new();
 	GdkPixbuf *logo = gdk_pixbuf_new_from_file_at_size("/usr/share/resurgo/r.svg", lato, lato, NULL);
 	gtk_button_set_image(GTK_BUTTON(r), logo ? gtk_image_new_from_pixbuf(logo) : gtk_label_new("r"));
-	gtk_widget_set_tooltip_text(r, "Programmi (tasto Super)");
+	gtk_widget_set_tooltip_text(r, _("Programmi (tasto Super)"));
 	gtk_style_context_add_class(gtk_widget_get_style_context(r), "la-r");
 	g_signal_connect_swapped(r, "clicked", G_CALLBACK(alterna_menu), NULL);
 	return r;
@@ -1153,7 +1255,7 @@ static void barra_windows(void) {
 		/* sembra un campo di ricerca, ma la barra non prende la tastiera: apre il menu con la ricerca */
 		GtkWidget *cerca = gtk_button_new(), *dentro = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 		gtk_box_pack_start(GTK_BOX(dentro), gtk_image_new_from_icon_name("system-search-symbolic", GTK_ICON_SIZE_BUTTON), FALSE, FALSE, 0);
-		GtkWidget *t = gtk_label_new("Cerca");
+		GtkWidget *t = gtk_label_new(_("Cerca"));
 		gtk_label_set_xalign(GTK_LABEL(t), 0);
 		gtk_box_pack_start(GTK_BOX(dentro), t, TRUE, TRUE, 0);
 		gtk_container_add(GTK_CONTAINER(cerca), dentro);
@@ -1205,6 +1307,7 @@ static void barra_mac(void) {
 
 int main(int argc, char **argv) {
 	argomenti = argv;
+	lingua_inizia();
 	gtk_init(&argc, &argv);
 	aspetto_leggi(&mac, &web);
 	leggi_fissati();

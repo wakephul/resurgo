@@ -3,7 +3,7 @@
 # le liste di blocco si scaricano e si convertono al momento della compilazione.
 pkgname=favilla
 pkgver=0.1
-pkgrel=18
+pkgrel=19
 pkgdesc="browser leggero di resurgo, con blocco della pubblicita'"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64"
@@ -11,7 +11,8 @@ license="GPL-3.0-or-later"
 # senza i plugin di base di gstreamer webkit va in crash alla prima pagina con un video
 # le password nel portachiavi del sistema (secret service): libsecret, che webkit chiede gia'
 depends="webkit2gtk-4.1 gst-plugins-base gst-plugins-good libsecret"
-makedepends="gtk+3.0-dev webkit2gtk-4.1-dev libsecret-dev sqlite-dev python3 curl"
+# gettext: i .mo delle lingue da favilla/po (solo per compilare)
+makedepends="gtk+3.0-dev webkit2gtk-4.1-dev libsecret-dev sqlite-dev python3 curl gettext gettext-dev"
 source="favilla.c sql.c converti.py prova-filtro.c nuova.html password.js favilla.svg favilla-symbolic.svg mpv.conf"
 builddir="$srcdir"
 options="!check net"
@@ -21,7 +22,8 @@ _liste="https://easylist.to/easylist/easylist.txt
 	https://easylist-downloads.adblockplus.org/easylistitaly.txt"
 
 build() {
-	${CC:-gcc} $CFLAGS -Wall -o favilla favilla.c $(pkg-config --cflags --libs gtk+-3.0 gtk+-wayland-3.0 gio-unix-2.0 webkit2gtk-4.1 libsoup-3.0 libsecret-1) $LDFLAGS
+	${CC:-gcc} $CFLAGS -Wall -DGETTEXT_PACKAGE=\"favilla\" -o favilla favilla.c $(pkg-config --cflags --libs gtk+-3.0 gtk+-wayland-3.0 gio-unix-2.0 webkit2gtk-4.1 libsoup-3.0 libsecret-1) -lintl $LDFLAGS
+	for l in $(cat "$startdir"/sorgente/po/LINGUAS); do msgfmt -c -o $l.mo "$startdir"/sorgente/po/$l.po; done
 	# per l'installatore: i preferiti di windows (vedi sql.c)
 	${CC:-gcc} $CFLAGS -Wall -o favilla-sql sql.c -lsqlite3 $LDFLAGS
 	mkdir -p liste
@@ -39,6 +41,7 @@ build() {
 package() {
 	install -Dm755 favilla "$pkgdir"/usr/bin/favilla
 	install -Dm755 favilla-sql "$pkgdir"/usr/bin/favilla-sql
+	for l in $(cat "$startdir"/sorgente/po/LINGUAS); do install -Dm644 $l.mo "$pkgdir"/usr/share/locale/$l/LC_MESSAGES/favilla.mo; done
 	install -Dm644 blocco.json "$pkgdir"/usr/share/favilla/blocco.json
 	install -Dm644 nuova.html "$pkgdir"/usr/share/favilla/nuova.html
 	install -Dm644 password.js "$pkgdir"/usr/share/favilla/password.js
@@ -63,5 +66,37 @@ package() {
 	meteo|Meteo|https://www.ilmeteo.it/|ilmeteo.it|#5A6B70|M30 24a6 6 0 1 1-12 0a6 6 0 1 1 12 0M24 11v3M24 34v3M11 24h3M34 24h3M15 15l2 2M31 31l2 2M15 33l2-2M31 17l2-2
 	libri|Libri|https://www.liberliber.it/|liberliber.it|#8E2414|M19 15v18h11
 	dizionario|Dizionario|https://it.wiktionary.org/|it.wiktionary.org|#C4311B|M12 33l6-18 6 18M14.5 27h7M27 21h9l-9 12h9
+	FINE
+	# i nomi nelle altre lingue (vedi shell/lingua.h), e la descrizione quando non e' solo il sito.
+	# ponytail: i siti restano quelli italiani (ilmeteo.it, liberliber.it, it.wiktionary.org)
+	while IFS='|' read -r id l nome nota; do
+		printf 'Name[%s]=%s\n' "$l" "$nome" >> "$pkgdir"/usr/share/applications/resurgo-web-$id.desktop
+		[ -z "$nota" ] || printf 'Comment[%s]=%s\n' "$l" "$nota" >> "$pkgdir"/usr/share/applications/resurgo-web-$id.desktop
+	done <<-FINE
+	documenti|en|Documents|Write together with others, on cryptpad.fr
+	documenti|fr|Documents|Écrire à plusieurs, sur cryptpad.fr
+	documenti|es|Documentos|Escribir con otras personas, en cryptpad.fr
+	documenti|de|Dokumente|Gemeinsam mit anderen schreiben, auf cryptpad.fr
+	documenti|pt|Documentos|Escrever com outras pessoas, no cryptpad.fr
+	mappe|en|Maps|
+	mappe|fr|Cartes|
+	mappe|es|Mapas|
+	mappe|de|Karten|
+	mappe|pt|Mapas|
+	meteo|en|Weather|
+	meteo|fr|Météo|
+	meteo|es|El tiempo|
+	meteo|de|Wetter|
+	meteo|pt|Tempo|
+	libri|en|Books|
+	libri|fr|Livres|
+	libri|es|Libros|
+	libri|de|Bücher|
+	libri|pt|Livros|
+	dizionario|en|Dictionary|
+	dizionario|fr|Dictionnaire|
+	dizionario|es|Diccionario|
+	dizionario|de|Wörterbuch|
+	dizionario|pt|Dicionário|
 	FINE
 }

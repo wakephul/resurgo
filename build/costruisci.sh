@@ -16,6 +16,7 @@
 #                                                   (da pubblicare con build/prepara-rilascio.sh)
 #
 # variabili: RESURGO_VERSIONE (numero, default 1), MANTICE=0, PROVA=nome, DNS=ricorsivo, SPAZIO_MB,
+#            LINGUA=it|en|fr|es|de|pt (quella di partenza, finche' la persona non ne sceglie un'altra),
 #            ROTTA=1 (versione volutamente guasta, senza desktop: serve a provare il ritorno indietro)
 set -eu
 
@@ -153,11 +154,13 @@ if [ "$MANTICE" = 1 ]; then
 fi
 
 # i programmi: favilla (il browser), pcmanfm per i file, swaybg per lo sfondo. con le traduzioni dei
-# programmi non nostri (gtk, glib, webkit, pcmanfm), di cui tengo solo l'italiano: le altre lingue sono 40 MB.
-# ponytail: quando si potra' scegliere la lingua, si tengono anche le altre
-apk --root "$R" --arch "$ARCH" add --no-cache -q favilla pcmanfm swaybg \
+# programmi non nostri (gtk, glib, webkit, pcmanfm), di cui tengo solo le lingue che si possono scegliere
+# (shell/lingua.h; l'inglese e' gia' nei programmi): circa 2,3 MB, tutte le altre sarebbero 40 MB.
+# en resta: dentro ci sono resurgo.mo e favilla.mo, quelli di gtk e degli altri li' sono quasi vuoti
+# musl-locales (200 KB) da' i nomi dei giorni e dei mesi nella lingua scelta (date di pcmanfm e gtk)
+apk --root "$R" --arch "$ARCH" add --no-cache -q favilla pcmanfm swaybg musl-locales \
 	gtk+3.0-lang glib-lang webkit2gtk-4.1-lang pcmanfm-lang libfm-lang gst-plugins-good
-find "$R/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it -exec rm -rf {} +
+find "$R/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it ! -name en ! -name fr ! -name es ! -name de ! -name pt -exec rm -rf {} +
 # webkit suona con autoaudiosink, che sta in gst-plugins-good: di quel pacchetto restano lui, pulsesink (che porta
 # il suono a pipewire-pulse) e quelli che aprono l'audio delle pagine: mp4/m4a, webm/mkv, mp3, wav, i tag id3 e le
 # radio (icy). l'aac lo decodifica faad, che sta in bad. gli altri plugin e le loro librerie vanno via qui sotto
@@ -210,7 +213,7 @@ servizio() { mkdir -p "$R/etc/runlevels/$1"; ln -sf "/etc/init.d/$2" "$R/etc/run
 for s in devfs dmesg udev udev-trigger udev-settle resurgo-dischi; do servizio sysinit $s; done
 for s in root localmount modules sysctl hostname bootmisc syslog networking resurgo-programmi; do servizio boot $s; done
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
-for s in dbus iwd seatd resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti resurgo-stampanti; do servizio default $s; done
+for s in dbus iwd seatd acpid resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti resurgo-stampanti; do servizio default $s; done
 for s in mount-ro killprocs; do servizio shutdown $s; done
 # bluetooth: in nessun runlevel. parte solo quando compare un adattatore: lo dice udev a openrc (hotplug);
 # se succede all'inizio dell'avvio openrc lo rimanda al runlevel dopo. senza adattatore niente bluetoothd
@@ -222,6 +225,8 @@ echo 'ACTION=="add", SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="host", ENV{IN_HOTPLU
 echo resurgo > "$R/etc/hostname"
 printf '127.0.0.1\tresurgo localhost\n::1\t\tresurgo localhost\n' > "$R/etc/hosts"
 echo "$RESURGO_VERSIONE" > "$R/etc/resurgo-versione"
+# la lingua di partenza: la leggono la sessione (sessione.sh), le finestre (lingua.h) e resurgo-testo
+mkdir -p "$R/etc/resurgo" && echo "${LINGUA:-it}" > "$R/etc/resurgo/lingua"
 
 # dns: unbound locale, cifrato verso quad9 (dns-over-tls), con i domini di pubblicita' e tracciamento bloccati.
 # dhcp non deve sovrascrivere resolv.conf
@@ -277,7 +282,7 @@ install -Dm644 /chiavi/resurgo.rsa.pub "$R/usr/share/resurgo/chiave-aggiornament
 install -Dm755 "$QUI/sistema/resurgo-scarica-aggiornamento" "$R/usr/sbin/resurgo-scarica-aggiornamento"
 install -Dm755 "$QUI/sistema/resurgo-aggiornamenti.initd" "$R/etc/init.d/resurgo-aggiornamenti"
 install -Dm644 "$QUI/sistema/aggiornamenti" "$R/etc/resurgo/aggiornamenti"
-printf '# le impostazioni cercano gli aggiornamenti adesso\npermit nopass :resurgo cmd /usr/sbin/resurgo-scarica-aggiornamento args cerca\n' > "$LAVORO/doas-aggiornamenti"
+printf '# le impostazioni cercano gli aggiornamenti adesso\npermit nopass setenv { LANG } :resurgo cmd /usr/sbin/resurgo-scarica-aggiornamento args cerca\n' > "$LAVORO/doas-aggiornamenti"
 install -Dm400 "$LAVORO/doas-aggiornamenti" "$R/etc/doas.d/resurgo-aggiornamenti.conf"
 # condividere il sistema in rete, per installarlo su altri pc (resurgo-condividi). grub per l'avvio da rete
 # lo fa lui quando parte, coi moduli di grub del sistema e l'indirizzo di questo pc dentro
@@ -286,7 +291,7 @@ install -Dm755 "$QUI/sistema/resurgo-condividi.initd" "$R/etc/init.d/resurgo-con
 # l'installatore: il motore, le partizioni di questo resurgo trovate per uuid, il permesso per la finestra
 install -Dm755 "$QUI/sistema/resurgo-installa-disco" "$R/usr/sbin/resurgo-installa-disco"
 install -Dm755 "$QUI/sistema/resurgo-dischi.initd" "$R/etc/init.d/resurgo-dischi"
-printf '# la finestra dell installatore chiede tutto al motore\npermit nopass :resurgo cmd /usr/sbin/resurgo-installa-disco\n' > "$LAVORO/doas-installa"
+printf '# la finestra dell installatore chiede tutto al motore\npermit nopass setenv { LANG } :resurgo cmd /usr/sbin/resurgo-installa-disco\n' > "$LAVORO/doas-installa"
 install -Dm400 "$LAVORO/doas-installa" "$R/etc/doas.d/resurgo-installa.conf"
 # i programmi in piu': lo strumento, il servizio che li mostra all'avvio, il catalogo, gli specchi di alpine,
 # le regole di firefox. le impostazioni lo chiamano con doas, una regola per ogni comando esatto
@@ -313,10 +318,11 @@ if [ -d "$NOSTRI" ]; then
 fi
 {
 	echo "# le impostazioni installano e tolgono i programmi del catalogo, uno per regola"
-	for c in consigliati ripara; do echo "permit nopass :resurgo cmd /usr/sbin/resurgo-programmi args $c"; done
+	# setenv { LANG }: lo script risponde nella lingua della finestra (resurgo-testo), qui e sotto
+	for c in consigliati ripara; do echo "permit nopass setenv { LANG } :resurgo cmd /usr/sbin/resurgo-programmi args $c"; done
 	grep -v '^#' "$QUI/sistema/programmi-catalogo" | cut -d'|' -f1 | sort -u | while read -r id; do
-		echo "permit nopass :resurgo cmd /usr/sbin/resurgo-programmi args installa $id"
-		echo "permit nopass :resurgo cmd /usr/sbin/resurgo-programmi args togli $id"
+		echo "permit nopass setenv { LANG } :resurgo cmd /usr/sbin/resurgo-programmi args installa $id"
+		echo "permit nopass setenv { LANG } :resurgo cmd /usr/sbin/resurgo-programmi args togli $id"
 	done
 } > "$LAVORO/doas-programmi"
 install -Dm400 "$LAVORO/doas-programmi" "$R/etc/doas.d/resurgo-programmi.conf"
@@ -326,9 +332,22 @@ install -Dm755 "$QUI/sistema/resurgo-stampanti" "$R/usr/sbin/resurgo-stampanti"
 install -Dm755 "$QUI/sistema/resurgo-stampanti.initd" "$R/etc/init.d/resurgo-stampanti"
 {
 	echo "# le impostazioni cercano e aggiungono le stampanti"
-	for c in trova aggiungi spegni; do echo "permit nopass :resurgo cmd /usr/sbin/resurgo-stampanti args $c"; done
+	for c in trova aggiungi spegni; do echo "permit nopass setenv { LANG } :resurgo cmd /usr/sbin/resurgo-stampanti args $c"; done
 } > "$LAVORO/doas-stampanti"
 install -Dm400 "$LAVORO/doas-stampanti" "$R/etc/doas.d/resurgo-stampanti.conf"
+# la sospensione (resurgo-sospendi). acpid di busybox, gia' nel sistema, guarda il coperchio e il tasto di accensione e
+# chiama i suoi script (al posto di quello di busybox, che spegneva subito). elogind darebbe lo stesso con 1 MB in
+# piu', pam e un'altra gestione delle sessioni accanto a seatd. l'utente sospende con doas, solo senza argomenti
+install -Dm755 "$QUI/sistema/resurgo-sospendi" "$R/usr/sbin/resurgo-sospendi"
+printf '#!/bin/sh\nexec /usr/sbin/resurgo-sospendi coperchio\n' > "$LAVORO/coperchio"
+install -Dm755 "$LAVORO/coperchio" "$R/etc/acpi/LID/00000080"
+printf '#!/bin/sh\nexec /usr/sbin/resurgo-sospendi tasto\n' > "$LAVORO/tasto"
+install -Dm755 "$LAVORO/tasto" "$R/etc/acpi/PWRF/00000080"
+printf '# il menu del pannello, il tasto di sospensione e il pannello dopo i minuti a batteria\npermit nopass :resurgo cmd /usr/sbin/resurgo-sospendi args\n' > "$LAVORO/doas-sospendi"
+install -Dm400 "$LAVORO/doas-sospendi" "$R/etc/doas.d/resurgo-sospendi.conf"
+# la luce dello schermo dai tasti del portatile (resurgo-luce, nella shell): il file del kernel scrivibile dal gruppo video
+echo 'ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"' \
+	> "$R/etc/udev/rules.d/90-resurgo-luce.rules"
 
 # configurazione di grub, uguale per tutte le architetture e per i dischi installati (l'installatore la prende
 # da /usr/share/resurgo). grubenv dice quale sistema avviare. un sistema nuovo parte "in prova" con tre tentativi:

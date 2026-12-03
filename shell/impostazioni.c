@@ -9,6 +9,7 @@
  * questo computer: le regolazioni di mantice, area per area, con un interruttore per spegnerle (via doas).
  * bluetooth: i dispositivi vicini e quelli accoppiati, con bluetoothctl.
  * stampanti: quelle aggiunte con la pagina di prova, e cerca e aggiungi (resurgo-stampanti, via doas).
+ * batteria e coperchio (solo sui portatili): cosa fa il coperchio chiuso e dopo quanto sospendere a batteria.
  * programmi: quelli in piu' da installare (resurgo-programmi, via doas), con l'avanzamento nella pagina.
  *   resurgo-impostazioni programmi ID (da resurgo-apri) apre questa pagina e installa subito quel programma.
  */
@@ -20,6 +21,7 @@
 #include <string.h>
 #include <signal.h>
 #include <unistd.h>
+#include "lingua.h"
 #include "aspetto.h"
 
 static char *leggi(const char *percorso) {
@@ -59,7 +61,7 @@ static void riga(GtkWidget *griglia, const char *voce, const char *valore) {
 	gtk_style_context_add_class(gtk_widget_get_style_context(v), "nota");
 	gtk_label_set_xalign(GTK_LABEL(v), 0);
 	gtk_label_set_yalign(GTK_LABEL(v), 0);
-	GtkWidget *d = gtk_label_new(valore && *valore ? valore : "non disponibile");
+	GtkWidget *d = gtk_label_new(valore && *valore ? valore : _("non disponibile"));
 	gtk_label_set_xalign(GTK_LABEL(d), 0);
 	gtk_label_set_line_wrap(GTK_LABEL(d), TRUE);
 	gtk_label_set_max_width_chars(GTK_LABEL(d), 52);
@@ -82,12 +84,12 @@ static void testo(GtkWidget *pagina, const char *contenuto) {
 #define DISATTIVATI "/var/lib/mantice/disattivati"
 
 static const struct { const char *area, *nome; } aree[] = {
-	{"memoria", "Memoria"},
-	{"processore", "Processore"},
-	{"disco", "Disco"},
-	{"grafica", "Grafica"},
-	{"batteria", "Batteria"},
-	{"ventole", "Ventole e temperatura"},
+	{"memoria", N_("Memoria")},
+	{"processore", N_("Processore")},
+	{"disco", N_("Disco")},
+	{"grafica", N_("Grafica")},
+	{"batteria", N_("Batteria")},
+	{"ventole", N_("Ventole e temperatura")},
 };
 
 static gboolean disattivata(const char *area) {
@@ -111,7 +113,7 @@ static gboolean regolazione(GtkSwitch *interruttore, gboolean acceso, gpointer a
 	gboolean partito = g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL
 		| G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL, &stato, NULL);
 	if (!partito || !g_spawn_check_wait_status(stato, NULL)) {
-		gtk_label_set_text(GTK_LABEL(avviso_mantice), "Non sono riuscito a salvare la scelta: resta com'era.");
+		gtk_label_set_text(GTK_LABEL(avviso_mantice), _("Non sono riuscito a salvare la scelta: resta com'era."));
 		gtk_widget_show(avviso_mantice);
 		return TRUE; /* l'interruttore resta com'era */
 	}
@@ -122,33 +124,29 @@ static gboolean regolazione(GtkSwitch *interruttore, gboolean acceso, gpointer a
 
 /* la versione, poi cosa ha regolato mantice, area per area: ogni regolazione si spegne dal prossimo avvio */
 static GtkWidget *computer(void) {
-	GtkWidget *g, *p = nuova_pagina("Questo computer", &g);
+	GtkWidget *g, *p = nuova_pagina(_("Questo computer"), &g);
 	char *versione = leggi("/etc/resurgo-versione");
 	char *v = g_strdup_printf("Resurgo %s", versione ? versione : "?");
-	riga(g, "Sistema", v);
+	riga(g, _("Sistema"), v);
 	g_free(v); g_free(versione);
 	/* l'ora la prende da internet resurgo-ora (ntpd): su un pc con la pila scarica finche' non la prende e' indietro */
 	char *ora = leggi("/run/resurgo-ora");
-	riga(g, "Ora", !ora ? NULL : !strcmp(ora, "presa") ? "giusta, presa da internet"
-		: !strcmp(ora, "persa") ? "presa da internet, ora il computer non è collegato"
-		: "non ancora presa da internet: finché il computer non si collega, data e ora possono essere indietro");
+	riga(g, _("Ora"), !ora ? NULL : !strcmp(ora, "presa") ? _("giusta, presa da internet")
+		: !strcmp(ora, "persa") ? _("presa da internet, ora il computer non è collegato")
+		: _("non ancora presa da internet: finché il computer non si collega, data e ora possono essere indietro"));
 	g_free(ora);
 	/* la fascia la scrive mantice all'avvio; la usera' anche la pagina dei programmi */
 	char *fascia = leggi("/run/mantice/fascia");
 	const char *adatto = NULL;
 	if (fascia) {
-		if (strstr(fascia, "fascia=leggero")) adatto = "leggeri";
-		else if (strstr(fascia, "fascia=normale")) adatto = "normali";
-		else if (strstr(fascia, "fascia=completo")) adatto = "completi";
+		if (strstr(fascia, "fascia=leggero")) adatto = _("Questo computer è adatto ai programmi leggeri.");
+		else if (strstr(fascia, "fascia=normale")) adatto = _("Questo computer è adatto ai programmi normali.");
+		else if (strstr(fascia, "fascia=completo")) adatto = _("Questo computer è adatto ai programmi completi.");
 	}
-	if (adatto) {
-		char *frase = g_strdup_printf("Questo computer è adatto ai programmi %s.", adatto);
-		testo(p, frase);
-		g_free(frase);
-	}
+	if (adatto) testo(p, adatto);
 	g_free(fascia);
-	testo(p, "Resurgo ha guardato questo computer e l'ha regolato. Se una regolazione non ti va, "
-		"spegnila: vale dal prossimo avvio.");
+	testo(p, _("Resurgo ha guardato questo computer e l'ha regolato. Se una regolazione non ti va, "
+		"spegnila: vale dal prossimo avvio."));
 
 	char *fatto = NULL;
 	g_file_get_contents(FATTO, &fatto, NULL, NULL);
@@ -167,9 +165,9 @@ static GtkWidget *computer(void) {
 		GtkWidget *r = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
 		gtk_container_set_border_width(GTK_CONTAINER(r), 6);
 		GtkWidget *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-		GtkWidget *nome = gtk_label_new(aree[k].nome);
+		GtkWidget *nome = gtk_label_new(_(aree[k].nome));
 		gtk_label_set_xalign(GTK_LABEL(nome), 0);
-		GtkWidget *cosa = gtk_label_new(dettagli->len ? dettagli->str : "niente da regolare su questo computer");
+		GtkWidget *cosa = gtk_label_new(dettagli->len ? dettagli->str : _("niente da regolare su questo computer"));
 		gtk_style_context_add_class(gtk_widget_get_style_context(cosa), "nota");
 		gtk_label_set_xalign(GTK_LABEL(cosa), 0);
 		gtk_label_set_line_wrap(GTK_LABEL(cosa), TRUE);
@@ -209,9 +207,9 @@ static GtkWidget *sfondo(void) {
 	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
 	gtk_widget_set_size_request(scatola, 480, -1);
 	gtk_widget_set_halign(scatola, GTK_ALIGN_START);
-	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Sfondo"), FALSE, FALSE, 8);
-	GtkWidget *scuro = aspetto_scelta(NULL, "Scuro", "Pieghe grigio azzurre su fondo scuro", 0);
-	GtkWidget *chiaro = aspetto_scelta(scuro, "Chiaro", "Le stesse pieghe su fondo chiaro", 0);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda(_("Sfondo")), FALSE, FALSE, 8);
+	GtkWidget *scuro = aspetto_scelta(NULL, _("Scuro"), _("Pieghe grigio azzurre su fondo scuro"), 0);
+	GtkWidget *chiaro = aspetto_scelta(scuro, _("Chiaro"), _("Le stesse pieghe su fondo chiaro"), 0);
 	/* la scelta di aspetto.h applica l'aspetto: qui serve solo lo sfondo */
 	g_signal_handlers_disconnect_by_func(scuro, aspetto_cambiata, NULL);
 	g_signal_handlers_disconnect_by_func(chiaro, aspetto_cambiata, NULL);
@@ -232,16 +230,16 @@ static void vista_cambiata(GtkToggleButton *b, gpointer riga) {
 }
 
 /* una fila di scelte come quelle dell'aspetto; la prima e' quella di partenza */
-static GtkWidget *vista_fila(const char *riga, const char *scelto, const char *const *scelte) {
+static GtkWidget *vista_fila(const char *riga, const char *scelto, const char *const *scelte, GCallback cambiata) {
 	GtkWidget *fila = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12), *prima = NULL;
 	gtk_box_set_homogeneous(GTK_BOX(fila), TRUE);
 	for (int k = 0; scelte[k]; k += 3) {
-		GtkWidget *b = aspetto_scelta(prima, scelte[k + 1], scelte[k + 2], 0);
+		GtkWidget *b = aspetto_scelta(prima, _(scelte[k + 1]), _(scelte[k + 2]), 0);
 		g_signal_handlers_disconnect_by_func(b, aspetto_cambiata, NULL);
 		g_object_set_data(G_OBJECT(b), "valore", (gpointer)scelte[k]);
 		if (!prima) prima = b;
 		if (scelto && !strcmp(scelto, scelte[k])) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(b), TRUE);
-		g_signal_connect(b, "toggled", G_CALLBACK(vista_cambiata), (gpointer)riga);
+		g_signal_connect(b, "toggled", cambiata, (gpointer)riga);
 		gtk_box_pack_start(GTK_BOX(fila), b, TRUE, TRUE, 0);
 	}
 	return fila;
@@ -256,16 +254,16 @@ static GtkWidget *vedere_meglio(void) {
 	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
 	gtk_widget_set_size_request(scatola, 480, -1);
 	gtk_widget_set_halign(scatola, GTK_ALIGN_START);
-	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Testo"), FALSE, FALSE, 8);
-	static const char *const testi[] = {"normale", "Normale", "La grandezza di sempre",
-		"grande", "Grande", "Un quarto più grande", "molto-grande", "Molto grande", "Una volta e mezzo", NULL};
-	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("testo", scelto, testi), FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Contrasto"), FALSE, FALSE, 8);
-	static const char *const contrasti[] = {"no", "Normale", "Grigi chiari e linee sottili",
-		"si", "Contrasto alto", "Testo nero, bordi scuri, finestra attiva in rosso", NULL};
-	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("contrasto", t && strstr(t, "contrasto=si") ? "si" : "no", contrasti), FALSE, FALSE, 0);
-	GtkWidget *n = gtk_label_new("Il testo cambia subito, nel terminale dalle prossime finestre. "
-		"Il contrasto cambia subito nella barra e nei bordi delle finestre, dentro le finestre vale dalle prossime finestre.");
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda(_("Testo")), FALSE, FALSE, 8);
+	static const char *const testi[] = {"normale", N_("Normale"), N_("La grandezza di sempre"),
+		"grande", N_("Grande"), N_("Un quarto più grande"), "molto-grande", N_("Molto grande"), N_("Una volta e mezzo"), NULL};
+	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("testo", scelto, testi, G_CALLBACK(vista_cambiata)), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda(_("Contrasto")), FALSE, FALSE, 8);
+	static const char *const contrasti[] = {"no", N_("Normale"), N_("Grigi chiari e linee sottili"),
+		"si", N_("Contrasto alto"), N_("Testo nero, bordi scuri, finestra attiva in rosso"), NULL};
+	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("contrasto", t && strstr(t, "contrasto=si") ? "si" : "no", contrasti, G_CALLBACK(vista_cambiata)), FALSE, FALSE, 0);
+	GtkWidget *n = gtk_label_new(_("Il testo cambia subito, nel terminale dalle prossime finestre. "
+		"Il contrasto cambia subito nella barra e nei bordi delle finestre, dentro le finestre vale dalle prossime finestre."));
 	gtk_style_context_add_class(gtk_widget_get_style_context(n), "nota");
 	gtk_label_set_xalign(GTK_LABEL(n), 0);
 	gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
@@ -275,15 +273,123 @@ static GtkWidget *vedere_meglio(void) {
 	return scatola;
 }
 
-/* stile e modo, come nel benvenuto: qui ogni clic si applica subito */
+/* la lingua: si scrive subito, vale dal prossimo avvio (lo dice nella lingua scelta, vedi lingua.h) */
+static void lingua_cambiata(GtkComboBox *t, GtkWidget *nota) {
+	int k = gtk_combo_box_get_active(t);
+	if (k < 0) return;
+	lingua_scrivi(k);
+	gtk_label_set_text(GTK_LABEL(nota), lingue[k].quando);
+	gtk_widget_show(nota);
+}
+
+static GtkWidget *lingua(void) {
+	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda(_("Lingua")), FALSE, FALSE, 0);
+	GtkWidget *nota = gtk_label_new("");
+	gtk_style_context_add_class(gtk_widget_get_style_context(nota), "nota");
+	gtk_label_set_xalign(GTK_LABEL(nota), 0);
+	gtk_widget_set_no_show_all(nota, TRUE);
+	GtkWidget *t = lingua_tendina(G_CALLBACK(lingua_cambiata), nota);
+	gtk_widget_set_halign(t, GTK_ALIGN_START);
+	gtk_box_pack_start(GTK_BOX(scatola), t, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), nota, FALSE, FALSE, 0);
+	gtk_widget_set_margin_bottom(scatola, 8);
+	return scatola;
+}
+
+/* la lingua, poi stile e modo come nel benvenuto: qui ogni clic si applica subito */
 static GtkWidget *aspetto(void) {
-	GtkWidget *g, *p = nuova_pagina("Aspetto", &g);
+	GtkWidget *g, *p = nuova_pagina(_("Aspetto"), &g);
+	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), lingua(), FALSE, FALSE, 0);
 	GtkWidget *d = aspetto_domande(TRUE);
 	gtk_widget_set_size_request(d, 480, -1);
 	gtk_widget_set_halign(d, GTK_ALIGN_START);
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), d, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), sfondo(), FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), vedere_meglio(), FALSE, FALSE, 0);
+	return p;
+}
+
+/* ---- batteria e coperchio, solo sui portatili ----
+ * le scelte in ~/.config/resurgo/energia: coperchio=sospendi|spegni|niente, letta da resurgo-sospendi quando acpid
+ * vede il coperchio chiuso, e inattivo=minuti (0 mai), letta dal pannello, che sospende dopo quei minuti senza
+ * usarlo a batteria. senza file: sospendi e 15 */
+static char *energia_file(void) {
+	return g_build_filename(g_get_user_config_dir(), "resurgo", "energia", NULL);
+}
+
+/* il valore di una riga del file, o NULL */
+static char *energia_valore(const char *riga) {
+	char *f = energia_file(), *t = leggi(f), *valore = NULL, *prefisso = g_strconcat(riga, "=", NULL);
+	char **righe = g_strsplit(t ? t : "", "\n", -1);
+	for (int k = 0; righe[k]; k++)
+		if (g_str_has_prefix(righe[k], prefisso)) { g_free(valore); valore = g_strdup(righe[k] + strlen(prefisso)); }
+	g_strfreev(righe);
+	g_free(f); g_free(t); g_free(prefisso);
+	return valore;
+}
+
+/* cambia una riga del file, le altre restano */
+static void energia_cambiata(GtkToggleButton *b, gpointer riga) {
+	if (!gtk_toggle_button_get_active(b)) return;
+	char *f = energia_file(), *t = leggi(f), *prefisso = g_strconcat(riga, "=", NULL), *cartella = g_path_get_dirname(f);
+	char **righe = g_strsplit(t ? t : "", "\n", -1);
+	GString *nuovo = g_string_new("");
+	for (int k = 0; righe[k]; k++)
+		if (*righe[k] && !g_str_has_prefix(righe[k], prefisso)) g_string_append_printf(nuovo, "%s\n", righe[k]);
+	g_string_append_printf(nuovo, "%s%s\n", prefisso, (char *)g_object_get_data(G_OBJECT(b), "valore"));
+	g_mkdir_with_parents(cartella, 0755);
+	g_file_set_contents(f, nuovo->str, -1, NULL);
+	g_string_free(nuovo, TRUE);
+	g_strfreev(righe);
+	g_free(f); g_free(t); g_free(prefisso); g_free(cartella);
+}
+
+/* un portatile: ha il coperchio, o una batteria del computer (non quella del mouse senza fili, scope Device) */
+static gboolean portatile(void) {
+	if (g_file_test("/proc/acpi/button/lid", G_FILE_TEST_IS_DIR)) return TRUE;
+	GDir *d = g_dir_open("/sys/class/power_supply", 0, NULL);
+	const char *nome;
+	gboolean si = FALSE;
+	while (d && !si && (nome = g_dir_read_name(d))) {
+		char *p = g_strdup_printf("/sys/class/power_supply/%s/type", nome), *tipo = leggi(p);
+		g_free(p);
+		p = g_strdup_printf("/sys/class/power_supply/%s/scope", nome);
+		char *scope = leggi(p);
+		si = tipo && !strcmp(tipo, "Battery") && !(scope && !strcmp(scope, "Device"));
+		g_free(p); g_free(tipo); g_free(scope);
+	}
+	if (d) g_dir_close(d);
+	return si;
+}
+
+static GtkWidget *energia(void) {
+	GtkWidget *g, *p = nuova_pagina(_("Batteria e coperchio"), &g);
+	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	gtk_widget_set_size_request(scatola, 480, -1);
+	gtk_widget_set_halign(scatola, GTK_ALIGN_START);
+	char *coperchio = energia_valore("coperchio"), *minuti = energia_valore("inattivo");
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda(_("Quando chiudi il coperchio")), FALSE, FALSE, 8);
+	static const char *const coperchi[] = {"sospendi", N_("Sospendi"), N_("Riapri e sei dove eri"),
+		"spegni", N_("Spegni"), N_("Si spegne del tutto"), "niente", N_("Non fare niente"), N_("Resta acceso"), NULL};
+	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("coperchio", coperchio, coperchi, G_CALLBACK(energia_cambiata)), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda(_("Se non lo usi, a batteria")), FALSE, FALSE, 8);
+	static const char *const tempi[] = {"15", N_("Dopo 15 minuti"), N_("Si sospende da solo"),
+		"30", N_("Dopo 30 minuti"), N_("Si sospende da solo"), "0", N_("Mai"), N_("Resta acceso finché c'è carica"), NULL};
+	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("inattivo", minuti, tempi, G_CALLBACK(energia_cambiata)), FALSE, FALSE, 0);
+	char *stato = leggi("/sys/power/state");
+	gboolean sa = stato && (strstr(stato, "mem") || strstr(stato, "freeze"));
+	GtkWidget *n = gtk_label_new(sa ? _("Con uno schermo esterno collegato, chiudere il coperchio non fa niente. Mentre suona "
+		"musica o un video non si sospende da solo, tranne con le cuffie bluetooth. Alcuni computer vecchi non si risvegliano bene: se succede, scegli "
+		"Spegni o Non fare niente.")
+		: _("Questo computer non sa sospendersi: Sospendi e i minuti non fanno niente, Spegni sì."));
+	gtk_style_context_add_class(gtk_widget_get_style_context(n), "nota");
+	gtk_label_set_xalign(GTK_LABEL(n), 0);
+	gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
+	gtk_label_set_max_width_chars(GTK_LABEL(n), 60);
+	gtk_box_pack_start(GTK_BOX(scatola), n, FALSE, FALSE, 8);
+	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), scatola, FALSE, FALSE, 0);
+	g_free(coperchio); g_free(minuti); g_free(stato);
 	return p;
 }
 
@@ -305,7 +411,7 @@ static void indirizzi(GtkWidget *g) {
 		}
 		freeifaddrs(ifa);
 	}
-	if (!trovate) riga(g, "Collegamento", "nessuna rete collegata");
+	if (!trovate) riga(g, _("Collegamento"), _("nessuna rete collegata"));
 	gtk_widget_show_all(g);
 }
 
@@ -361,10 +467,10 @@ static gboolean proprieta_vero(GVariant *proprieta, const char *nome) {
 
 static char *nome_rete(const char *percorso) {
 	GVariant *r = chiama(percorso, "org.freedesktop.DBus.Properties", "Get", g_variant_new("(ss)", IWD ".Network", "Name"), "(v)");
-	if (!r) return g_strdup("senza nome");
+	if (!r) return g_strdup(_("senza nome"));
 	GVariant *v;
 	g_variant_get(r, "(v)", &v);
-	char *nome = g_variant_is_of_type(v, G_VARIANT_TYPE_STRING) ? pulito(g_variant_get_string(v, NULL)) : g_strdup("senza nome");
+	char *nome = g_variant_is_of_type(v, G_VARIANT_TYPE_STRING) ? pulito(g_variant_get_string(v, NULL)) : g_strdup(_("senza nome"));
 	g_variant_unref(v);
 	g_variant_unref(r);
 	return nome;
@@ -372,7 +478,7 @@ static char *nome_rete(const char *percorso) {
 
 /* -6000 e' -60 dBm */
 static const char *segnale(gint16 s) {
-	return s > -6000 ? "segnale forte" : s > -7500 ? "segnale buono" : "segnale debole";
+	return s > -6000 ? _("segnale forte") : s > -7500 ? _("segnale buono") : _("segnale debole");
 }
 
 static void wifi_aggiorna(void);
@@ -423,7 +529,7 @@ static void accendi(void) {
 	avviso(NULL);
 	if (da_accendere) manda(da_accendere, "org.freedesktop.DBus.Properties", "Set",
 		g_variant_new("(ssv)", interfaccia_da_accendere, "Powered", g_variant_new_boolean(TRUE)),
-		"Non si accende: forse il Wi-Fi è spento con l'interruttore del computer o con un tasto Fn.");
+		_("Non si accende: forse il Wi-Fi è spento con l'interruttore del computer o con un tasto Fn."));
 }
 
 static void scelta(GtkListBox *l, GtkListBoxRow *r, gpointer dati) {
@@ -431,15 +537,15 @@ static void scelta(GtkListBox *l, GtkListBoxRow *r, gpointer dati) {
 	const char *percorso = g_object_get_data(G_OBJECT(r), "rete"), *tipo = g_object_get_data(G_OBJECT(r), "tipo");
 	if (!percorso || g_object_get_data(G_OBJECT(r), "collegata")) return;
 	if (tipo && !strcmp(tipo, "8021x")) {
-		avviso("Le reti aziendali (802.1X) per ora si configurano solo dal terminale, con iwctl.");
+		avviso(_("Le reti aziendali (802.1X) per ora si configurano solo dal terminale, con iwctl."));
 		return;
 	}
 	avviso(NULL);
 	g_free(rete_scelta);
 	rete_scelta = g_strdup(percorso);
-	gtk_label_set_text(GTK_LABEL(wifi_stato), "Mi sto collegando");
+	gtk_label_set_text(GTK_LABEL(wifi_stato), _("Mi sto collegando"));
 	manda(percorso, IWD ".Network", "Connect", NULL,
-		"Il collegamento non è riuscito. Se la rete ha la password, controlla di averla scritta giusta.");
+		_("Il collegamento non è riuscito. Se la rete ha la password, controlla di averla scritta giusta."));
 }
 
 static void wifi_aggiorna(void) {
@@ -458,7 +564,7 @@ static void wifi_aggiorna(void) {
 
 	GVariant *oggetti = iwd_proprietario ? chiama("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", NULL, "(a{oa{sa{sv}}})") : NULL;
 	if (!oggetti) {
-		gtk_label_set_text(GTK_LABEL(wifi_stato), "Il servizio del Wi-Fi (iwd) non risponde.");
+		gtk_label_set_text(GTK_LABEL(wifi_stato), _("Il servizio del Wi-Fi (iwd) non risponde."));
 		g_free(rete_a_fuoco);
 		for (GtkWidget **w = (GtkWidget *[]){wifi_cerca, wifi_scollega, wifi_accendi, wifi_elenco, NULL}; *w; w++)
 			gtk_widget_set_visible(*w, FALSE);
@@ -502,8 +608,8 @@ static void wifi_aggiorna(void) {
 		/* spenta: si riaccende la scheda, o prima l'adattatore se e' spento lui */
 		if (adattatore_spento) { da_accendere = g_strdup(adattatore_spento); interfaccia_da_accendere = g_strdup(IWD ".Adapter"); }
 		else if (dispositivo_spento) { da_accendere = g_strdup(dispositivo_spento); interfaccia_da_accendere = g_strdup(IWD ".Device"); }
-		gtk_label_set_text(GTK_LABEL(wifi_stato), da_accendere ? "Il Wi-Fi è spento." :
-			schede ? "La scheda Wi-Fi non è pronta." : "Questo computer non ha una scheda Wi-Fi che Resurgo riconosce.");
+		gtk_label_set_text(GTK_LABEL(wifi_stato), da_accendere ? _("Il Wi-Fi è spento.") :
+			schede ? _("La scheda Wi-Fi non è pronta.") : _("Questo computer non ha una scheda Wi-Fi che Resurgo riconosce."));
 		goto fine;
 	}
 
@@ -513,10 +619,10 @@ static void wifi_aggiorna(void) {
 	GVariant *rc = collegata ? g_hash_table_lookup(reti, collegata) : NULL;
 	char *grezzo = rc ? proprieta_testo(rc, "Name") : NULL, *nome = grezzo ? pulito(grezzo) : NULL, *t;
 	g_free(grezzo);
-	if (stato && !strcmp(stato, "connected")) t = g_strdup_printf("Collegato a %s.", nome ? nome : "una rete senza nome");
-	else if (stato && (!strcmp(stato, "connecting") || !strcmp(stato, "roaming"))) t = g_strdup_printf("Mi sto collegando a %s.", nome ? nome : "una rete");
-	else t = g_strdup("Non collegato.");
-	if (proprieta_vero(prop_stazione, "Scanning")) { char *u = g_strconcat(t, " Sto cercando le reti.", NULL); g_free(t); t = u; }
+	if (stato && !strcmp(stato, "connected")) t = g_strdup_printf(_("Collegato a %s."), nome ? nome : _("una rete senza nome"));
+	else if (stato && (!strcmp(stato, "connecting") || !strcmp(stato, "roaming"))) t = g_strdup_printf(_("Mi sto collegando a %s."), nome ? nome : _("una rete"));
+	else t = g_strdup(_("Non collegato."));
+	if (proprieta_vero(prop_stazione, "Scanning")) { char *u = g_strconcat(t, _(" Sto cercando le reti."), NULL); g_free(t); t = u; }
 	gtk_label_set_text(GTK_LABEL(wifi_stato), t);
 	mostra_scollega = stato && strcmp(stato, "disconnected");
 	mostra_cerca = TRUE;
@@ -535,12 +641,12 @@ static void wifi_aggiorna(void) {
 			const char *salvata = NULL;
 			gboolean questa = proprieta_vero(p, "Connected");
 			g_variant_lookup(p, "KnownNetwork", "&o", &salvata);
-			const char *come = questa ? "collegata" : salvata ? "salvata" : !tipo ? "" : !strcmp(tipo, "open") ? "aperta, senza password"
-				: !strcmp(tipo, "8021x") ? "aziendale" : "con password";
+			const char *come = questa ? _("collegata") : salvata ? _("salvata") : !tipo ? "" : !strcmp(tipo, "open") ? _("aperta, senza password")
+				: !strcmp(tipo, "8021x") ? _("aziendale") : _("con password");
 			char *nota = g_strdup_printf("%s%s%s", come, *come ? ", " : "", segnale(forza));
 			GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
 			gtk_container_set_border_width(GTK_CONTAINER(scatola), 6);
-			GtkWidget *ln = gtk_label_new(n ? n : "senza nome"), *lc = gtk_label_new(nota);
+			GtkWidget *ln = gtk_label_new(n ? n : _("senza nome")), *lc = gtk_label_new(nota);
 			gtk_label_set_xalign(GTK_LABEL(ln), 0);
 			gtk_label_set_ellipsize(GTK_LABEL(ln), PANGO_ELLIPSIZE_END);
 			gtk_style_context_add_class(gtk_widget_get_style_context(lc), "nota");
@@ -577,15 +683,15 @@ fine:
 
 /* la finestra della password. NULL se annullata (anche da iwd, con Cancel) */
 static char *chiedi_password(const char *nome) {
-	GtkWidget *d = gtk_dialog_new_with_buttons("Password del Wi-Fi", GTK_WINDOW(finestra),
-		GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT, "Annulla", GTK_RESPONSE_CANCEL, "Collegati", GTK_RESPONSE_OK, NULL);
+	GtkWidget *d = gtk_dialog_new_with_buttons(_("Password del Wi-Fi"), GTK_WINDOW(finestra),
+		GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT, _("Annulla"), GTK_RESPONSE_CANCEL, _("Collegati"), GTK_RESPONSE_OK, NULL);
 	gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_OK);
 	gtk_window_set_default_size(GTK_WINDOW(d), 380, -1);
 	GtkWidget *area = gtk_dialog_get_content_area(GTK_DIALOG(d));
 	gtk_container_set_border_width(GTK_CONTAINER(area), 16);
 	gtk_box_set_spacing(GTK_BOX(area), 10);
-	GtkWidget *l = gtk_label_new("Questa rete chiede la password:"), *n = gtk_label_new(nome), *e = gtk_entry_new(), *mostra = gtk_check_button_new_with_label("Mostra la password");
-	GtkWidget *corta = gtk_label_new("La password del Wi-Fi è lunga da 8 a 63 caratteri, senza lettere accentate.");
+	GtkWidget *l = gtk_label_new(_("Questa rete chiede la password:")), *n = gtk_label_new(nome), *e = gtk_entry_new(), *mostra = gtk_check_button_new_with_label(_("Mostra la password"));
+	GtkWidget *corta = gtk_label_new(_("La password del Wi-Fi è lunga da 8 a 63 caratteri, senza lettere accentate."));
 	gtk_label_set_xalign(GTK_LABEL(l), 0);
 	gtk_label_set_xalign(GTK_LABEL(n), 0);
 	gtk_label_set_ellipsize(GTK_LABEL(n), PANGO_ELLIPSIZE_END);
@@ -676,7 +782,7 @@ static void iwd_sparito(GDBusConnection *c, const char *nome, gpointer dati) {
 }
 
 static GtkWidget *rete(void) {
-	GtkWidget *p = nuova_pagina("Rete", &griglia_rete);
+	GtkWidget *p = nuova_pagina(_("Rete"), &griglia_rete);
 	GtkWidget *scatola = g_object_get_data(G_OBJECT(p), "scatola");
 	indirizzi(griglia_rete);
 
@@ -692,9 +798,9 @@ static GtkWidget *rete(void) {
 	gtk_label_set_line_wrap(GTK_LABEL(wifi_avviso), TRUE);
 	gtk_label_set_max_width_chars(GTK_LABEL(wifi_avviso), 70);
 	gtk_widget_set_no_show_all(wifi_avviso, TRUE);
-	wifi_cerca = gtk_button_new_with_label("Cerca le reti");
-	wifi_scollega = gtk_button_new_with_label("Scollega");
-	wifi_accendi = gtk_button_new_with_label("Accendi il Wi-Fi");
+	wifi_cerca = gtk_button_new_with_label(_("Cerca le reti"));
+	wifi_scollega = gtk_button_new_with_label(_("Scollega"));
+	wifi_accendi = gtk_button_new_with_label(_("Accendi il Wi-Fi"));
 	g_signal_connect(wifi_cerca, "clicked", G_CALLBACK(cerca), NULL);
 	g_signal_connect(wifi_scollega, "clicked", G_CALLBACK(scollega), NULL);
 	g_signal_connect(wifi_accendi, "clicked", G_CALLBACK(accendi), NULL);
@@ -713,7 +819,7 @@ static GtkWidget *rete(void) {
 
 	bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, NULL, NULL);
 	if (!bus) {
-		gtk_label_set_text(GTK_LABEL(wifi_stato), "Il servizio del Wi-Fi (iwd) non risponde.");
+		gtk_label_set_text(GTK_LABEL(wifi_stato), _("Il servizio del Wi-Fi (iwd) non risponde."));
 		return p;
 	}
 	static const char xml[] = "<node><interface name='net.connman.iwd.Agent'>"
@@ -727,7 +833,7 @@ static GtkWidget *rete(void) {
 	g_dbus_node_info_unref(info);
 	g_dbus_connection_signal_subscribe(bus, IWD, NULL, NULL, NULL, NULL, G_DBUS_SIGNAL_FLAGS_NONE, segnale_iwd, NULL, NULL);
 	g_bus_watch_name_on_connection(bus, IWD, G_BUS_NAME_WATCHER_FLAGS_NONE, iwd_comparso, iwd_sparito, NULL, NULL);
-	gtk_label_set_text(GTK_LABEL(wifi_stato), "Cerco il servizio del Wi-Fi.");
+	gtk_label_set_text(GTK_LABEL(wifi_stato), _("Cerco il servizio del Wi-Fi."));
 	return p;
 }
 
@@ -736,9 +842,9 @@ static GtkWidget *rete(void) {
  * searxng (/usr/bin/searxng, che parte con la sessione solo se e' la scelta). senza scelta: searxng se e'
  * installato, se no quello del sistema (/etc/resurgo/ricerca) */
 static const struct { const char *id, *nome, *nota; } motori[] = {
-	{"searxng", "SearXNG su questo computer", "Gira qui e chiede a Mwmbl, Wikipedia e OpenStreetMap. Niente Google e niente Bing."},
-	{"mwmbl", "Mwmbl", "Open source e senza scopo di lucro, con un indice suo. Sulle cose vicino a te trova poco."},
-	{"duckduckgo", "DuckDuckGo (usa Bing)", "Trova bene anche in italiano, ma non è open source e i risultati li prende da Bing, di Microsoft."},
+	{"searxng", N_("SearXNG su questo computer"), N_("Gira qui e chiede a Mwmbl, Wikipedia e OpenStreetMap. Niente Google e niente Bing.")},
+	{"mwmbl", N_("Mwmbl"), N_("Open source e senza scopo di lucro, con un indice suo. Sulle cose vicino a te trova poco.")},
+	{"duckduckgo", N_("DuckDuckGo (usa Bing)"), N_("Trova bene anche in italiano, ma non è open source e i risultati li prende da Bing, di Microsoft.")},
 };
 
 static gboolean searxng_installato(void) { return g_file_test("/usr/bin/searxng", G_FILE_TEST_IS_EXECUTABLE); }
@@ -781,10 +887,10 @@ static GtkWidget *ricerca(void) {
 	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8), *gruppo = NULL;
 	gtk_widget_set_size_request(scatola, 480, -1);
 	gtk_widget_set_halign(scatola, GTK_ALIGN_START);
-	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Motore di ricerca"), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda(_("Motore di ricerca")), FALSE, FALSE, 0);
 	for (guint i = 0; i < G_N_ELEMENTS(motori); i++) {
 		if (!strcmp(motori[i].id, "searxng") && !searxng_installato()) continue;
-		GtkWidget *b = aspetto_scelta(gruppo, motori[i].nome, motori[i].nota, 0);
+		GtkWidget *b = aspetto_scelta(gruppo, _(motori[i].nome), _(motori[i].nota), 0);
 		/* la scelta di aspetto.h applica l'aspetto: qui serve solo scrivere il motore */
 		g_signal_handlers_disconnect_by_func(b, aspetto_cambiata, NULL);
 		if (!gruppo) gruppo = b;
@@ -797,27 +903,27 @@ static GtkWidget *ricerca(void) {
 }
 
 static GtkWidget *privacy(void) {
-	GtkWidget *g, *p = nuova_pagina("Privacy", &g);
+	GtkWidget *g, *p = nuova_pagina(_("Privacy"), &g);
 	// cosa usa adesso lo dice resurgo-dns: il cifrato, o quello della rete se la rete chiude il cifrato
 	char *conf = leggi("/etc/unbound/unbound.conf"), *stato = leggi("/run/resurgo-dns");
 	gboolean cifrato = conf && strstr(conf, "forward-tls-upstream: yes");
-	riga(g, "DNS", !cifrato ? "ricorsivo: Resurgo chiede ai server radice, in chiaro."
+	riga(g, "DNS", !cifrato ? _("ricorsivo: Resurgo chiede ai server radice, in chiaro.")
 		: stato && g_str_has_prefix(stato, "rete")
-		? "quello della rete, in chiaro: questa rete blocca il DNS cifrato. Ogni 5 minuti riprovo il cifrato."
-		: "cifrato, verso Quad9 (DNS su TLS)");
+		? _("quello della rete, in chiaro: questa rete blocca il DNS cifrato. Ogni 5 minuti riprovo il cifrato.")
+		: _("cifrato, verso Quad9 (DNS su TLS)"));
 	g_free(conf);
 	g_free(stato);
 	char *elenco = leggi("/usr/share/favilla/dns-blocco.conf");
 	if (elenco) {
 		int n = 0;
 		for (char *c = elenco; *c; c++) if (*c == '\n') n++;
-		char *t = g_strdup_printf("%d domini di pubblicità e tracciamento bloccati per tutto il sistema", n + 1);
-		riga(g, "Blocco", t);
+		char *t = g_strdup_printf(_("%d domini di pubblicità e tracciamento bloccati per tutto il sistema"), n + 1);
+		riga(g, _("Blocco"), t);
 		g_free(t); g_free(elenco);
 	} else {
-		riga(g, "Blocco", "nessun elenco installato");
+		riga(g, _("Blocco"), _("nessun elenco installato"));
 	}
-	riga(g, "Telemetria", "nessuna: Resurgo non manda niente a nessuno");
+	riga(g, _("Telemetria"), _("nessuna: Resurgo non manda niente a nessuno"));
 	GtkWidget *r = ricerca();
 	gtk_widget_set_margin_top(r, 12);
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), r, FALSE, FALSE, 0);
@@ -833,16 +939,16 @@ static GtkWidget *agg_stato, *agg_ultimo;
 static gboolean agg_mostra(gpointer dati) {
 	(void)dati;
 	char *t = leggi(AGG_STATO);
-	gtk_label_set_text(GTK_LABEL(agg_stato), t && *t ? t : "Non ho ancora cercato da quando il computer è acceso.");
+	gtk_label_set_text(GTK_LABEL(agg_stato), t && *t ? t : _("Non ho ancora cercato da quando il computer è acceso."));
 	g_free(t);
 	GStatBuf st;
 	if (g_stat(AGG_ULTIMO, &st) == 0) {
 		GDateTime *d = g_date_time_new_from_unix_local(st.st_mtime);
-		char *u = g_date_time_format(d, "%d/%m/%Y alle %H:%M");
+		char *u = g_date_time_format(d, _("%d/%m/%Y alle %H:%M"));
 		gtk_label_set_text(GTK_LABEL(agg_ultimo), u);
 		g_free(u); g_date_time_unref(d);
 	} else {
-		gtk_label_set_text(GTK_LABEL(agg_ultimo), "mai");
+		gtk_label_set_text(GTK_LABEL(agg_ultimo), _("mai"));
 	}
 	return G_SOURCE_CONTINUE;
 }
@@ -852,48 +958,48 @@ static void agg_cerca(GtkButton *b, gpointer dati) {
 	char *argv[] = {"doas", "-n", "/usr/sbin/resurgo-scarica-aggiornamento", "cerca", NULL};
 	if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
 		NULL, NULL, NULL, NULL))
-		gtk_label_set_text(GTK_LABEL(agg_stato), "Non riesco a far partire la ricerca.");
+		gtk_label_set_text(GTK_LABEL(agg_stato), _("Non riesco a far partire la ricerca."));
 	else
-		gtk_label_set_text(GTK_LABEL(agg_stato), "Cerco.");
+		gtk_label_set_text(GTK_LABEL(agg_stato), _("Cerco."));
 }
 
 static GtkWidget *aggiornamenti(void) {
-	GtkWidget *g, *p = nuova_pagina("Aggiornamenti", &g);
+	GtkWidget *g, *p = nuova_pagina(_("Aggiornamenti"), &g);
 	char *versione = leggi("/etc/resurgo-versione");
-	riga(g, "Versione", versione);
+	riga(g, _("Versione"), versione);
 	g_free(versione);
 	char *cmd = leggi("/proc/cmdline");
 	char *slot = cmd ? strstr(cmd, "resurgo.slot=") : NULL;
-	char *s = g_strdup_printf("sistema %c (l'altro tiene la versione precedente o la prossima)", slot ? slot[13] : '?');
-	riga(g, "In uso", s);
+	char *s = g_strdup_printf(_("sistema %c (l'altro tiene la versione precedente o la prossima)"), slot ? slot[13] : '?');
+	riga(g, _("In uso"), s);
 	g_free(s); g_free(cmd);
 	char *avviso = leggi("/var/lib/resurgo/avviso");
-	if (avviso) { riga(g, "Ultimo aggiornamento", avviso); g_free(avviso); }
+	if (avviso) { riga(g, _("Ultimo aggiornamento"), avviso); g_free(avviso); }
 	/* le due righe che cambiano: le etichette dei valori le tiene agg_mostra */
-	riga(g, "Da internet", "");
+	riga(g, _("Da internet"), "");
 	agg_stato = gtk_grid_get_child_at(GTK_GRID(g), 1, GPOINTER_TO_INT(g_object_get_data(G_OBJECT(g), "righe")) - 1);
-	riga(g, "Ultimo controllo", "");
+	riga(g, _("Ultimo controllo"), "");
 	agg_ultimo = gtk_grid_get_child_at(GTK_GRID(g), 1, GPOINTER_TO_INT(g_object_get_data(G_OBJECT(g), "righe")) - 1);
 	agg_mostra(NULL);
 	g_timeout_add_seconds(2, agg_mostra, NULL);
-	GtkWidget *cerca = gtk_button_new_with_label("Cerca aggiornamenti");
+	GtkWidget *cerca = gtk_button_new_with_label(_("Cerca aggiornamenti"));
 	gtk_widget_set_halign(cerca, GTK_ALIGN_START);
 	g_signal_connect(cerca, "clicked", G_CALLBACK(agg_cerca), NULL);
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), cerca, FALSE, FALSE, 0);
-	testo(p, "Una volta al giorno Resurgo cerca da solo la versione nuova e la scarica piano, senza rallentarti. "
+	testo(p, _("Una volta al giorno Resurgo cerca da solo la versione nuova e la scarica piano, senza rallentarti. "
 		"Gli aggiornamenti arrivano firmati e si installano nel sistema che non è in uso: la versione nuova parte "
-		"al prossimo riavvio. Se non parte, dopo tre tentativi torna da sola quella di prima.");
+		"al prossimo riavvio. Se non parte, dopo tre tentativi torna da sola quella di prima."));
 	return p;
 }
 
 static GtkWidget *schermo(void) {
-	GtkWidget *g, *p = nuova_pagina("Schermo", &g);
+	GtkWidget *g, *p = nuova_pagina(_("Schermo"), &g);
 	char *uscite = esegui("wlr-randr");
 	char **righe = uscite ? g_strsplit(uscite, "\n", -1) : NULL;
 	for (int k = 0; righe && righe[k]; k++) {
 		/* il nome dell'uscita e la modalita' in uso */
-		if (righe[k][0] && righe[k][0] != ' ') riga(g, "Uscita", righe[k]);
-		else if (strstr(righe[k], "current")) riga(g, "Risoluzione", g_strstrip(righe[k]));
+		if (righe[k][0] && righe[k][0] != ' ') riga(g, _("Uscita"), righe[k]);
+		else if (strstr(righe[k], "current")) riga(g, _("Risoluzione"), g_strstrip(righe[k]));
 	}
 	g_strfreev(righe);
 	g_free(uscite);
@@ -911,15 +1017,15 @@ static GtkWidget *schermo(void) {
 #define BT_SUONO " && { m=$(echo \"$1\" | tr : _); for i in 1 2 3 4 5; do s=$(pactl list short sinks | grep -o \"bluez_output\\.$m[^[:space:]]*\" | head -n 1); " \
 	"if [ -n \"$s\" ]; then pactl set-default-sink \"$s\"; break; fi; sleep 1; done; true; }"
 static const struct { const char *pulsante, *script, *frase, *errore; } bt_azioni[] = {
-	{"Accoppia", "bluetoothctl info \"$1\" >/dev/null || bluetoothctl --timeout 8 scan on >/dev/null; "
+	{N_("Accoppia"), "bluetoothctl info \"$1\" >/dev/null || bluetoothctl --timeout 8 scan on >/dev/null; "
 		"bluetoothctl --agent NoInputNoOutput pair \"$1\" && bluetoothctl trust \"$1\" && bluetoothctl connect \"$1\"" BT_SUONO,
-		"Mi accoppio e mi collego.", "L'accoppiamento non è riuscito. Metti il dispositivo in modo accoppiamento (di solito si tiene "
-		"premuto il tasto di accensione finché la luce lampeggia) e riprova."},
-	{"Collega", "bluetoothctl connect \"$1\"" BT_SUONO, "Mi collego.", "Non si collega: controlla che sia acceso e vicino."},
-	{"Scollega", "bluetoothctl disconnect \"$1\"", "Scollego.", "Non sono riuscito a scollegarlo."},
-	{"Dimentica", "bluetoothctl remove \"$1\"", "Lo dimentico.", "Non sono riuscito a dimenticarlo."},
-	{"Cerca dispositivi", "bluetoothctl --timeout 10 scan on", "Cerco i dispositivi vicini per 10 secondi.", NULL},
-	{"Accendi il Bluetooth", "bluetoothctl power on", "Accendo.", "Non si accende: forse è spento con un interruttore del computer o con un tasto Fn."},
+		N_("Mi accoppio e mi collego."), N_("L'accoppiamento non è riuscito. Metti il dispositivo in modo accoppiamento (di solito si tiene "
+		"premuto il tasto di accensione finché la luce lampeggia) e riprova.")},
+	{N_("Collega"), "bluetoothctl connect \"$1\"" BT_SUONO, N_("Mi collego."), N_("Non si collega: controlla che sia acceso e vicino.")},
+	{N_("Scollega"), "bluetoothctl disconnect \"$1\"", N_("Scollego."), N_("Non sono riuscito a scollegarlo.")},
+	{N_("Dimentica"), "bluetoothctl remove \"$1\"", N_("Lo dimentico."), N_("Non sono riuscito a dimenticarlo.")},
+	{N_("Cerca dispositivi"), "bluetoothctl --timeout 10 scan on", N_("Cerco i dispositivi vicini per 10 secondi."), NULL},
+	{N_("Accendi il Bluetooth"), "bluetoothctl power on", N_("Accendo."), N_("Non si accende: forse è spento con un interruttore del computer o con un tasto Fn.")},
 };
 enum { BT_ACCOPPIA, BT_COLLEGA, BT_SCOLLEGA, BT_DIMENTICA, BT_CERCA, BT_ACCENDI };
 static GtkWidget *bt_stato, *bt_avviso, *bt_elenco, *bt_cerca, *bt_accendi;
@@ -974,7 +1080,7 @@ static void bt_clic(GtkButton *b, gpointer azione) {
 }
 
 static void bt_pulsante(GtkWidget *riga, int azione, const char *mac) {
-	GtkWidget *b = gtk_button_new_with_label(bt_azioni[azione].pulsante);
+	GtkWidget *b = gtk_button_new_with_label(_(bt_azioni[azione].pulsante));
 	g_object_set_data_full(G_OBJECT(b), "mac", g_strdup(mac), g_free);
 	gtk_widget_set_valign(b, GTK_ALIGN_CENTER);
 	g_signal_connect(b, "clicked", G_CALLBACK(bt_clic), GINT_TO_POINTER(azione));
@@ -996,15 +1102,15 @@ static void bt_aggiorna(void) {
 	g_list_free(figli);
 	gboolean acceso = FALSE, servizio = FALSE;
 	if (!bt_adattatore()) {
-		gtk_label_set_text(GTK_LABEL(bt_stato), "Questo computer non ha il Bluetooth, o Resurgo non lo riconosce.");
+		gtk_label_set_text(GTK_LABEL(bt_stato), _("Questo computer non ha il Bluetooth, o Resurgo non lo riconosce."));
 	} else if (!(servizio = bt_servizio())) {
-		gtk_label_set_text(GTK_LABEL(bt_stato), "Il servizio del Bluetooth non risponde.");
+		gtk_label_set_text(GTK_LABEL(bt_stato), _("Il servizio del Bluetooth non risponde."));
 	} else {
 		char *mostra = esegui("bluetoothctl show");
 		acceso = mostra && strstr(mostra, "Powered: yes");
 		g_free(mostra);
-		gtk_label_set_text(GTK_LABEL(bt_stato), acceso ? "Il Bluetooth è acceso. Un dispositivo si accoppia una volta sola: "
-			"poi si ricollega da solo quando lo accendi." : "Il Bluetooth è spento.");
+		gtk_label_set_text(GTK_LABEL(bt_stato), acceso ? _("Il Bluetooth è acceso. Un dispositivo si accoppia una volta sola: "
+			"poi si ricollega da solo quando lo accendi.") : _("Il Bluetooth è spento."));
 	}
 	gtk_widget_set_visible(bt_accendi, servizio && !acceso);
 	gtk_widget_set_visible(bt_cerca, acceso);
@@ -1022,7 +1128,7 @@ static void bt_aggiorna(void) {
 			char *nome = senza_nome ? g_strdup(mac) : pulito(grezzo);
 			GtkWidget *r = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12), *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
 			gtk_container_set_border_width(GTK_CONTAINER(r), 6);
-			GtkWidget *ln = gtk_label_new(nome), *lc = gtk_label_new(posto == 0 ? "collegato" : posto == 1 ? "accoppiato" : "da accoppiare");
+			GtkWidget *ln = gtk_label_new(nome), *lc = gtk_label_new(posto == 0 ? _("collegato") : posto == 1 ? _("accoppiato") : _("da accoppiare"));
 			gtk_label_set_xalign(GTK_LABEL(ln), 0);
 			gtk_label_set_ellipsize(GTK_LABEL(ln), PANGO_ELLIPSIZE_END);
 			gtk_label_set_xalign(GTK_LABEL(lc), 0);
@@ -1045,8 +1151,8 @@ static void bt_aggiorna(void) {
 	}
 	gboolean righe = gtk_list_box_get_row_at_index(GTK_LIST_BOX(bt_elenco), 0) != NULL;
 	if (acceso && !righe && !bt_al_lavoro)
-		gtk_label_set_text(GTK_LABEL(bt_stato), "Il Bluetooth è acceso. Per aggiungere delle cuffie o un mouse: mettili in modo "
-			"accoppiamento e premi Cerca dispositivi.");
+		gtk_label_set_text(GTK_LABEL(bt_stato), _("Il Bluetooth è acceso. Per aggiungere delle cuffie o un mouse: mettili in modo "
+			"accoppiamento e premi Cerca dispositivi."));
 	gtk_widget_set_visible(bt_elenco, righe);
 	/* mentre bluetoothctl lavora niente altri clic */
 	for (GtkWidget **w = (GtkWidget *[]){bt_elenco, bt_cerca, bt_accendi, NULL}; *w; w++) gtk_widget_set_sensitive(*w, !bt_al_lavoro);
@@ -1064,7 +1170,7 @@ static void bt_finito(GObject *o, GAsyncResult *r, gpointer errore) {
 	g_object_unref(o);
 	bt_al_lavoro = FALSE;
 	if (bt_giro) { g_source_remove(bt_giro); bt_giro = 0; }
-	gtk_label_set_text(GTK_LABEL(bt_avviso), !ok && errore ? errore : "");
+	gtk_label_set_text(GTK_LABEL(bt_avviso), !ok && errore ? _(errore) : "");
 	gtk_widget_set_visible(bt_avviso, !ok && errore);
 	bt_aggiorna();
 }
@@ -1075,7 +1181,7 @@ static void bt_esegui(int azione, const char *mac) {
 	GSubprocess *p = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
 	if (!p) return;
 	bt_al_lavoro = TRUE;
-	gtk_label_set_text(GTK_LABEL(bt_avviso), bt_azioni[azione].frase);
+	gtk_label_set_text(GTK_LABEL(bt_avviso), _(bt_azioni[azione].frase));
 	gtk_widget_show(bt_avviso);
 	g_subprocess_wait_check_async(p, NULL, bt_finito, (gpointer)bt_azioni[azione].errore);
 	if (azione == BT_CERCA) bt_giro = g_timeout_add_seconds(3, bt_rifai, NULL);
@@ -1083,7 +1189,7 @@ static void bt_esegui(int azione, const char *mac) {
 }
 
 static GtkWidget *bluetooth(void) {
-	GtkWidget *g, *p = nuova_pagina("Bluetooth", &g);
+	GtkWidget *g, *p = nuova_pagina(_("Bluetooth"), &g);
 	GtkWidget *scatola = g_object_get_data(G_OBJECT(p), "scatola");
 	bt_stato = gtk_label_new("");
 	gtk_label_set_xalign(GTK_LABEL(bt_stato), 0);
@@ -1093,8 +1199,8 @@ static GtkWidget *bluetooth(void) {
 	gtk_label_set_xalign(GTK_LABEL(bt_avviso), 0);
 	gtk_label_set_line_wrap(GTK_LABEL(bt_avviso), TRUE);
 	gtk_label_set_max_width_chars(GTK_LABEL(bt_avviso), 70);
-	bt_cerca = gtk_button_new_with_label(bt_azioni[BT_CERCA].pulsante);
-	bt_accendi = gtk_button_new_with_label(bt_azioni[BT_ACCENDI].pulsante);
+	bt_cerca = gtk_button_new_with_label(_(bt_azioni[BT_CERCA].pulsante));
+	bt_accendi = gtk_button_new_with_label(_(bt_azioni[BT_ACCENDI].pulsante));
 	g_signal_connect(bt_cerca, "clicked", G_CALLBACK(bt_clic), GINT_TO_POINTER(BT_CERCA));
 	g_signal_connect(bt_accendi, "clicked", G_CALLBACK(bt_clic), GINT_TO_POINTER(BT_ACCENDI));
 	GtkWidget *pulsanti = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -1120,8 +1226,8 @@ static gboolean condividi_cambia(GtkSwitch *s, gboolean acceso, gpointer dati);
 static void condividi_mostra(GtkSwitch *s) {
 	char *ip = leggi("/run/resurgo-condividi/indirizzo");
 	char *errore = leggi("/run/resurgo-condividi.errore");
-	char *t = ip ? g_strdup_printf("Acceso. Gli altri computer prendono Resurgo da questo (%s).", ip)
-		: errore ? g_strdup_printf("Non è partito. %s", errore) : g_strdup("Spento.");
+	char *t = ip ? g_strdup_printf(_("Acceso. Gli altri computer prendono Resurgo da questo (%s)."), ip)
+		: errore ? g_strdup_printf(_("Non è partito. %s"), errore) : g_strdup(_("Spento."));
 	gtk_label_set_text(GTK_LABEL(condividi_stato), t);
 	g_signal_handlers_block_by_func(s, condividi_cambia, NULL);
 	gtk_switch_set_active(s, ip != NULL);
@@ -1131,7 +1237,7 @@ static void condividi_mostra(GtkSwitch *s) {
 }
 
 static gboolean condividi_cambia(GtkSwitch *s, gboolean acceso, gpointer dati) {
-	gtk_label_set_text(GTK_LABEL(condividi_stato), acceso ? "Accendo." : "Spengo.");
+	gtk_label_set_text(GTK_LABEL(condividi_stato), acceso ? _("Accendo.") : _("Spengo."));
 	while (gtk_events_pending()) gtk_main_iteration();
 	char *argv[] = {"doas", "-n", "/sbin/rc-service", "resurgo-condividi", acceso ? "start" : "stop", NULL};
 	g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
@@ -1141,8 +1247,8 @@ static gboolean condividi_cambia(GtkSwitch *s, gboolean acceso, gpointer dati) {
 }
 
 static GtkWidget *condividi(void) {
-	GtkWidget *g, *p = nuova_pagina("Installa su altri computer", &g);
-	GtkWidget *voce = gtk_label_new("Installa Resurgo su altri computer di questa rete");
+	GtkWidget *g, *p = nuova_pagina(_("Installa su altri computer"), &g);
+	GtkWidget *voce = gtk_label_new(_("Installa Resurgo su altri computer di questa rete"));
 	gtk_label_set_xalign(GTK_LABEL(voce), 0);
 	gtk_widget_set_hexpand(voce, TRUE);
 	GtkWidget *interruttore = gtk_switch_new();
@@ -1156,10 +1262,10 @@ static GtkWidget *condividi(void) {
 	gtk_grid_attach(GTK_GRID(g), condividi_stato, 0, 1, 2, 1);
 	condividi_mostra(GTK_SWITCH(interruttore));
 	g_signal_connect(interruttore, "state-set", G_CALLBACK(condividi_cambia), NULL);
-	testo(p, "Sull'altro computer: collegalo con il cavo alla stessa rete di questo, accendilo e scegli "
-		"l'avvio dalla rete. Di solito si preme F12 appena si accende, oppure c'è una voce nel BIOS.");
-	testo(p, "Resurgo parte sull'altro computer e apre l'installazione. "
-		"Lascia acceso questo computer finché l'installazione non è finita.");
+	testo(p, _("Sull'altro computer: collegalo con il cavo alla stessa rete di questo, accendilo e scegli "
+		"l'avvio dalla rete. Di solito si preme F12 appena si accende, oppure c'è una voce nel BIOS."));
+	testo(p, _("Resurgo parte sull'altro computer e apre l'installazione. "
+		"Lascia acceso questo computer finché l'installazione non è finita."));
 	return p;
 }
 
@@ -1208,13 +1314,13 @@ static void prog_esegui(const char *comando, const char *id) {
 	const char *argv[] = {"doas", "-n", PROGRAMMI, comando, id, NULL};
 	GSubprocess *p = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
 	if (!p) {
-		gtk_label_set_text(GTK_LABEL(prog_esito), "Non riesco a far partire l'installazione.");
+		gtk_label_set_text(GTK_LABEL(prog_esito), _("Non riesco a far partire l'installazione."));
 		gtk_widget_show(prog_esito);
 		return;
 	}
 	prog_al_lavoro = TRUE;
 	gtk_widget_hide(prog_esito);
-	gtk_label_set_text(GTK_LABEL(prog_passo), "Comincio");
+	gtk_label_set_text(GTK_LABEL(prog_passo), _("Comincio"));
 	gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(prog_barra), 0);
 	gtk_widget_show(prog_passo);
 	gtk_widget_show(prog_barra);
@@ -1230,9 +1336,9 @@ static void prog_clic(GtkButton *b, gpointer dati) {
 	/* un programma per computer piu' potenti: prima lo si dice */
 	if (g_object_get_data(G_OBJECT(b), "pesante")) {
 		GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(finestra), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
-			"Su questo computer %s può essere lento.", (char *)g_object_get_data(G_OBJECT(b), "nome"));
-		gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "Lo puoi installare lo stesso, e toglierlo se non ti va.");
-		gtk_dialog_add_buttons(GTK_DIALOG(d), "Annulla", GTK_RESPONSE_CANCEL, "Installa lo stesso", GTK_RESPONSE_OK, NULL);
+			_("Su questo computer %s può essere lento."), (char *)g_object_get_data(G_OBJECT(b), "nome"));
+		gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), _("Lo puoi installare lo stesso, e toglierlo se non ti va."));
+		gtk_dialog_add_buttons(GTK_DIALOG(d), _("Annulla"), GTK_RESPONSE_CANCEL, _("Installa lo stesso"), GTK_RESPONSE_OK, NULL);
 		int r = gtk_dialog_run(GTK_DIALOG(d));
 		gtk_widget_destroy(d);
 		if (r != GTK_RESPONSE_OK) return;
@@ -1256,13 +1362,13 @@ static void password_mostra(GtkSwitch *s) {
 	char *dove = esegui("resurgo-password");
 	gboolean keepassxc = dove && !strcmp(dove, "keepassxc");
 	gtk_label_set_text(GTK_LABEL(password_nota), keepassxc
-		? "Favilla Browser salva le password nel file di KeePassXC, che è cifrato. Quando KeePassXC è chiuso o bloccato, Favilla "
+		? _("Favilla Browser salva le password nel file di KeePassXC, che è cifrato. Quando KeePassXC è chiuso o bloccato, Favilla "
 		  "te lo dice. Se non hai ancora un file, KeePassXC te lo fa creare alla prima password. Se ce l'hai già, nelle "
 		  "impostazioni del database, alla voce Secret Service, scegli il gruppo dove metterle. Se KeePassXC era aperto, "
 		  "chiudilo e riaprilo.\n\nLe password salvate prima restano nel portachiavi di Resurgo, non passano in KeePassXC: "
-		  "Favilla ti chiederà di salvarle di nuovo quando entri nei siti."
-		: "Ora Favilla Browser salva le password nel portachiavi di Resurgo. Non ha una sua password, perché si entra senza: "
-		  "chi ha in mano questo computer le può leggere. In KeePassXC stanno in un file cifrato.");
+		  "Favilla ti chiederà di salvarle di nuovo quando entri nei siti.")
+		: _("Ora Favilla Browser salva le password nel portachiavi di Resurgo. Non ha una sua password, perché si entra senza: "
+		  "chi ha in mano questo computer le può leggere. In KeePassXC stanno in un file cifrato."));
 	g_signal_handlers_block_matched(s, G_SIGNAL_MATCH_DATA, 0, 0, NULL, NULL, password_nota);
 	gtk_switch_set_active(s, keepassxc);
 	gtk_switch_set_state(s, keepassxc);
@@ -1286,7 +1392,7 @@ static void password_sezione(GtkWidget *testi) {
 	GtkWidget *interruttore = gtk_switch_new();
 	gtk_widget_set_valign(interruttore, GTK_ALIGN_CENTER);
 	gtk_box_pack_start(GTK_BOX(r), interruttore, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(r), prog_etichetta("Le password di Favilla Browser in KeePassXC", NULL), TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(r), prog_etichetta(_("Le password di Favilla Browser in KeePassXC"), NULL), TRUE, TRUE, 0);
 	gtk_box_pack_start(GTK_BOX(testi), r, FALSE, FALSE, 0);
 	password_nota = prog_etichetta("", "nota");
 	gtk_box_pack_start(GTK_BOX(testi), password_nota, FALSE, FALSE, 0);
@@ -1306,31 +1412,33 @@ static void programmi_riempi(void) {
 	GString *consigliati = g_string_new("");
 	int da_consigliare = 0;
 	const char *stato = "";
+	gboolean da_rifare = FALSE;
 	for (int k = 0; righe[k]; k++) {
 		char **c = g_strsplit(righe[k], "\t", -1);
 		if (g_strv_length(c) >= 2 && !strcmp(c[0], "STATO")) {
-			stato = !strcmp(c[1], "vivo") ? "Resurgo non è installato su questo computer: i programmi che aggiungi spariscono quando lo spegni."
-				: !strcmp(c[1], "da-rifare") ? "Dopo l'aggiornamento di Resurgo i programmi in più vanno rimessi. Lo faccio da solo appena c'è la rete."
+			da_rifare = !strcmp(c[1], "da-rifare");
+			stato = !strcmp(c[1], "vivo") ? _("Resurgo non è installato su questo computer: i programmi che aggiungi spariscono quando lo spegni.")
+				: !strcmp(c[1], "da-rifare") ? _("Dopo l'aggiornamento di Resurgo i programmi in più vanno rimessi. Lo faccio da solo appena c'è la rete.")
 				: "";
 		}
 		/* PROGRAMMA id nome descrizione MB installato adatto consigliato */
 		if (g_strv_length(c) == 8 && !strcmp(c[0], "PROGRAMMA")) {
 			gboolean installato = !strcmp(c[5], "si"), adatto = !strcmp(c[6], "si");
 			if (!strcmp(c[7], "si") && !installato) {
-				g_string_append_printf(consigliati, "%s%s", consigliati->len ? " e " : "", c[2]);
+				g_string_append_printf(consigliati, "%s%s", consigliati->len ? _(" e ") : "", _(c[2]));
 				da_consigliare++;
 			}
 			GtkWidget *r = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
 			gtk_container_set_border_width(GTK_CONTAINER(r), 6);
 			GtkWidget *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-			char *misura = g_strdup_printf("%s Circa %s MB%s", c[3], c[4], installato ? ", installato." : ".");
-			gtk_box_pack_start(GTK_BOX(testi), prog_etichetta(c[2], NULL), FALSE, FALSE, 0);
+			char *misura = g_strdup_printf(installato ? _("%s Circa %s MB, installato.") : _("%s Circa %s MB."), _(c[3]), c[4]);
+			gtk_box_pack_start(GTK_BOX(testi), prog_etichetta(_(c[2]), NULL), FALSE, FALSE, 0);
 			gtk_box_pack_start(GTK_BOX(testi), prog_etichetta(misura, "nota"), FALSE, FALSE, 0);
 			g_free(misura);
 			if (installato && !strcmp(c[1], "keepassxc")) password_sezione(testi);
-			GtkWidget *b = gtk_button_new_with_label(installato ? "Togli" : "Installa");
+			GtkWidget *b = gtk_button_new_with_label(installato ? _("Togli") : _("Installa"));
 			g_object_set_data_full(G_OBJECT(b), "id", g_strdup(c[1]), g_free);
-			g_object_set_data_full(G_OBJECT(b), "nome", g_strdup(c[2]), g_free);
+			g_object_set_data_full(G_OBJECT(b), "nome", g_strdup(_(c[2])), g_free);
 			g_object_set_data(G_OBJECT(b), "cosa", installato ? "togli" : "installa");
 			if (!installato && !adatto) g_object_set_data(G_OBJECT(b), "pesante", GINT_TO_POINTER(1));
 			if (!installato && prog_chiesto && !strcmp(c[1], prog_chiesto)) prog_da_premere = b;
@@ -1345,7 +1453,7 @@ static void programmi_riempi(void) {
 	gtk_label_set_text(GTK_LABEL(prog_stato), stato);
 	gtk_widget_set_visible(prog_stato, *stato);
 	if (da_consigliare) {
-		char *t = g_strdup_printf("Installa quelli consigliati: %s", consigliati->str);
+		char *t = g_strdup_printf(_("Installa quelli consigliati: %s"), consigliati->str);
 		GtkWidget *b = gtk_button_new_with_label(t);
 		g_free(t);
 		g_object_set_data(G_OBJECT(b), "cosa", "consigliati");
@@ -1353,8 +1461,8 @@ static void programmi_riempi(void) {
 		gtk_widget_set_halign(b, GTK_ALIGN_START);
 		gtk_box_pack_start(GTK_BOX(prog_righe), b, FALSE, FALSE, 0);
 	}
-	if (strstr(stato, "aggiornamento")) {
-		GtkWidget *b = gtk_button_new_with_label("Rimettili adesso");
+	if (da_rifare) {
+		GtkWidget *b = gtk_button_new_with_label(_("Rimettili adesso"));
 		g_object_set_data(G_OBJECT(b), "cosa", "ripara");
 		g_signal_connect(b, "clicked", G_CALLBACK(prog_clic), NULL);
 		gtk_widget_set_halign(b, GTK_ALIGN_START);
@@ -1364,13 +1472,13 @@ static void programmi_riempi(void) {
 		gtk_list_box_set_selection_mode(GTK_LIST_BOX(*l), GTK_SELECTION_NONE);
 		if (!gtk_list_box_get_row_at_index(GTK_LIST_BOX(*l), 0)) { gtk_widget_destroy(*l); continue; }
 		if (*l == pesanti) {
-			GtkWidget *t = prog_etichetta("Per computer più potenti", "sottotitolo");
+			GtkWidget *t = prog_etichetta(_("Per computer più potenti"), "sottotitolo");
 			gtk_widget_set_margin_top(t, 12);
 			gtk_box_pack_start(GTK_BOX(prog_righe), t, FALSE, FALSE, 0);
 		}
 		gtk_box_pack_start(GTK_BOX(prog_righe), *l, FALSE, FALSE, 0);
 	}
-	if (!uscita) gtk_box_pack_start(GTK_BOX(prog_righe), prog_etichetta("Non riesco a leggere l'elenco dei programmi.", "pericolo"), FALSE, FALSE, 0);
+	if (!uscita) gtk_box_pack_start(GTK_BOX(prog_righe), prog_etichetta(_("Non riesco a leggere l'elenco dei programmi."), "pericolo"), FALSE, FALSE, 0);
 	g_string_free(consigliati, TRUE);
 	g_strfreev(righe);
 	g_free(uscita);
@@ -1378,9 +1486,9 @@ static void programmi_riempi(void) {
 }
 
 static GtkWidget *programmi(void) {
-	GtkWidget *g, *p = nuova_pagina("Programmi", &g);
+	GtkWidget *g, *p = nuova_pagina(_("Programmi"), &g);
 	GtkWidget *scatola = g_object_get_data(G_OBJECT(p), "scatola");
-	testo(p, "Programmi in più, da scaricare. Arrivano da Alpine Linux, firmati, e finiscono nel menu.");
+	testo(p, _("Programmi in più, da scaricare. Arrivano da Alpine Linux, firmati, e finiscono nel menu."));
 	prog_stato = prog_etichetta("", NULL);
 	prog_passo = prog_etichetta("", NULL);
 	prog_barra = gtk_progress_bar_new();
@@ -1433,8 +1541,8 @@ static GtkWidget *st_riga(GtkWidget *elenco, const char *nome, const char *nota,
 static void st_prova_fatta(GObject *o, GAsyncResult *r, gpointer nome) {
 	gboolean ok = g_subprocess_wait_check_finish(G_SUBPROCESS(o), r, NULL);
 	g_object_unref(o);
-	char *t = ok ? g_strdup_printf("Ho mandato la pagina di prova a %s.", (char *)nome)
-		: g_strdup_printf("La pagina di prova per %s non è partita.", (char *)nome);
+	char *t = ok ? g_strdup_printf(_("Ho mandato la pagina di prova a %s."), (char *)nome)
+		: g_strdup_printf(_("La pagina di prova per %s non è partita."), (char *)nome);
 	st_dici(t);
 	g_free(t); g_free(nome);
 }
@@ -1444,7 +1552,7 @@ static void st_prova(GtkButton *b, gpointer dati) {
 	const char *coda = g_object_get_data(G_OBJECT(b), "coda");
 	const char *argv[] = {"lp", "-d", coda, "/usr/share/cups/data/testprint", NULL};
 	GSubprocess *p = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
-	if (!p) { st_dici("La pagina di prova non è partita."); return; }
+	if (!p) { st_dici(_("La pagina di prova non è partita.")); return; }
 	g_subprocess_wait_check_async(p, NULL, st_prova_fatta, g_strdup(g_object_get_data(G_OBJECT(b), "nome")));
 }
 
@@ -1457,9 +1565,9 @@ static void st_aggiorna(void) {
 	gtk_widget_set_visible(st_installa, !installato);
 	gtk_widget_set_visible(st_cerca, installato);
 	if (!installato) {
-		gtk_label_set_text(GTK_LABEL(st_stato), "Per stampare serve il programma Stampanti, circa 85 MB da scaricare. "
+		gtk_label_set_text(GTK_LABEL(st_stato), _("Per stampare serve il programma Stampanti, circa 85 MB da scaricare. "
 			"Le stampanti in rete di questi anni vanno senza driver; per quelle più vecchie, di solito con il cavo USB, "
-			"c'è anche Driver per stampanti vecchie, nella pagina Programmi.");
+			"c'è anche Driver per stampanti vecchie, nella pagina Programmi."));
 		gtk_widget_hide(st_aggiunte);
 		gtk_widget_hide(st_trovate);
 		return;
@@ -1470,17 +1578,17 @@ static void st_aggiorna(void) {
 		char *due = strstr(*r, ": ");
 		if (!g_str_has_prefix(*r, "device for ") || !due) continue;
 		char *coda = g_strndup(*r + 11, due - (*r + 11)), *nome = g_strdelimit(g_strdup(coda), "_", ' ');
-		GtkWidget *b = gtk_button_new_with_label("Stampa una pagina di prova");
+		GtkWidget *b = gtk_button_new_with_label(_("Stampa una pagina di prova"));
 		g_object_set_data_full(G_OBJECT(b), "coda", coda, g_free);
 		g_object_set_data_full(G_OBJECT(b), "nome", nome, g_free);
 		g_signal_connect(b, "clicked", G_CALLBACK(st_prova), NULL);
 		st_riga(st_aggiunte, nome, g_str_has_prefix(due + 2, "usb:") || g_str_has_prefix(due + 2, "hp:/usb") ?
-			"con il cavo USB" : "in rete", b);
+			_("con il cavo USB") : _("in rete"), b);
 	}
 	gboolean ce = gtk_list_box_get_row_at_index(GTK_LIST_BOX(st_aggiunte), 0) != NULL;
-	gtk_label_set_text(GTK_LABEL(st_stato), ce ? "Le stampanti di questo computer. Si vedono anche quando stampi da "
-		"Favilla e dagli altri programmi." : "Non hai ancora aggiunto una stampante. Accendila, collegala alla stessa rete "
-		"di questo computer o con il cavo USB, poi premi Cerca stampanti.");
+	gtk_label_set_text(GTK_LABEL(st_stato), ce ? _("Le stampanti di questo computer. Si vedono anche quando stampi da "
+		"Favilla e dagli altri programmi.") : _("Non hai ancora aggiunto una stampante. Accendila, collegala alla stessa rete "
+		"di questo computer o con il cavo USB, poi premi Cerca stampanti."));
 	gtk_widget_set_visible(st_aggiunte, ce);
 	g_strfreev(righe);
 	g_free(uscita);
@@ -1510,7 +1618,7 @@ static void st_aggiunta(GObject *o, GAsyncResult *r, gpointer riga) {
 	st_lavoro(FALSE);
 	char **righe = g_strsplit(uscita ? uscita : "", "\n", -1);
 	const char *ok = st_esito(righe, "FATTO "), *no = st_esito(righe, "ERRORE ");
-	st_dici(ok ? ok : no ? no : "Non sono riuscito ad aggiungerla.");
+	st_dici(ok ? ok : no ? no : _("Non sono riuscito ad aggiungerla."));
 	/* aggiunta: passa dall'elenco delle trovate a quello di sopra */
 	if (ok) gtk_widget_destroy(gtk_widget_get_parent(riga));
 	gtk_widget_set_visible(st_trovate, gtk_list_box_get_row_at_index(GTK_LIST_BOX(st_trovate), 0) != NULL);
@@ -1522,7 +1630,7 @@ static void st_aggiunta(GObject *o, GAsyncResult *r, gpointer riga) {
 static void st_aggiungi(GtkButton *b, gpointer riga) {
 	if (st_al_lavoro) return;
 	char *uri = g_strconcat(g_object_get_data(G_OBJECT(b), "uri"), "\n", NULL);
-	if (st_esegui("aggiungi", uri, st_aggiunta, riga)) st_dici("La aggiungo.");
+	if (st_esegui("aggiungi", uri, st_aggiunta, riga)) st_dici(_("La aggiungo."));
 	g_free(uri);
 }
 
@@ -1537,11 +1645,11 @@ static void st_trovato(GObject *o, GAsyncResult *r, gpointer dati) {
 		/* TROVATA indirizzo nome */
 		char **c = g_strsplit(*l, "\t", 3);
 		if (g_strv_length(c) == 3 && !strcmp(c[0], "TROVATA")) {
-			GtkWidget *b = gtk_button_new_with_label("Aggiungi");
+			GtkWidget *b = gtk_button_new_with_label(_("Aggiungi"));
 			g_object_set_data_full(G_OBJECT(b), "uri", g_strdup(c[1]), g_free);
 			char *nome = pulito(c[2]);
 			GtkWidget *riga = st_riga(st_trovate, nome, g_str_has_prefix(c[1], "usb:") || g_str_has_prefix(c[1], "hp:/usb")
-				? "con il cavo USB" : "in rete", b);
+				? _("con il cavo USB") : _("in rete"), b);
 			g_signal_connect(b, "clicked", G_CALLBACK(st_aggiungi), riga);
 			g_free(nome);
 		}
@@ -1549,8 +1657,8 @@ static void st_trovato(GObject *o, GAsyncResult *r, gpointer dati) {
 	}
 	gboolean ce = gtk_list_box_get_row_at_index(GTK_LIST_BOX(st_trovate), 0) != NULL;
 	const char *no = st_esito(righe, "ERRORE ");
-	st_dici(no ? no : ce ? NULL : "Non ho trovato stampanti da aggiungere. Controlla che sia accesa e collegata alla stessa "
-		"rete di questo computer, o con il cavo USB, poi riprova.");
+	st_dici(no ? no : ce ? NULL : _("Non ho trovato stampanti da aggiungere. Controlla che sia accesa e collegata alla stessa "
+		"rete di questo computer, o con il cavo USB, poi riprova."));
 	gtk_widget_set_visible(st_trovate, ce);
 	st_aggiorna();
 	g_strfreev(righe);
@@ -1563,9 +1671,9 @@ static void st_trova(void) {
 	for (GList *f = figli; f; f = f->next) gtk_widget_destroy(f->data);
 	g_list_free(figli);
 	gtk_widget_hide(st_trovate);
-	if (!st_esegui("trova", NULL, st_trovato, NULL)) { st_dici("Non riesco a cercare le stampanti."); return; }
+	if (!st_esegui("trova", NULL, st_trovato, NULL)) { st_dici(_("Non riesco a cercare le stampanti.")); return; }
 	st_cercato = TRUE;
-	st_dici("Cerco le stampanti, ci vogliono una decina di secondi.");
+	st_dici(_("Cerco le stampanti, ci vogliono una decina di secondi."));
 }
 
 /* si installa dalla pagina Programmi, che mostra l'avanzamento */
@@ -1584,12 +1692,12 @@ static void st_chiudi(void) {
 }
 
 static GtkWidget *stampanti(void) {
-	GtkWidget *g, *p = nuova_pagina("Stampanti", &g);
+	GtkWidget *g, *p = nuova_pagina(_("Stampanti"), &g);
 	GtkWidget *scatola = g_object_get_data(G_OBJECT(p), "scatola");
 	st_stato = prog_etichetta("", NULL);
 	st_avviso = prog_etichetta("", NULL);
-	st_installa = gtk_button_new_with_label("Installa Stampanti");
-	st_cerca = gtk_button_new_with_label("Cerca stampanti");
+	st_installa = gtk_button_new_with_label(_("Installa Stampanti"));
+	st_cerca = gtk_button_new_with_label(_("Cerca stampanti"));
 	g_signal_connect(st_installa, "clicked", G_CALLBACK(st_installa_clic), NULL);
 	g_signal_connect_swapped(st_cerca, "clicked", G_CALLBACK(st_trova), NULL);
 	GtkWidget *pulsanti = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -1609,18 +1717,19 @@ static GtkWidget *stampanti(void) {
 }
 
 static GtkWidget *informazioni(void) {
-	GtkWidget *g, *p = nuova_pagina("Informazioni", &g);
-	testo(p, "Resurgo è un sistema operativo libero per far tornare utilizzabili i computer vecchi. "
-		"Il codice è GPL-3.0, logo e documentazione CC BY-SA 4.0.");
-	riga(g, "Progetto", "github.com/wakephul/resurgo");
+	GtkWidget *g, *p = nuova_pagina(_("Informazioni"), &g);
+	testo(p, _("Resurgo è un sistema operativo libero per far tornare utilizzabili i computer vecchi. "
+		"Il codice è GPL-3.0, logo e documentazione CC BY-SA 4.0."));
+	riga(g, _("Progetto"), "github.com/wakephul/resurgo");
 	return p;
 }
 
 int main(int argc, char **argv) {
+	lingua_inizia();
 	gtk_init(&argc, &argv);
 	if (argc > 2 && !strcmp(argv[1], "programmi")) prog_chiesto = argv[2];
 	finestra = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_window_set_title(GTK_WINDOW(finestra), "Impostazioni");
+	gtk_window_set_title(GTK_WINDOW(finestra), _("Impostazioni"));
 	/* entra in uno schermo da 1024x600 con il pannello */
 	gtk_window_set_default_size(GTK_WINDOW(finestra), 820, 500);
 	g_signal_connect(finestra, "destroy", G_CALLBACK(st_chiudi), NULL);
@@ -1628,17 +1737,18 @@ int main(int argc, char **argv) {
 
 	GtkWidget *pile = gtk_stack_new();
 	gtk_stack_set_transition_type(GTK_STACK(pile), GTK_STACK_TRANSITION_TYPE_NONE);
-	gtk_stack_add_titled(GTK_STACK(pile), computer(), "computer", "Questo computer");
-	gtk_stack_add_titled(GTK_STACK(pile), aspetto(), "aspetto", "Aspetto");
-	gtk_stack_add_titled(GTK_STACK(pile), rete(), "rete", "Rete");
-	gtk_stack_add_titled(GTK_STACK(pile), bluetooth(), "bluetooth", "Bluetooth");
-	gtk_stack_add_titled(GTK_STACK(pile), stampanti(), "stampanti", "Stampanti");
-	gtk_stack_add_titled(GTK_STACK(pile), privacy(), "privacy", "Privacy");
-	gtk_stack_add_titled(GTK_STACK(pile), programmi(), "programmi", "Programmi");
-	gtk_stack_add_titled(GTK_STACK(pile), aggiornamenti(), "aggiornamenti", "Aggiornamenti");
-	gtk_stack_add_titled(GTK_STACK(pile), schermo(), "schermo", "Schermo");
-	gtk_stack_add_titled(GTK_STACK(pile), condividi(), "condividi", "Altri computer");
-	gtk_stack_add_titled(GTK_STACK(pile), informazioni(), "informazioni", "Informazioni");
+	gtk_stack_add_titled(GTK_STACK(pile), computer(), "computer", _("Questo computer"));
+	gtk_stack_add_titled(GTK_STACK(pile), aspetto(), "aspetto", _("Aspetto"));
+	gtk_stack_add_titled(GTK_STACK(pile), rete(), "rete", _("Rete"));
+	gtk_stack_add_titled(GTK_STACK(pile), bluetooth(), "bluetooth", _("Bluetooth"));
+	gtk_stack_add_titled(GTK_STACK(pile), stampanti(), "stampanti", _("Stampanti"));
+	gtk_stack_add_titled(GTK_STACK(pile), privacy(), "privacy", _("Privacy"));
+	gtk_stack_add_titled(GTK_STACK(pile), programmi(), "programmi", _("Programmi"));
+	gtk_stack_add_titled(GTK_STACK(pile), aggiornamenti(), "aggiornamenti", _("Aggiornamenti"));
+	gtk_stack_add_titled(GTK_STACK(pile), schermo(), "schermo", _("Schermo"));
+	if (portatile()) gtk_stack_add_titled(GTK_STACK(pile), energia(), "energia", _("Batteria e coperchio"));
+	gtk_stack_add_titled(GTK_STACK(pile), condividi(), "condividi", _("Altri computer"));
+	gtk_stack_add_titled(GTK_STACK(pile), informazioni(), "informazioni", _("Informazioni"));
 	GtkWidget *lato = gtk_stack_sidebar_new();
 	gtk_stack_sidebar_set_stack(GTK_STACK_SIDEBAR(lato), GTK_STACK(pile));
 	gtk_widget_set_size_request(lato, 180, -1);

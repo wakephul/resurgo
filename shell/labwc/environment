@@ -1,6 +1,5 @@
-XKB_DEFAULT_LAYOUT=it
-# i programmi non nostri (gtk, pcmanfm, webkit) in italiano
-LANG=it_IT.UTF-8
+# la lingua (LANG) e la tastiera (XKB_DEFAULT_LAYOUT) arrivano da /etc/profile.d/resurgo.sh, con la scelta della
+# persona: qui vincerebbero su quella
 # su wayland gtk 3 prende il tema da gsettings (che dice adwaita) invece che da settings.ini: qui vince il nostro
 GTK_THEME=Resurgo
 # le scelte di gsettings in un file (~/.config/glib-2.0/settings/keyfile): non c'e' dconf. gtk lo guarda e cambia

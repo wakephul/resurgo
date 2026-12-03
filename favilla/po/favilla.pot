@@ -1,0 +1,282 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the favilla package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: favilla\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-03 14:54+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: favilla/favilla.c:330
+msgid "Collegamento protetto"
+msgstr ""
+
+#: favilla/favilla.c:330
+msgid "Collegamento non protetto"
+msgstr ""
+
+#: favilla/favilla.c:397 favilla/favilla.c:1550 favilla/favilla.c:1926
+msgid "Nuova scheda"
+msgstr ""
+
+#: favilla/favilla.c:410
+msgid "Non c'è connessione"
+msgstr ""
+
+#: favilla/favilla.c:411
+msgid "Collegamento non sicuro"
+msgstr ""
+
+#: favilla/favilla.c:417
+msgid "Riprova"
+msgstr ""
+
+#: favilla/favilla.c:436
+#, c-format
+msgid "Non riesco a raggiungere %s. Controlla la rete e riprova."
+msgstr ""
+
+#: favilla/favilla.c:448
+#, c-format
+msgid ""
+"Il certificato di %s non è valido: questa rete potrebbe non portarti davvero "
+"a quel sito. Succede con le reti di bar e alberghi che chiedono di entrare "
+"prima, o se qualcuno si mette in mezzo."
+msgstr ""
+
+#: favilla/favilla.c:513 favilla/favilla.c:1190 favilla/favilla.c:1407
+#: favilla/favilla.c:1765
+msgid "_Chiudi"
+msgstr ""
+
+#: favilla/favilla.c:564
+msgid "Apri KeePassXC per usare le password salvate."
+msgstr ""
+
+#: favilla/favilla.c:565
+msgid "_Apri KeePassXC"
+msgstr ""
+
+#: favilla/favilla.c:566 favilla/favilla.c:657 favilla/favilla.c:748
+#: favilla/favilla.c:1206
+msgid "_Non ora"
+msgstr ""
+
+#: favilla/favilla.c:642
+#, c-format
+msgid "Con quale nome vuoi entrare in %s?"
+msgstr ""
+
+#: favilla/favilla.c:648
+msgid "(senza nome)"
+msgstr ""
+
+#: favilla/favilla.c:708
+msgid "Non sono riuscito a salvare la password."
+msgstr ""
+
+#: favilla/favilla.c:740
+#, c-format
+msgid "Salvare la password per %s?"
+msgstr ""
+
+#: favilla/favilla.c:747
+msgid "_Salva"
+msgstr ""
+
+#: favilla/favilla.c:749
+msgid "_Mai per questo sito"
+msgstr ""
+
+#: favilla/favilla.c:987
+#, c-format
+msgid "Vuoi %s come app? Si apre nella sua finestra e la trovi nella barra."
+msgstr ""
+
+#: favilla/favilla.c:992
+msgid "_Aggiungi"
+msgstr ""
+
+#: favilla/favilla.c:993 favilla/favilla.c:1244
+msgid "_No"
+msgstr ""
+
+#: favilla/favilla.c:1090
+msgid "Prima la pagina deve caricarsi."
+msgstr ""
+
+#: favilla/favilla.c:1092
+msgid "Come app si possono aggiungere solo i siti web."
+msgstr ""
+
+#: favilla/favilla.c:1095
+#, c-format
+msgid "%s è già tra le app."
+msgstr ""
+
+#: favilla/favilla.c:1168
+msgid ""
+"Non sono riuscito ad aprire il video. Forse il sito non lo lascia guardare "
+"fuori dalla pagina, o manca la rete."
+msgstr ""
+
+#: favilla/favilla.c:1190
+msgid ""
+"Lo sto installando nelle Impostazioni. Quando ha finito, premi Guarda il "
+"video."
+msgstr ""
+
+#: favilla/favilla.c:1191
+msgid "Non riesco ad aprire le Impostazioni."
+msgstr ""
+
+#: favilla/favilla.c:1202
+msgid "Per guardare i video serve il programma Video dai siti, da scaricare."
+msgstr ""
+
+#: favilla/favilla.c:1205
+msgid "_Installa"
+msgstr ""
+
+#: favilla/favilla.c:1218
+msgid "Non riesco a far partire il programma dei video."
+msgstr ""
+
+#: favilla/favilla.c:1232
+msgid "_Guarda il video"
+msgstr ""
+
+#: favilla/favilla.c:1243
+msgid ""
+"Qui c'è un video. In Favilla i video sono spenti, perché pesano: lo puoi "
+"guardare in una finestra a parte, più leggera."
+msgstr ""
+
+#: favilla/favilla.c:1403
+#, c-format
+msgid "Fatto: %s è tra le app."
+msgstr ""
+
+#: favilla/favilla.c:1406 favilla/favilla.c:1763
+msgid "_Apri"
+msgstr ""
+
+#: favilla/favilla.c:1414
+msgid "Non sono riuscito ad aggiungere l'app."
+msgstr ""
+
+#: favilla/favilla.c:1494
+msgid "Togli"
+msgstr ""
+
+#: favilla/favilla.c:1503
+msgid "Preferiti"
+msgstr ""
+
+#: favilla/favilla.c:1517
+msgid "Tra i preferiti si possono mettere solo i siti web."
+msgstr ""
+
+#: favilla/favilla.c:1519
+msgid "Fatto: la pagina è tra i preferiti, li trovi nella nuova scheda."
+msgstr ""
+
+#: favilla/favilla.c:1520
+msgid "Non sono riuscito a salvare il preferito."
+msgstr ""
+
+#: favilla/favilla.c:1550 favilla/favilla.c:2293
+msgid "Cerca o scrivi un indirizzo"
+msgstr ""
+
+#: favilla/favilla.c:1551
+msgid ""
+"Apri il sito che vuoi: Favilla ti chiede se lo vuoi come app. Puoi farlo "
+"anche dal menu, con Aggiungi come app."
+msgstr ""
+
+#: favilla/favilla.c:1679
+msgid "Questa pagina vuole scaricare altri file: li ho fermati."
+msgstr ""
+
+#: favilla/favilla.c:1689
+#, c-format
+msgid "Sto scaricando %s."
+msgstr ""
+
+#: favilla/favilla.c:1708
+msgid ""
+"Su questo computer non c'è un programma per aprire questo file. Lo trovi "
+"nella cartella Scaricati."
+msgstr ""
+
+#: favilla/favilla.c:1748
+#, c-format
+msgid "Il disco è quasi pieno: ho fermato %s."
+msgstr ""
+
+#: favilla/favilla.c:1749
+#, c-format
+msgid "Non sono riuscito a scaricare %s."
+msgstr ""
+
+#: favilla/favilla.c:1760
+#, c-format
+msgid "Scaricato: %s"
+msgstr ""
+
+#: favilla/favilla.c:1764
+msgid "_Mostra nella cartella"
+msgstr ""
+
+#: favilla/favilla.c:1856
+msgid ""
+"Questa app dorme per lasciare memoria alle altre. Clicca qui e si riapre."
+msgstr ""
+
+#: favilla/favilla.c:1857
+msgid ""
+"Questa scheda dorme per lasciare memoria alle altre. Torna qui e si riapre."
+msgstr ""
+
+#: favilla/favilla.c:2215
+msgid "Menu"
+msgstr ""
+
+#: favilla/favilla.c:2263
+msgid "Indietro"
+msgstr ""
+
+#: favilla/favilla.c:2264
+msgid "Ricarica"
+msgstr ""
+
+#: favilla/favilla.c:2265
+msgid "Apri in Favilla Browser"
+msgstr ""
+
+#: favilla/favilla.c:2275
+msgid "Favilla Browser (blocco della pubblicita' non attivo)"
+msgstr ""
+
+#: favilla/favilla.c:2296
+msgid "Aggiungi come app"
+msgstr ""
+
+#: favilla/favilla.c:2297
+msgid "Aggiungi ai preferiti"
+msgstr ""
+
+#: favilla/favilla.c:2322
+msgid "Nuova scheda (Ctrl+T)"
+msgstr ""

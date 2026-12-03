@@ -2,14 +2,16 @@
 # il sorgente sta in shell/ nella radice del progetto; compila-pacchetto.sh lo copia in sorgente/.
 pkgname=resurgo-shell
 pkgver=0.1
-pkgrel=33
+pkgrel=37
 pkgdesc="pannello, menu, impostazioni e tema di resurgo"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64 armv7 riscv64"
 license="GPL-3.0-or-later"
 depends="dbus gnome-keyring gtk+3.0 gtk-layer-shell font-noto adwaita-icon-theme librsvg doas wlr-randr labwc foot pcmanfm swaybg json-glib"
-# le finestre aperte nella barra e nel dock: protocollo wlr-foreign-toplevel-management, generato da wayland-scanner
-makedepends="gtk+3.0-dev gtk-layer-shell-dev json-glib-dev wayland-dev wlr-protocols"
+# le finestre aperte nella barra e nel dock: protocollo wlr-foreign-toplevel-management, generato da wayland-scanner;
+# e quando nessuno usa il computer (ext-idle-notify), per sospendere a batteria
+# le lingue: msgfmt fa i .mo da shell/po e mette i nomi tradotti nei .desktop (gettext, solo per compilare)
+makedepends="gtk+3.0-dev gtk-layer-shell-dev json-glib-dev wayland-dev wlr-protocols wayland-protocols gettext gettext-dev"
 builddir="$srcdir"
 options="!check"
 
@@ -17,18 +19,28 @@ build() {
 	local s="$startdir/sorgente" x=/usr/share/wlr-protocols/unstable/wlr-foreign-toplevel-management-unstable-v1.xml
 	wayland-scanner client-header $x finestre-protocollo.h
 	wayland-scanner private-code $x finestre-protocollo.c
+	x=/usr/share/wayland-protocols/staging/ext-idle-notify/ext-idle-notify-v1.xml
+	wayland-scanner client-header $x inattivo-protocollo.h
+	wayland-scanner private-code $x inattivo-protocollo.c
 	for p in pannello impostazioni benvenuto installa apri; do
-		${CC:-gcc} $CFLAGS -Wall -I. -o resurgo-$p "$s/$p.c" $([ $p = pannello ] && echo finestre-protocollo.c) \
-			$(pkg-config --cflags --libs gtk+-3.0 gtk-layer-shell-0 json-glib-1.0 wayland-client) $LDFLAGS
+		${CC:-gcc} $CFLAGS -Wall -DGETTEXT_PACKAGE=\"resurgo\" -I. -o resurgo-$p "$s/$p.c" $([ $p = pannello ] && echo finestre-protocollo.c inattivo-protocollo.c) \
+			$(pkg-config --cflags --libs gtk+-3.0 gtk-layer-shell-0 json-glib-1.0 wayland-client) -lintl $LDFLAGS
 	done
+	# le frasi degli script del sistema nella lingua scelta (busybox non ha gettext)
+	${CC:-gcc} $CFLAGS -Wall -o resurgo-testo "$s/testo.c" -lintl $LDFLAGS
+	for l in $(cat "$s/po/LINGUAS"); do msgfmt -c -o $l.mo "$s/po/$l.po"; done
+	mkdir -p applicazioni
+	for f in "$s"/applicazioni/*.desktop; do msgfmt --desktop -d "$s/po" --template "$f" -o applicazioni/$(basename "$f"); done
 }
 
 package() {
 	local s="$startdir/sorgente"
-	for p in pannello impostazioni benvenuto installa apri; do install -Dm755 resurgo-$p "$pkgdir"/usr/bin/resurgo-$p; done
+	for p in pannello impostazioni benvenuto installa apri testo; do install -Dm755 resurgo-$p "$pkgdir"/usr/bin/resurgo-$p; done
+	for l in $(cat "$s/po/LINGUAS"); do install -Dm644 $l.mo "$pkgdir"/usr/share/locale/$l/LC_MESSAGES/resurgo.mo; done
 	install -Dm755 "$s"/resurgo-aspetto "$pkgdir"/usr/bin/resurgo-aspetto
 	install -Dm755 "$s"/resurgo-password "$pkgdir"/usr/bin/resurgo-password
 	install -Dm755 "$s"/resurgo-sfondo "$pkgdir"/usr/bin/resurgo-sfondo
+	install -Dm755 "$s"/resurgo-luce "$pkgdir"/usr/bin/resurgo-luce
 	for f in scuro chiaro; do install -Dm644 "$s"/sfondi/$f.jpg "$pkgdir"/usr/share/resurgo/sfondi/$f.jpg; done
 	install -Dm644 "$s"/tema/gtk-3.0/gtk.css "$pkgdir"/usr/share/themes/Resurgo/gtk-3.0/gtk.css
 	install -Dm644 "$s"/tema/openbox-3/themerc "$pkgdir"/usr/share/themes/Resurgo/openbox-3/themerc
@@ -42,5 +54,5 @@ package() {
 	install -Dm400 "$s"/doas-resurgo.conf "$pkgdir"/etc/doas.d/resurgo.conf
 	install -Dm644 "$s"/r.svg "$pkgdir"/usr/share/resurgo/r.svg
 	install -Dm644 "$s"/schemi/90_resurgo.gschema.override "$pkgdir"/usr/share/glib-2.0/schemas/90_resurgo.gschema.override
-	for f in "$s"/applicazioni/*.desktop; do install -Dm644 "$f" "$pkgdir"/usr/share/applications/$(basename "$f"); done
+	for f in applicazioni/*.desktop; do install -Dm644 "$f" "$pkgdir"/usr/share/applications/$(basename "$f"); done
 }

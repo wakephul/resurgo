@@ -47,10 +47,18 @@
  * portachiavi del sistema (secret service, con libsecret): gnome-keyring, oppure keepassxc se lo si sceglie nelle
  * impostazioni (resurgo-password). la parte nella pagina e' password.js, in un mondo javascript separato.
  *
+ * la lingua: quella di LANG (scelta nelle impostazioni di resurgo, vedi shell/lingua.h). i testi nel codice sono in
+ * italiano, le traduzioni nel dominio "favilla" (favilla/po); la nuova scheda si traduce quando la si serve. ai siti
+ * si chiede la stessa lingua (Accept-Language), e anche ai motori di ricerca che la capiscono.
+ *
  * per la misura il titolo della pagina finisce nell'output: le pagine di prova ci scrivono
  * i loro risultati (per esempio il tempo del calcolo javascript).
  */
 #include <gtk/gtk.h>
+/* gi18n-lib: _() e' g_dgettext col dominio GETTEXT_PACKAGE. niente textdomain(): senza un .mo italiano glib
+ * smetterebbe di tradurre anche le parole di gtk (_g_dgettext_should_translate) */
+#include <glib/gi18n-lib.h>
+#include <locale.h>
 #ifdef GDK_WINDOWING_WAYLAND
 #include <gdk/gdkwayland.h>
 #endif
@@ -84,11 +92,14 @@ static gboolean nuova_scheda_uri(const char *uri) {
 #define LIMITE_ICONA (1024 * 1024)
 #define LATO_ICONA 128
 
-static const struct { const char *id, *indirizzo; } motori[] = {
-	{"searxng", "http://127.0.0.1:8888/search?q="},
-	{"mwmbl", "https://mwmbl.org/search?q="},
-	{"duckduckgo", "https://duckduckgo.com/?q="},
+/* lingua: come chiedere i risultati in una lingua (%s e' it, en...), dopo la ricerca; mwmbl non lo sa fare */
+static const struct { const char *id, *indirizzo, *lingua; } motori[] = {
+	{"searxng", "http://127.0.0.1:8888/search?q=", "&language=%s"},
+	{"mwmbl", "https://mwmbl.org/search?q=", NULL},
+	{"duckduckgo", "https://duckduckgo.com/?q=", "&kl=%s"},
 };
+/* la lingua di LANG in due lettere ("it" senza LANG o con C): pagine nostre, siti e ricerca */
+static char lingua[3] = "it";
 
 typedef struct {
 	char *id, *nome, *url;
@@ -316,7 +327,7 @@ static void mostra_origine(Finestra *f, const char *uri) {
 	gtk_label_set_text(GTK_LABEL(f->origine), o ? strstr(o, "//") + 2 : "");
 	gtk_image_set_from_icon_name(GTK_IMAGE(f->lucchetto), protetto ? "channel-secure-symbolic" : "channel-insecure-symbolic",
 		GTK_ICON_SIZE_MENU);
-	gtk_widget_set_tooltip_text(f->lucchetto, protetto ? "Collegamento protetto" : "Collegamento non protetto");
+	gtk_widget_set_tooltip_text(f->lucchetto, protetto ? _("Collegamento protetto") : _("Collegamento non protetto"));
 	gtk_widget_set_visible(f->lucchetto, o != NULL);
 	g_free(o);
 }
@@ -383,27 +394,27 @@ static void titolo_cambiato(WebKitWebView *v, GParamSpec *p, Scheda *s) {
 	const char *t = webkit_web_view_get_title(v);
 	g_free(s->titolo);
 	s->titolo = g_strdup(t);
-	gtk_label_set_text(GTK_LABEL(s->etichetta), t && *t ? t : "Nuova scheda");
+	gtk_label_set_text(GTK_LABEL(s->etichetta), t && *t ? t : _("Nuova scheda"));
 }
 
 /* senza rete: una pagina nostra, semplice, al posto di quella d'errore di webkit. Riprova e' un link
  * all'indirizzo che non si e' caricato (location.reload() qui ricarica una pagina vuota) */
 static const char *pagina_offline =
-	"<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\"><title>%s</title><style>"
+	"<!doctype html><html lang=\"%s\"><head><meta charset=\"utf-8\"><title>%s</title><style>"
 	"html,body{margin:0;background:#FFFFFF;color:#141414;font-family:\"Noto Sans\",sans-serif}"
 	"main{max-width:520px;margin:0 auto;padding:18vh 24px 24px}h1{font-size:22px;font-weight:600;margin:0 0 8px}"
 	"p{color:#5E5E5E;margin:0 0 24px;overflow-wrap:anywhere}a{display:inline-block;padding:8px 20px;color:#141414;"
 	"text-decoration:none;border:1px solid #DCDCDC;border-radius:6px;outline:none}a:hover,a:focus{background:#F2F2F2;border-color:#5E5E5E}"
 	"</style></head><body><main><h1>%s</h1><p>%s</p>"
-	"<a href=\"%s\">Riprova</a></main><script>document.querySelector('a').focus()</script></body></html>";
-#define TITOLO_OFFLINE "Non c'è connessione"
-#define TITOLO_CERTIFICATO "Collegamento non sicuro"
+	"<a href=\"%s\">%s</a></main><script>document.querySelector('a').focus()</script></body></html>";
+#define TITOLO_OFFLINE _("Non c'è connessione")
+#define TITOLO_CERTIFICATO _("Collegamento non sicuro")
 
 /* la pagina nostra al posto di uri: titolo e frase, con %s per il nome del sito */
 static void pagina_errore(WebKitWebView *v, const char *uri, const char *titolo, const char *frase) {
 	char *o = origine_di(uri);
 	char *host = g_markup_escape_text(strstr(o, "//") + 2, -1), *indirizzo = g_markup_escape_text(uri, -1);
-	char *testo = g_strdup_printf(frase, host), *html = g_strdup_printf(pagina_offline, titolo, titolo, testo, indirizzo);
+	char *testo = g_strdup_printf(frase, host), *html = g_strdup_printf(pagina_offline, lingua, titolo, titolo, testo, indirizzo, _("Riprova"));
 	webkit_web_view_load_alternate_html(v, html, uri, NULL);
 	g_free(testo);
 	g_free(indirizzo);
@@ -422,7 +433,7 @@ static gboolean caricamento_fallito(WebKitWebView *v, WebKitLoadEvent e, char *u
 	if (!o) return FALSE;
 	fprintf(stderr, "favilla: %s non si carica: %s\n", o, err->message);
 	g_free(o);
-	pagina_errore(v, uri, TITOLO_OFFLINE, "Non riesco a raggiungere %s. Controlla la rete e riprova.");
+	pagina_errore(v, uri, TITOLO_OFFLINE, _("Non riesco a raggiungere %s. Controlla la rete e riprova."));
 	return TRUE;
 }
 
@@ -434,8 +445,8 @@ static gboolean certificato_sbagliato(WebKitWebView *v, char *uri, GTlsCertifica
 	if (!o) return FALSE;
 	fprintf(stderr, "favilla: %s ha un certificato non valido (%u)\n", o, errori);
 	g_free(o);
-	pagina_errore(v, uri, TITOLO_CERTIFICATO, "Il certificato di %s non è valido: questa rete potrebbe non portarti "
-		"davvero a quel sito. Succede con le reti di bar e alberghi che chiedono di entrare prima, o se qualcuno si mette in mezzo.");
+	pagina_errore(v, uri, TITOLO_CERTIFICATO, _("Il certificato di %s non è valido: questa rete potrebbe non portarti "
+		"davvero a quel sito. Succede con le reti di bar e alberghi che chiedono di entrare prima, o se qualcuno si mette in mezzo."));
 	return TRUE;
 }
 
@@ -499,7 +510,7 @@ static void barra_mostra(void) {
 /* una frase sola, con Chiudi */
 static void barra_avviso(Finestra *f, const char *testo) {
 	if (!barra_apri(f, NULL, NULL, testo)) return;
-	barra_pulsante("_Chiudi", G_CALLBACK(barra_chiudi), NULL);
+	barra_pulsante(_("_Chiudi"), G_CALLBACK(barra_chiudi), NULL);
 	barra_mostra();
 }
 
@@ -550,9 +561,9 @@ static void apri_keepassxc(void) {
 static void portachiavi_chiuso(WebKitWebView *v, const char *origine, const GError *err) {
 	if (err) fprintf(stderr, "favilla: portachiavi: %s\n", err->message);
 	if (!v || !con_keepassxc()) return;
-	if (!barra_apri(fin_di(v), v, origine, "Apri KeePassXC per usare le password salvate.")) return;
-	barra_pulsante("_Apri KeePassXC", G_CALLBACK(apri_keepassxc), NULL);
-	barra_pulsante("_Non ora", G_CALLBACK(barra_chiudi), NULL);
+	if (!barra_apri(fin_di(v), v, origine, _("Apri KeePassXC per usare le password salvate."))) return;
+	barra_pulsante(_("_Apri KeePassXC"), G_CALLBACK(apri_keepassxc), NULL);
+	barra_pulsante(_("_Non ora"), G_CALLBACK(barra_chiudi), NULL);
 	barra_mostra();
 }
 
@@ -628,13 +639,13 @@ static void cercati(GObject *o, GAsyncResult *ris, gpointer dati) {
 		riempi(r->vista, r->origine, trovati->data);
 	} else if (r->vista && trovati) {
 		/* piu' conti: si riempie quando la persona sceglie quale */
-		char *testo = g_strdup_printf("Con quale nome vuoi entrare in %s?", strstr(r->origine, "//") + 2);
+		char *testo = g_strdup_printf(_("Con quale nome vuoi entrare in %s?"), strstr(r->origine, "//") + 2);
 		gboolean aperta = barra_apri(fin_di(r->vista), r->vista, r->origine, testo);
 		g_free(testo);
 		for (GList *l = trovati; aperta && l; l = l->next) {
 			GHashTable *attr = secret_item_get_attributes(l->data);
 			const char *u = g_hash_table_lookup(attr, "utente");
-			char **pezzi = g_strsplit(u && *u ? u : "(senza nome)", "_", -1);
+			char **pezzi = g_strsplit(u && *u ? u : _("(senza nome)"), "_", -1);
 			char *etichetta = g_strjoinv("__", pezzi), *conmnemonico = g_strconcat("_", etichetta, NULL);
 			attesa.conti = g_list_append(attesa.conti, g_object_ref(l->data));
 			barra_pulsante(conmnemonico, G_CALLBACK(conto_scelto), l->data);
@@ -643,7 +654,7 @@ static void cercati(GObject *o, GAsyncResult *ris, gpointer dati) {
 			g_strfreev(pezzi);
 			g_hash_table_unref(attr);
 		}
-		barra_pulsante("_Non ora", G_CALLBACK(barra_chiudi), NULL);
+		barra_pulsante(_("_Non ora"), G_CALLBACK(barra_chiudi), NULL);
 		barra_mostra();
 	}
 	g_list_free_full(trovati, g_object_unref);
@@ -694,7 +705,7 @@ static void salvata(GObject *o, GAsyncResult *ris, gpointer dati) {
 			portachiavi_chiuso(r->vista, r->origine, err);
 		} else {
 			fprintf(stderr, "favilla: password non salvata: %s\n", err->message);
-			barra_avviso(fin_di(r->vista), "Non sono riuscito a salvare la password.");
+			barra_avviso(fin_di(r->vista), _("Non sono riuscito a salvare la password."));
 		}
 		g_error_free(err);
 	}
@@ -726,16 +737,16 @@ static void proponi(WebKitWebView *v, Scheda *s, const char *origine, const char
 	/* gia' chiesto (lo stesso invio arriva dal clic e dal modulo), o e' quella che favilla ha messo */
 	if (uguale || (attesa.password && attesa.vista == v && !strcmp(attesa.origine, origine)
 		&& !strcmp(attesa.utente, utente) && !strcmp(attesa.password, password))) return;
-	char *testo = g_strdup_printf("Salvare la password per %s?", strstr(origine, "//") + 2);
+	char *testo = g_strdup_printf(_("Salvare la password per %s?"), strstr(origine, "//") + 2);
 	if (attesa.fin == s->fin) barra_chiudi(); /* una password nuova nella stessa finestra prende il posto della vecchia */
 	gboolean aperta = barra_apri(s->fin, v, origine, testo);
 	g_free(testo);
 	if (!aperta) return;
 	attesa.utente = g_strdup(utente);
 	attesa.password = g_strdup(password);
-	barra_pulsante("_Salva", G_CALLBACK(salva), NULL);
-	barra_pulsante("_Non ora", G_CALLBACK(barra_chiudi), NULL);
-	barra_pulsante("_Mai per questo sito", G_CALLBACK(mai_per_questo_sito), NULL);
+	barra_pulsante(_("_Salva"), G_CALLBACK(salva), NULL);
+	barra_pulsante(_("_Non ora"), G_CALLBACK(barra_chiudi), NULL);
+	barra_pulsante(_("_Mai per questo sito"), G_CALLBACK(mai_per_questo_sito), NULL);
 	barra_mostra();
 }
 
@@ -973,13 +984,13 @@ static void chiedi(Proposta *p) {
 	Finestra *f = fin_di(p->vista);
 	/* intanto la barra ha cominciato a chiedere altro (una password): l'app aspetta un'altra volta */
 	if (!f || (!p->dal_menu && gtk_widget_get_visible(f->barra))) { proposta_libera(p); return; }
-	char *testo = g_strdup_printf("Vuoi %s come app? Si apre nella sua finestra e la trovi nella barra.", p->nome);
+	char *testo = g_strdup_printf(_("Vuoi %s come app? Si apre nella sua finestra e la trovi nella barra."), p->nome);
 	gboolean aperta = barra_apri(f, p->vista, p->origine, testo);
 	g_free(testo);
 	if (!aperta) { proposta_libera(p); return; }
 	proposta_attesa = p;
-	barra_pulsante("_Aggiungi", G_CALLBACK(aggiungi_app), NULL);
-	barra_pulsante("_No", G_CALLBACK(barra_chiudi), NULL);
+	barra_pulsante(_("_Aggiungi"), G_CALLBACK(aggiungi_app), NULL);
+	barra_pulsante(_("_No"), G_CALLBACK(barra_chiudi), NULL);
 	barra_mostra();
 	/* una volta sola per sito: chi dice No, o lascia stare, non se lo sente richiedere */
 	if (!p->dal_menu) aggiungi_a_elenco("app-chieste", p->sito);
@@ -1076,12 +1087,12 @@ static void proponi_app(Scheda *s, gboolean dal_menu) {
 	gboolean offline = !g_strcmp0(titolo, TITOLO_OFFLINE) || !g_strcmp0(titolo, TITOLO_CERTIFICATO);
 	char *o = offline ? NULL : origine_di(uri), *sito = o ? sito_di(uri) : NULL, *gia = o ? app_con_origine(o) : NULL;
 	if (offline) {
-		if (dal_menu) barra_avviso(s->fin, "Prima la pagina deve caricarsi.");
+		if (dal_menu) barra_avviso(s->fin, _("Prima la pagina deve caricarsi."));
 	} else if (!o || !sito) {
-		if (dal_menu) barra_avviso(s->fin, "Come app si possono aggiungere solo i siti web.");
+		if (dal_menu) barra_avviso(s->fin, _("Come app si possono aggiungere solo i siti web."));
 	} else if (gia) {
 		if (dal_menu) {
-			char *t = g_strdup_printf("%s è già tra le app.", gia);
+			char *t = g_strdup_printf(_("%s è già tra le app."), gia);
 			barra_avviso(s->fin, t);
 			g_free(t);
 		}
@@ -1154,7 +1165,7 @@ static void video_finito(GPid pid, gint stato, gpointer dati) {
 	Finestra *f = dati;
 	g_spawn_close_pid(pid);
 	if (!g_spawn_check_wait_status(stato, NULL) && g_ptr_array_find(finestre, f, NULL))
-		barra_avviso(f, "Non sono riuscito ad aprire il video. Forse il sito non lo lascia guardare fuori dalla pagina, o manca la rete.");
+		barra_avviso(f, _("Non sono riuscito ad aprire il video. Forse il sito non lo lascia guardare fuori dalla pagina, o manca la rete."));
 }
 
 /* l'altezza massima: 480 sui computer leggeri, 720 sui normali, 1080 sui completi. h264 prima degli altri: le
@@ -1176,8 +1187,8 @@ static void installa_video(void) {
 	/* le impostazioni aprono la pagina dei programmi e premono Installa su questo */
 	char *argv[] = {"resurgo-impostazioni", "programmi", "video", NULL};
 	if (g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL))
-		video_barra(f, v, pagina, url, "Lo sto installando nelle Impostazioni. Quando ha finito, premi Guarda il video.", "_Chiudi");
-	else barra_avviso(f, "Non riesco ad aprire le Impostazioni.");
+		video_barra(f, v, pagina, url, _("Lo sto installando nelle Impostazioni. Quando ha finito, premi Guarda il video."), _("_Chiudi"));
+	else barra_avviso(f, _("Non riesco ad aprire le Impostazioni."));
 	g_free(pagina);
 	g_free(url);
 }
@@ -1188,11 +1199,11 @@ static void guarda_video(void) {
 	char *pagina = g_strdup(attesa.origine), *url = g_strdup(attesa.dato);
 	char *mpv = g_find_program_in_path("mpv"), *ytdlp = g_find_program_in_path("yt-dlp");
 	if (!mpv || !ytdlp) {
-		if (barra_apri(f, v, pagina, "Per guardare i video serve il programma Video dai siti, da scaricare.")) {
+		if (barra_apri(f, v, pagina, _("Per guardare i video serve il programma Video dai siti, da scaricare."))) {
 			attesa.dato = g_strdup(url);
 			attesa.video = 1;
-			barra_pulsante("_Installa", G_CALLBACK(installa_video), NULL);
-			barra_pulsante("_Non ora", G_CALLBACK(barra_chiudi), NULL);
+			barra_pulsante(_("_Installa"), G_CALLBACK(installa_video), NULL);
+			barra_pulsante(_("_Non ora"), G_CALLBACK(barra_chiudi), NULL);
 			barra_mostra();
 		}
 	} else {
@@ -1204,7 +1215,7 @@ static void guarda_video(void) {
 		char *argv[] = {mpv, "--include=" MPV_CONF, formato, "--", url, NULL};
 		GPid pid;
 		if (g_spawn_async(NULL, argv, NULL, G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL, &pid, NULL)) g_child_watch_add(pid, video_finito, f);
-		else barra_avviso(f, "Non riesco a far partire il programma dei video.");
+		else barra_avviso(f, _("Non riesco a far partire il programma dei video."));
 		g_free(formato);
 	}
 	g_free(mpv);
@@ -1218,7 +1229,7 @@ static void video_barra(Finestra *f, WebKitWebView *v, const char *pagina, const
 	if (!barra_apri(f, v, pagina, testo)) return;
 	attesa.dato = g_strdup(url);
 	attesa.video = 1;
-	barra_pulsante("_Guarda il video", G_CALLBACK(guarda_video), NULL);
+	barra_pulsante(_("_Guarda il video"), G_CALLBACK(guarda_video), NULL);
 	barra_pulsante(no, G_CALLBACK(barra_chiudi), NULL);
 	barra_mostra();
 }
@@ -1229,8 +1240,8 @@ static void offri_video(Scheda *s, const char *pagina, const char *url) {
 	if (gtk_widget_get_visible(s->fin->barra) && !attesa.video) return;
 	g_free(s->video);
 	s->video = g_strdup(pagina);
-	video_barra(s->fin, s->vista, pagina, url, "Qui c'è un video. In Favilla i video sono spenti, perché pesano: "
-		"lo puoi guardare in una finestra a parte, più leggera.", "_No");
+	video_barra(s->fin, s->vista, pagina, url, _("Qui c'è un video. In Favilla i video sono spenti, perché pesano: "
+		"lo puoi guardare in una finestra a parte, più leggera."), _("_No"));
 }
 
 static void video_trovato(GObject *o, GAsyncResult *ris, gpointer dati) {
@@ -1389,18 +1400,18 @@ static void icona_presa(GBytes *b, gpointer dati) {
 	gboolean ok = gdk_pixbuf_save(img, png, "png", &err, NULL) && g_key_file_save_to_file(k, desktop, &err);
 	Finestra *f = p->vista ? fin_di(p->vista) : ultimo_browser;
 	if (ok) {
-		char *t = g_strdup_printf("Fatto: %s è tra le app.", p->nome);
+		char *t = g_strdup_printf(_("Fatto: %s è tra le app."), p->nome);
 		if (barra_apri(f, NULL, NULL, t)) {
 			attesa.dato = g_strdup(id);
-			barra_pulsante("_Apri", G_CALLBACK(apri_aggiunta), NULL);
-			barra_pulsante("_Chiudi", G_CALLBACK(barra_chiudi), NULL);
+			barra_pulsante(_("_Apri"), G_CALLBACK(apri_aggiunta), NULL);
+			barra_pulsante(_("_Chiudi"), G_CALLBACK(barra_chiudi), NULL);
 			barra_mostra();
 		}
 		g_free(t);
 	} else {
 		fprintf(stderr, "favilla: app non salvata: %s\n", err->message);
 		g_error_free(err);
-		barra_avviso(f, "Non sono riuscito ad aggiungere l'app.");
+		barra_avviso(f, _("Non sono riuscito ad aggiungere l'app."));
 	}
 	g_free(exec);
 	g_free(classe);
@@ -1479,8 +1490,8 @@ static char *preferiti_html(void) {
 				g_free(gruppo);
 				gruppo = g_strdup(c[0]);
 			}
-			g_string_append_printf(*c[0] ? presi : miei, "\t\t<li><a href=\"%s\">%s</a> <a class=\"togli\" href=\"favilla:togli?%s\">Togli</a></li>\n",
-				u, t, togli);
+			g_string_append_printf(*c[0] ? presi : miei, "\t\t<li><a href=\"%s\">%s</a> <a class=\"togli\" href=\"favilla:togli?%s\">%s</a></li>\n",
+				u, t, togli, _("Togli"));
 			g_free(t);
 			g_free(u);
 			g_free(togli);
@@ -1489,7 +1500,7 @@ static char *preferiti_html(void) {
 		g_strfreev(c);
 	}
 	if (gruppo) g_string_append(presi, "\t\t</ul></details>\n");
-	char *html = miei->len || presi->len ? g_strdup_printf("<section id=\"preferiti\">\n\t\t<h2>Preferiti</h2>\n%s%s%s%s\t</section>",
+	char *html = miei->len || presi->len ? g_strdup_printf("<section id=\"preferiti\">\n\t\t<h2>%s</h2>\n%s%s%s%s\t</section>", _("Preferiti"),
 		miei->len ? "\t\t<ul>\n" : "", miei->str, miei->len ? "\t\t</ul>\n" : "", presi->str) : g_strdup("");
 	g_free(gruppo);
 	g_string_free(miei, TRUE);
@@ -1503,10 +1514,10 @@ static void menu_preferito(Finestra *f) {
 	Scheda *s = scheda_corrente(f);
 	const char *uri = s && s->vista ? webkit_web_view_get_uri(s->vista) : NULL, *t = uri ? webkit_web_view_get_title(s->vista) : NULL;
 	char *o = origine_di(uri);
-	if (!o) { barra_avviso(f, "Tra i preferiti si possono mettere solo i siti web."); return; }
+	if (!o) { barra_avviso(f, _("Tra i preferiti si possono mettere solo i siti web.")); return; }
 	char *titolo = g_strdup(t && *t ? t : uri), *riga = g_strdup_printf("\t%s\t%s\n", g_strdelimit(titolo, "\t\r\n", ' '), uri);
-	barra_avviso(f, preferiti_scrivi(NULL, uri, riga) ? "Fatto: la pagina è tra i preferiti, li trovi nella nuova scheda."
-		: "Non sono riuscito a salvare il preferito.");
+	barra_avviso(f, preferiti_scrivi(NULL, uri, riga) ? _("Fatto: la pagina è tra i preferiti, li trovi nella nuova scheda.")
+		: _("Non sono riuscito a salvare il preferito."));
 	g_free(riga);
 	g_free(titolo);
 	g_free(o);
@@ -1534,6 +1545,17 @@ static void pagina_favilla(WebKitURISchemeRequest *r, gpointer d) {
 		webkit_uri_scheme_request_finish_error(r, e);
 		g_error_free(e);
 		return;
+	}
+	/* i testi di nuova.html sono in italiano: si mettono quelli della lingua scelta, uguali a quelli della pagina */
+	static const char *testi[] = {"lang=\"it\"", N_("Nuova scheda"), N_("Cerca o scrivi un indirizzo"),
+		N_("Apri il sito che vuoi: Favilla ti chiede se lo vuoi come app. Puoi farlo anche dal menu, con Aggiungi come app.")};
+	for (guint k = 0; k < G_N_ELEMENTS(testi); k++) {
+		char *nuovo = k ? g_markup_escape_text(_(testi[k]), -1) : g_strdup_printf("lang=\"%s\"", lingua);
+		char **pezzi = g_strsplit(pagina, testi[k], -1);
+		g_free(pagina);
+		pagina = g_strjoinv(nuovo, pezzi);
+		g_strfreev(pezzi);
+		g_free(nuovo);
 	}
 	/* prima i preferiti al posto del loro segno, poi le app */
 	char **pp = g_strsplit(pagina, "<!-- preferiti -->", 2), *pref = preferiti_html();
@@ -1654,7 +1676,7 @@ static gboolean destinazione(WebKitDownload *d, char *suggerito, gpointer dati) 
 	Scheda *s = v ? g_object_get_data(G_OBJECT(v), "scheda") : NULL;
 	if (!s || s != scheda_corrente(s->fin) || !gtk_window_is_active(GTK_WINDOW(s->fin->finestra)) || ++s->scaricati > MAX_SCARICATI) {
 		fprintf(stderr, "favilla: scaricamento fermato (%s)\n", s && s->scaricati > MAX_SCARICATI ? "troppi" : "pagina non davanti");
-		if (s && s->scaricati == MAX_SCARICATI + 1) barra_avviso(s->fin, "Questa pagina vuole scaricare altri file: li ho fermati.");
+		if (s && s->scaricati == MAX_SCARICATI + 1) barra_avviso(s->fin, _("Questa pagina vuole scaricare altri file: li ho fermati."));
 		webkit_download_cancel(d);
 		return TRUE;
 	}
@@ -1664,7 +1686,7 @@ static gboolean destinazione(WebKitDownload *d, char *suggerito, gpointer dati) 
 	char *uri = g_filename_to_uri(p, NULL, NULL);
 	webkit_download_set_destination(d, uri);
 	g_object_set_data_full(G_OBJECT(d), "percorso", p, g_free);
-	char *nome_vero = g_path_get_basename(p), *t = g_strdup_printf("Sto scaricando %s.", nome_vero);
+	char *nome_vero = g_path_get_basename(p), *t = g_strdup_printf(_("Sto scaricando %s."), nome_vero);
 	if (barra_apri(fin_di_scaricamento(d), NULL, NULL, t)) barra_mostra();
 	g_free(t);
 	g_free(nome_vero);
@@ -1683,7 +1705,7 @@ static void apri_file(void) {
 	if (!g_app_info_launch_default_for_uri(uri, NULL, NULL)) {
 		/* niente programma per questo tipo: le immagini le mostra favilla, il resto lo si dice */
 		if (immagine_semplice(p)) apri_nel_browser(uri);
-		else barra_avviso(f, "Su questo computer non c'è un programma per aprire questo file. Lo trovi nella cartella Scaricati.");
+		else barra_avviso(f, _("Su questo computer non c'è un programma per aprire questo file. Lo trovi nella cartella Scaricati."));
 	}
 	g_free(uri);
 	g_free(p);
@@ -1723,8 +1745,8 @@ static void scaricamento_fallito(WebKitDownload *d, GError *err, gpointer dati) 
 	gboolean pieno = g_object_get_data(G_OBJECT(d), "pieno") != NULL;
 	/* fermato da favilla prima di cominciare: lo si e' gia' detto */
 	if (!p || (!pieno && g_error_matches(err, WEBKIT_DOWNLOAD_ERROR, WEBKIT_DOWNLOAD_ERROR_CANCELLED_BY_USER))) return;
-	char *nome = g_path_get_basename(p), *t = g_strdup_printf(pieno ? "Il disco è quasi pieno: ho fermato %s."
-		: "Non sono riuscito a scaricare %s.", nome);
+	char *nome = g_path_get_basename(p), *t = g_strdup_printf(pieno ? _("Il disco è quasi pieno: ho fermato %s.")
+		: _("Non sono riuscito a scaricare %s."), nome);
 	fprintf(stderr, "favilla: scaricamento non riuscito: %s\n", err->message);
 	barra_avviso(fin_di_scaricamento(d), t);
 	g_free(t);
@@ -1735,12 +1757,12 @@ static void scaricato(WebKitDownload *d, gpointer dati) {
 	(void)dati;
 	const char *p = g_object_get_data(G_OBJECT(d), "percorso");
 	if (g_object_get_data(G_OBJECT(d), "fallito") || !p) return;
-	char *nome = g_path_get_basename(p), *t = g_strdup_printf("Scaricato: %s", nome);
+	char *nome = g_path_get_basename(p), *t = g_strdup_printf(_("Scaricato: %s"), nome);
 	if (barra_apri(fin_di_scaricamento(d), NULL, NULL, t)) {
 		attesa.dato = g_strdup(p);
-		if (apribile(p)) barra_pulsante("_Apri", G_CALLBACK(apri_file), NULL);
-		barra_pulsante("_Mostra nella cartella", G_CALLBACK(mostra_cartella), NULL);
-		barra_pulsante("_Chiudi", G_CALLBACK(barra_chiudi), NULL);
+		if (apribile(p)) barra_pulsante(_("_Apri"), G_CALLBACK(apri_file), NULL);
+		barra_pulsante(_("_Mostra nella cartella"), G_CALLBACK(mostra_cartella), NULL);
+		barra_pulsante(_("_Chiudi"), G_CALLBACK(barra_chiudi), NULL);
 		barra_mostra();
 	}
 	g_free(t);
@@ -1831,8 +1853,8 @@ static void addormenta(Scheda *s) {
 	s->vista = NULL;
 	gtk_widget_destroy(GTK_WIDGET(v));
 	s->addormentata = 1;
-	GtkWidget *scritta = gtk_label_new(s->fin->app ? "Questa app dorme per lasciare memoria alle altre. Clicca qui e si riapre."
-		: "Questa scheda dorme per lasciare memoria alle altre. Torna qui e si riapre.");
+	GtkWidget *scritta = gtk_label_new(s->fin->app ? _("Questa app dorme per lasciare memoria alle altre. Clicca qui e si riapre.")
+		: _("Questa scheda dorme per lasciare memoria alle altre. Torna qui e si riapre."));
 	gtk_box_pack_start(GTK_BOX(s->contenitore), scritta, TRUE, TRUE, 0);
 	gtk_widget_show(scritta);
 }
@@ -1901,7 +1923,7 @@ static Scheda *nuova_scheda(Finestra *f, const char *url) {
 	g_object_set_data(G_OBJECT(s->contenitore), "scheda", s);
 	g_ptr_array_add(schede, s);
 
-	s->etichetta = gtk_label_new("Nuova scheda");
+	s->etichetta = gtk_label_new(_("Nuova scheda"));
 	gtk_label_set_max_width_chars(GTK_LABEL(s->etichetta), 24);
 	gtk_label_set_width_chars(GTK_LABEL(s->etichetta), 12);
 	gtk_label_set_ellipsize(GTK_LABEL(s->etichetta), PANGO_ELLIPSIZE_END);
@@ -1976,11 +1998,14 @@ static char *indirizzo_ricerca(const char *testo) {
 		g_spawn_async(NULL, argv, NULL, G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL);
 		id = "mwmbl";
 	}
-	const char *base = motori[1].indirizzo;
-	for (guint i = 0; i < G_N_ELEMENTS(motori); i++) if (!strcmp(id, motori[i].id)) base = motori[i].indirizzo;
-	char *chiave = g_uri_escape_string(testo, NULL, TRUE);
-	char *url = g_strconcat(base, chiave, NULL);
-	g_free(chiave);
+	const char *base = motori[1].indirizzo, *come = NULL;
+	for (guint i = 0; i < G_N_ELEMENTS(motori); i++) if (!strcmp(id, motori[i].id)) { base = motori[i].indirizzo; come = motori[i].lingua; }
+	/* duckduckgo vuole la regione con la lingua: it-it, fr-fr, ma us-en per l'inglese */
+	char *l = !come ? g_strdup("") : strcmp(id, "duckduckgo") ? g_strdup(lingua)
+		: !strcmp(lingua, "en") ? g_strdup("us-en") : g_strdup_printf("%s-%s", lingua, lingua);
+	char *chiave = g_uri_escape_string(testo, NULL, TRUE), *in_lingua = come ? g_strdup_printf(come, l) : g_strdup("");
+	char *url = g_strconcat(base, chiave, in_lingua, NULL);
+	g_free(chiave); g_free(in_lingua); g_free(l);
 	return url;
 }
 
@@ -2187,7 +2212,7 @@ static GtkWidget *pulsante_menu(const char *voce, GCallback cb, Finestra *f) {
 	gtk_menu_button_set_popup(GTK_MENU_BUTTON(b), menu);
 	gtk_button_set_image(GTK_BUTTON(b), gtk_image_new_from_icon_name("open-menu-symbolic", GTK_ICON_SIZE_BUTTON));
 	gtk_button_set_relief(GTK_BUTTON(b), GTK_RELIEF_NONE);
-	gtk_widget_set_tooltip_text(b, "Menu");
+	gtk_widget_set_tooltip_text(b, _("Menu"));
 	return b;
 }
 
@@ -2235,9 +2260,9 @@ static GtkWidget *testata(Finestra *f) {
 	gtk_box_pack_start(GTK_BOX(titolo), f->lucchetto, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(titolo), f->origine, FALSE, FALSE, 0);
 	gtk_header_bar_set_custom_title(GTK_HEADER_BAR(hb), titolo);
-	gtk_header_bar_pack_start(GTK_HEADER_BAR(hb), pulsante("go-previous-symbolic", "Indietro", G_CALLBACK(indietro), f));
-	gtk_header_bar_pack_start(GTK_HEADER_BAR(hb), pulsante("view-refresh-symbolic", "Ricarica", G_CALLBACK(ricarica), f));
-	gtk_header_bar_pack_end(GTK_HEADER_BAR(hb), pulsante_menu("Apri in Favilla Browser", G_CALLBACK(nel_browser), f));
+	gtk_header_bar_pack_start(GTK_HEADER_BAR(hb), pulsante("go-previous-symbolic", _("Indietro"), G_CALLBACK(indietro), f));
+	gtk_header_bar_pack_start(GTK_HEADER_BAR(hb), pulsante("view-refresh-symbolic", _("Ricarica"), G_CALLBACK(ricarica), f));
+	gtk_header_bar_pack_end(GTK_HEADER_BAR(hb), pulsante_menu(_("Apri in Favilla Browser"), G_CALLBACK(nel_browser), f));
 	return hb;
 }
 
@@ -2247,7 +2272,7 @@ static Finestra *nuova_finestra(App *app, int grande) {
 	f->finestra = gtk_window_new(GTK_WINDOW_TOPLEVEL);
 	GtkWindow *w = GTK_WINDOW(f->finestra);
 	/* il titolo e' il nome dell'app, mai quello della pagina */
-	gtk_window_set_title(w, app ? app->nome : senza_filtro ? "Favilla Browser (blocco della pubblicita' non attivo)" : "Favilla Browser");
+	gtk_window_set_title(w, app ? app->nome : senza_filtro ? _("Favilla Browser (blocco della pubblicita' non attivo)") : "Favilla Browser");
 	gtk_window_set_default_size(w, 1024, 700);
 	if (app && app->icona) gtk_window_set_icon_from_file(w, app->icona, NULL);
 	if (grande) gtk_window_maximize(w);
@@ -2265,11 +2290,11 @@ static Finestra *nuova_finestra(App *app, int grande) {
 		GtkWidget *riga = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
 		g_object_set(riga, "margin-start", 10, "margin-end", 10, "margin-top", 6, "margin-bottom", 6, NULL);
 		f->indirizzo = gtk_entry_new();
-		gtk_entry_set_placeholder_text(GTK_ENTRY(f->indirizzo), "Cerca o scrivi un indirizzo");
+		gtk_entry_set_placeholder_text(GTK_ENTRY(f->indirizzo), _("Cerca o scrivi un indirizzo"));
 		g_signal_connect(f->indirizzo, "activate", G_CALLBACK(vai), f);
 		gtk_box_pack_start(GTK_BOX(riga), f->indirizzo, TRUE, TRUE, 0);
-		GtkWidget *menu = pulsante_menu("Aggiungi come app", G_CALLBACK(menu_aggiungi), f);
-		GtkWidget *v = gtk_menu_item_new_with_label("Aggiungi ai preferiti");
+		GtkWidget *menu = pulsante_menu(_("Aggiungi come app"), G_CALLBACK(menu_aggiungi), f);
+		GtkWidget *v = gtk_menu_item_new_with_label(_("Aggiungi ai preferiti"));
 		g_signal_connect_swapped(v, "activate", G_CALLBACK(menu_preferito), f);
 		gtk_menu_shell_append(GTK_MENU_SHELL(gtk_menu_button_get_popup(GTK_MENU_BUTTON(menu))), v);
 		gtk_widget_show(v);
@@ -2294,7 +2319,7 @@ static Finestra *nuova_finestra(App *app, int grande) {
 		gtk_notebook_set_scrollable(GTK_NOTEBOOK(f->quaderno), TRUE);
 		GtkWidget *piu = gtk_button_new_from_icon_name("list-add-symbolic", GTK_ICON_SIZE_BUTTON);
 		gtk_button_set_relief(GTK_BUTTON(piu), GTK_RELIEF_NONE);
-		gtk_widget_set_tooltip_text(piu, "Nuova scheda (Ctrl+T)");
+		gtk_widget_set_tooltip_text(piu, _("Nuova scheda (Ctrl+T)"));
 		g_signal_connect_swapped(piu, "clicked", G_CALLBACK(scheda_vuota), f);
 		gtk_notebook_set_action_widget(GTK_NOTEBOOK(f->quaderno), piu, GTK_PACK_END);
 		gtk_widget_show(piu);
@@ -2447,6 +2472,10 @@ static void avvia(GApplication *a, gpointer dati) {
 
 	/* tutte le viste stanno nel contesto di default: un processo di rete, gli stessi cookie */
 	WebKitWebContext *c = webkit_web_context_get_default();
+	/* i siti nella lingua scelta, poi in inglese (Accept-Language) */
+	const char *lingue[] = {lingua, "en", NULL};
+	if (strcmp(lingua, "en")) webkit_web_context_set_preferred_languages(c, lingue);
+	else webkit_web_context_set_preferred_languages(c, lingue + 1);
 	webkit_web_context_register_uri_scheme(c, "favilla", pagina_favilla, NULL, NULL);
 	/* le pagine dei siti non possono caricare favilla:nuova */
 	webkit_security_manager_register_uri_scheme_as_local(webkit_web_context_get_security_manager(c), "favilla");
@@ -2469,6 +2498,13 @@ static void avvia(GApplication *a, gpointer dati) {
 
 int main(int argc, char **argv) {
 	avvio = g_get_monotonic_time();
+	setlocale(LC_ALL, "");
+	bindtextdomain(GETTEXT_PACKAGE, "/usr/share/locale");
+	bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
+	const char *l = g_get_language_names()[0];
+	if (g_ascii_isalpha(l[0]) && g_ascii_isalpha(l[1]) && (!l[2] || l[2] == '_' || l[2] == '.')) {
+		lingua[0] = g_ascii_tolower(l[0]); lingua[1] = g_ascii_tolower(l[1]);
+	}
 	/* queste valgono per tutto il processo: contano solo per la favilla che parte per prima */
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--misura") && i + 1 < argc) { misura = 1; scadenza = atoi(argv[++i]); }

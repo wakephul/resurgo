@@ -21,8 +21,10 @@ ferma() {
 }
 
 # il motivo va anche in un file: le impostazioni lo mostrano
+# le frasi nella lingua scelta (resurgo-testo, nella shell)
+t() { resurgo-testo "$@"; }
 errore() {
-	echo "$1" > "$ERRORE"
+	t "$@" > "$ERRORE"
 	echo "resurgo-condividi: $1" >&2
 	ferma
 	exit 1

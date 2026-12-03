@@ -21,7 +21,9 @@ CARTELLE="Desktop Documents Pictures Music Videos Downloads"
 # --- piccoli attrezzi
 
 js() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\n\r\t'; }
-gb() { awk -v b="$1" 'BEGIN { if (b < 1e9) { printf "%d MB\n", b / 1e6; exit } g = b / 1e9; s = (g < 10) ? sprintf("%.1f", g) : sprintf("%.0f", g); sub(/\./, ",", s); print s " GB" }'; }
+# le frasi nella lingua scelta (resurgo-testo, nella shell): la frase coi %s, poi gli argomenti
+t() { resurgo-testo "$@"; }
+gb() { awk -v b="$1" -v v="$(t ",")" 'BEGIN { if (b < 1e9) { printf "%d MB\n", b / 1e6; exit } g = b / 1e9; s = (g < 10) ? sprintf("%.1f", g) : sprintf("%.0f", g); sub(/\./, v, s); print s " GB" }'; }
 # la partizione N di un disco: sda3, nvme0n1p3, mmcblk0p3
 parte() { case $1 in *[0-9]) echo "${1}p$2" ;; *) echo "$1$2" ;; esac; }
 byte_di() { echo $(( $(cat "/sys/class/block/${1#/dev/}/size" 2>/dev/null || echo 0) * 512 )); }
@@ -116,7 +118,7 @@ guarda_windows() {
 	# bitlocker: "-FVE-FS-" al posto del nome del filesystem nel primo settore. dentro non si legge niente
 	if [ "$(dd if="$1" bs=1 skip=3 count=8 2>/dev/null)" = "-FVE-FS-" ]; then
 		W_NOME="Windows (cifrato con BitLocker)"
-		W_MOTIVO="Windows è cifrato con BitLocker e da qui non posso restringerlo. Puoi togliere la cifratura da Windows (Pannello di controllo, Crittografia unità BitLocker) e poi riprovare."
+		W_MOTIVO=$(t "Windows è cifrato con BitLocker e da qui non posso restringerlo. Puoi togliere la cifratura da Windows (Pannello di controllo, Crittografia unità BitLocker) e poi riprovare.")
 		return 0
 	fi
 	[ "$(blkid -p -o value -s TYPE "$1" 2>/dev/null)" = ntfs ] || return 1
@@ -132,14 +134,14 @@ guarda_windows() {
 	W_USATI=$(df -k "$m" | awk 'NR == 2 { print $3 * 1024 }')
 	h=$(trova "$m" hiberfil.sys)
 	if [ -n "$in_uso" ]; then
-		W_MOTIVO="Windows è aperto da Resurgo in questo momento: da qui non lo posso restringere."
+		W_MOTIVO=$(t "Windows è aperto da Resurgo in questo momento: da qui non lo posso restringere.")
 	elif [ -n "$h" ] && dd if="$m/$h" bs=4 count=1 2>/dev/null | grep -q -i '^hibr'; then
-		W_MOTIVO="Windows è in ibernazione, o ha l'avvio rapido attivo. Accendi Windows e spegnilo del tutto: tieni premuto il tasto Maiusc mentre clicchi Arresta il sistema."
+		W_MOTIVO=$(t "Windows è in ibernazione, o ha l'avvio rapido attivo. Accendi Windows e spegnilo del tutto: tieni premuto il tasto Maiusc mentre clicchi Arresta il sistema.")
 	elif [ "$r" != 0 ] || ! echo "$info" | grep -q "might resize at"; then
 		if echo "$info" | grep -q -i "scheduled for check\|chkdsk"; then
-			W_MOTIVO="Windows ha segnato il disco da controllare. Accendi Windows, fai il controllo del disco (chkdsk) e poi riprova."
+			W_MOTIVO=$(t "Windows ha segnato il disco da controllare. Accendi Windows, fai il controllo del disco (chkdsk) e poi riprova.")
 		else
-			W_MOTIVO="Il disco di Windows ha degli errori e non lo posso restringere senza rischi. Accendi Windows, fai il controllo del disco (chkdsk) e poi riprova."
+			W_MOTIVO=$(t "Il disco di Windows ha degli errori e non lo posso restringere senza rischi. Accendi Windows, fai il controllo del disco (chkdsk) e poi riprova.")
 		fi
 	else
 		minimo=$(echo "$info" | sed -n 's/.*might resize at \([0-9]*\) bytes.*/\1/p')
@@ -151,7 +153,7 @@ guarda_windows() {
 		if [ "$W_CEDIBILI" -ge "$MINIMO" ]; then
 			W_RID=true
 		else
-			W_MOTIVO="Windows ha troppo poco spazio libero: ne può cedere $(gb "$W_CEDIBILI"), a Resurgo ne servono almeno $(gb "$MINIMO"). Puoi liberare spazio in Windows e riprovare."
+			W_MOTIVO=$(t "Windows ha troppo poco spazio libero: ne può cedere %s, a Resurgo ne servono almeno %s. Puoi liberare spazio in Windows e riprovare." "$(gb "$W_CEDIBILI")" "$(gb "$MINIMO")")
 		fi
 	fi
 	# gli utenti e i loro documenti. windows xp: "Documents and Settings", con "Documenti" o "My Documents"
@@ -233,8 +235,8 @@ elenca() {
 
 # --- piano
 
-no() { PIANO_OK=false; PIANO_MOTIVO=$1; }
-passo_piano() { PASSI="$PASSI${PASSI:+, }\"$(js "$1")\""; }
+no() { PIANO_OK=false; PIANO_MOTIVO=$(t "$@"); }
+passo_piano() { PASSI="$PASSI${PASSI:+, }\"$(js "$(t "$@")")\""; }
 
 # riempie PIANO_*, e per installa: dove vanno le partizioni (REG_INIZIO, REG_SETTORI), che tabella, che avvio
 piano() {
@@ -243,8 +245,8 @@ piano() {
 	FW=$(firmware); VIVO=$(dal_vivo)
 	R=$(radice); AVVIATO=""; [ -n "$R" ] && AVVIATO=$(disco_di "$R")
 	mkdir -p "$LAVORO"
-	case $MODO in tutto|accanto|libero) ;; *) no "Modo sconosciuto: $MODO."; return ;; esac
-	if [ -z "$DISCO" ] || [ ! -b "$DISCO" ] || [ ! -d "/sys/block/${DISCO#/dev/}" ]; then no "Il disco $DISCO non c'è."; return; fi
+	case $MODO in tutto|accanto|libero) ;; *) no "Modo sconosciuto: %s." "$MODO"; return ;; esac
+	if [ -z "$DISCO" ] || [ ! -b "$DISCO" ] || [ ! -d "/sys/block/${DISCO#/dev/}" ]; then no "Il disco %s non c'è." "$DISCO"; return; fi
 	if [ "$DISCO" = "$AVVIATO" ] && [ "$VIVO" != windows ]; then no "Resurgo sta girando da questo disco: non ci si può installare sopra. Scegli l'altro disco."; return; fi
 	if [ "$DISCO" = "$AVVIATO" ] && [ "$MODO" = tutto ]; then no "Resurgo sta girando da un file su questo disco: non posso cancellarlo tutto. Scegli lo spazio liberato da Windows."; return; fi
 	BYTE=$(byte_di "$DISCO"); SS=$(settore "$DISCO"); T=$(tabella "$DISCO")
@@ -260,7 +262,7 @@ piano() {
 		for p in $(partizioni "$DISCO" | awk '{ print $1 }'); do
 			if [ -n "$(montata_su "$(parte "$DISCO" "$p")")" ]; then no "Una parte di questo disco è in uso. Riavvia e riprova."; return; fi
 		done
-		if [ "$BYTE" -lt "$MINIMO" ]; then no "Il disco è troppo piccolo: ha $(gb "$BYTE"), Resurgo ne vuole almeno $(gb "$MINIMO")."; return; fi
+		if [ "$BYTE" -lt "$MINIMO" ]; then no "Il disco è troppo piccolo: ha %s, Resurgo ne vuole almeno %s." "$(gb "$BYTE")" "$(gb "$MINIMO")"; return; fi
 		if [ "$FW" = uefi ]; then NUOVA_TABELLA=gpt; STILE=efi; else NUOVA_TABELLA=dos; STILE=bios; fi
 		# 1 MiB all'inizio, 1 MiB alla fine (la copia della tabella gpt)
 		REG_INIZIO=$((MIB / SS)); REG_SETTORI=$(( (BYTE - 2 * MIB) / SS ))
@@ -271,12 +273,12 @@ piano() {
 			fi
 			lib=$(df -k /var | awk 'NR == 2 { print $4 * 1024 }')
 			if [ "$((DOC + 256 * MIB))" -gt "$lib" ]; then
-				no "I documenti di Windows ($(gb "$DOC")) non stanno sulla chiavetta, che ha $(gb "$lib") liberi. Usa una chiavetta più grande, oppure installa Resurgo accanto a Windows."; return
+				no "I documenti di Windows (%s) non stanno sulla chiavetta, che ha %s liberi. Usa una chiavetta più grande, oppure installa Resurgo accanto a Windows." "$(gb "$DOC")" "$(gb "$lib")"; return
 			fi
 		fi
-		passo_piano "Il disco ($(gb "$BYTE")) viene cancellato tutto"
+		passo_piano "Il disco (%s) viene cancellato tutto" "$(gb "$BYTE")"
 		[ -n "$WIN" ] && passo_piano "Windows e i suoi file spariscono"
-		[ $documenti = 1 ] && passo_piano "Prima copio i documenti di Windows ($(gb "$DOC")) sulla chiavetta"
+		[ $documenti = 1 ] && passo_piano "Prima copio i documenti di Windows (%s) sulla chiavetta" "$(gb "$DOC")"
 		;;
 	accanto)
 		if [ -z "$WIN" ]; then no "Su questo disco non c'è Windows."; return; fi
@@ -289,8 +291,8 @@ piano() {
 			RICHIESTI=$(mib_giu $((S_CEDIBILI / 2)))
 			[ "$RICHIESTI" -ge 20000000000 ] || RICHIESTI=$(( S_CEDIBILI < 20000000000 ? S_CEDIBILI : $(mib_giu 20000000000) ))
 		fi
-		if [ "$RICHIESTI" -lt "$MINIMO" ]; then no "A Resurgo servono almeno $(gb "$MINIMO")."; return; fi
-		if [ "$RICHIESTI" -gt "$S_CEDIBILI" ]; then no "Windows può cedere al massimo $(gb "$S_CEDIBILI")."; return; fi
+		if [ "$RICHIESTI" -lt "$MINIMO" ]; then no "A Resurgo servono almeno %s." "$(gb "$MINIMO")"; return; fi
+		if [ "$RICHIESTI" -gt "$S_CEDIBILI" ]; then no "Windows può cedere al massimo %s." "$(gb "$S_CEDIBILI")"; return; fi
 		W_NUOVA=$((WB - RICHIESTI)); WDOPO=$W_NUOVA
 		# lo spazio liberato, piu' quello gia' libero subito dopo windows
 		n=${WIN##*[!0-9]}
@@ -299,18 +301,18 @@ piano() {
 		dopo=$(liberi "$DISCO" | awk -v f=$(( $1 + $2 )) '$1 == f { print $2 }')
 		REG_SETTORI=$(( RICHIESTI / SS + ${dopo:-0} ))
 		RESURGO=$((REG_SETTORI * SS))
-		passo_piano "Windows passa da $(gb "$WB") a $(gb "$W_NUOVA")"
+		passo_piano "Windows passa da %s a %s" "$(gb "$WB")" "$(gb "$W_NUOVA")"
 		;;
 	libero)
 		if [ -z "$T" ]; then no "Il disco è vuoto: scegli di usare tutto il disco."; return; fi
 		set -- $(liberi "$DISCO" | head -1)
 		if [ $# = 0 ] || [ $(( $2 * SS )) -lt "$MINIMO" ]; then
-			no "Sul disco non c'è abbastanza spazio libero: ce ne sono $(gb "$(( ${2:-0} * SS ))"), a Resurgo ne servono almeno $(gb "$MINIMO")."; return
+			no "Sul disco non c'è abbastanza spazio libero: ce ne sono %s, a Resurgo ne servono almeno %s." "$(gb "$(( ${2:-0} * SS ))")" "$(gb "$MINIMO")"; return
 		fi
 		REG_INIZIO=$1; REG_SETTORI=$2
 		if [ -n "$GB" ]; then
 			s=$(( $(mib_giu $((GB * 1000000000))) / SS ))
-			if [ $((s * SS)) -lt "$MINIMO" ]; then no "A Resurgo servono almeno $(gb "$MINIMO")."; return; fi
+			if [ $((s * SS)) -lt "$MINIMO" ]; then no "A Resurgo servono almeno %s." "$(gb "$MINIMO")"; return; fi
 			[ "$s" -lt "$REG_SETTORI" ] && REG_SETTORI=$s
 		fi
 		RESURGO=$((REG_SETTORI * SS)); WDOPO=$WPRIMA
@@ -343,12 +345,12 @@ piano() {
 	# 1 MiB tra una logica e l'altra (il settore che le descrive)
 	sopra=$(( (AVVIO_MB + 2 * SISTEMA_MB + (ESTESA == 1 ? 4 : 0)) * MIB ))
 	DATI=$(( RESURGO - sopra ))
-	if [ "$RESURGO" -lt "$MINIMO" ]; then no "Per Resurgo ci sono solo $(gb "$RESURGO"), ne servono almeno $(gb "$MINIMO")."; return; fi
+	if [ "$RESURGO" -lt "$MINIMO" ]; then no "Per Resurgo ci sono solo %s, ne servono almeno %s." "$(gb "$RESURGO")" "$(gb "$MINIMO")"; return; fi
 	if [ $documenti = 1 ] && [ "$DOC" -gt $((DATI - 512 * MIB)) ]; then
-		no "I documenti di Windows ($(gb "$DOC")) non stanno nello spazio di Resurgo ($(gb "$DATI") per i file). Dai più spazio a Resurgo, oppure non copiarli."; return
+		no "I documenti di Windows (%s) non stanno nello spazio di Resurgo (%s per i file). Dai più spazio a Resurgo, oppure non copiarli." "$(gb "$DOC")" "$(gb "$DATI")"; return
 	fi
-	passo_piano "Resurgo prende $(gb "$RESURGO"), di cui $(gb "$DATI") per i tuoi file"
-	[ $documenti = 1 ] && passo_piano "I documenti di Windows ($(gb "$DOC")) finiscono nella cartella Da Windows"
+	passo_piano "Resurgo prende %s, di cui %s per i tuoi file" "$(gb "$RESURGO")" "$(gb "$DATI")"
+	[ $documenti = 1 ] && passo_piano "I documenti di Windows (%s) finiscono nella cartella Da Windows" "$(gb "$DOC")"
 	if [ "$STILE" = bios ] && [ -n "$WIN" ] && [ "$MODO" != tutto ]; then passo_piano "All'accensione puoi scegliere tra Resurgo e Windows"; fi
 	if [ "$STILE" = efi ] && [ -n "$WIN" ] && [ "$MODO" != tutto ]; then passo_piano "Resurgo si aggiunge all'avvio del computer, e da lì puoi scegliere anche Windows"; fi
 	true
@@ -363,10 +365,10 @@ stampa_piano() {
 # --- installa
 
 I=0; N=1
-passo() { I=$((I + 1)); echo "PASSO $I $N $1"; percento 0; }
+passo() { I=$((I + 1)); echo "PASSO $I $N $(t "$@")"; percento 0; }
 percento() { echo "PERCENTO $(( ((I - 1) * 100 + $1) / N ))"; }
-STATO="Il disco non è stato toccato."
-fallisce() { echo "ERRORE $1 $STATO"; exit 1; }
+STATO=$(t "Il disco non è stato toccato.")
+fallisce() { echo "ERRORE $(t "$@") $STATO"; exit 1; }
 pulisci() {
 	for m in $(awk -v l="$LAVORO" 'index($2, l) == 1 { print $2 }' /proc/mounts | sort -r); do umount "$m" 2>/dev/null; done
 }
@@ -535,9 +537,9 @@ installa() {
 		passo "Restringo Windows"
 		percento 10
 		if ! out=$(echo y | ntfsresize --no-progress-bar -s "$W_NUOVA" "$WIN" 2>&1); then
-			fallisce "Windows non si è ristretto ($(echo "$out" | grep -i error | head -1))."
+			fallisce "Windows non si è ristretto (%s)." "$(echo "$out" | grep -i error | head -1)"
 		fi
-		STATO="Windows è stato ristretto e parte come prima. Resurgo non è installato."
+		STATO=$(t "Windows è stato ristretto e parte come prima. Resurgo non è installato.")
 		n=${WIN##*[!0-9]}
 		echo ", $((W_NUOVA / SS))" | sfdisk -q --no-reread --no-tell-kernel -N "$n" "$DISCO" >/dev/null 2>&1 \
 			|| fallisce "La partizione di Windows non si è ristretta."
@@ -548,7 +550,7 @@ installa() {
 	A=$((MIB / SS)); SA=$((AVVIO_MB * A)); SS1=$((SISTEMA_MB * A))
 	if [ "$MODO" = tutto ]; then
 		pulisci
-		STATO="Il disco è stato cancellato e Resurgo non è installato: così il disco non parte. Puoi riprovare."
+		STATO=$(t "Il disco è stato cancellato e Resurgo non è installato: così il disco non parte. Puoi riprovare.")
 		if [ "$NUOVA_TABELLA" = gpt ]; then
 			# avvio e' la partizione di sistema efi
 			printf 'label: gpt\nstart=%s, size=%s, type=U, name=AVVIO\nstart=%s, size=%s, type=L, name=sistemaA\nstart=%s, size=%s, type=L, name=sistemaB\nstart=%s, size=%s, type=L, name=dati\n' \
@@ -560,8 +562,8 @@ installa() {
 		sfdisk -q --wipe always --wipe-partitions always "$DISCO" < "$LAVORO/tabella" >/dev/null 2>&1 || fallisce "La tabella delle partizioni non si scrive."
 		NUMERI="1 2 3 4"
 	else
-		STATO="Windows parte come prima. Resurgo non è installato: lo spazio per lui è rimasto libero."
-		[ "$MODO" = accanto ] && STATO="Windows è stato ristretto e parte come prima. Resurgo non è installato: lo spazio per lui è rimasto libero."
+		STATO=$(t "Windows parte come prima. Resurgo non è installato: lo spazio per lui è rimasto libero.")
+		[ "$MODO" = accanto ] && STATO=$(t "Windows è stato ristretto e parte come prima. Resurgo non è installato: lo spazio per lui è rimasto libero.")
 		usati=$(partizioni "$DISCO" | awk '{ print $1 }')
 		if [ "$ESTESA" = 1 ]; then
 			e=$(for k in 1 2 3 4; do echo "$usati" | grep -q -x "$k" || echo "$k"; done | head -1)
@@ -676,8 +678,8 @@ installa() {
 	fi
 	sync; umount "$V"
 	percento 60
-	STATO="Resurgo è copiato, ma il computer non lo sa ancora avviare. Windows parte come prima."
-	[ "$MODO" = tutto ] && STATO="Resurgo è copiato, ma il disco non sa ancora partire. Puoi riprovare."
+	STATO=$(t "Resurgo è copiato, ma il computer non lo sa ancora avviare. Windows parte come prima.")
+	[ "$MODO" = tutto ] && STATO=$(t "Resurgo è copiato, ma il disco non sa ancora partire. Puoi riprovare.")
 	if [ "$STILE" = bios ]; then
 		# come grub-bios-setup: core.img dal settore 1 (con quanti settori seguono, a 508 del primo),
 		# boot.img nei primi 440 byte dell'mbr, la tabella resta. si scrive per ultimo: prima windows parte com'era
@@ -719,12 +721,12 @@ installa() {
 			mount -o remount,ro /media/vivo 2>/dev/null
 		fi
 		if [ -n "$f" ] && [ ! -e "/media/vivo$f" ]; then
-			echo "FATTO Resurgo è installato. Riavvia il computer. La prima volta che riaccendi Windows, la cartella C:\Resurgo sparisce da sola."
+			echo "FATTO $(t "Resurgo è installato. Riavvia il computer. La prima volta che riaccendi Windows, la cartella %s sparisce da sola." 'C:\Resurgo')"
 		else
-			echo "FATTO Resurgo è installato. Riavvia il computer. In Windows, togli la cartella C:\Resurgo con il programma di Resurgo (Togli Resurgo)."
+			echo "FATTO $(t "Resurgo è installato. Riavvia il computer. In Windows, togli la cartella %s con il programma di Resurgo (Togli Resurgo)." 'C:\Resurgo')"
 		fi
-	elif [ "$VIVO" = chiavetta ]; then echo "FATTO Resurgo è installato. Togli la chiavetta e riavvia."
-	else echo "FATTO Resurgo è installato. Riavvia il computer."; fi
+	elif [ "$VIVO" = chiavetta ]; then echo "FATTO $(t "Resurgo è installato. Togli la chiavetta e riavvia.")"
+	else echo "FATTO $(t "Resurgo è installato. Riavvia il computer.")"; fi
 }
 
 # --- argomenti

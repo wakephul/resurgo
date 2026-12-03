@@ -5,10 +5,13 @@
  * RESURGO_MOTORE=percorso usa un altro motore, senza doas (per le prove: build/prova/motore-finto).
  * pagine: dove, come, spazio (solo accanto a windows), documenti (se windows ha utenti), riepilogo,
  * avanzamento, fine. avanti e' alt+a, indietro alt+d, installa alt+i.
+ * in basso a sinistra la lingua (lingua.h): la finestra riparte subito in quella, e il sistema installato la
+ * prende dalla casa, che il motore copia sul disco.
  */
 #include <gtk/gtk.h>
 #include <json-glib/json-glib.h>
 #include <string.h>
+#include "lingua.h"
 
 #define MOTORE "/usr/sbin/resurgo-installa-disco"
 #define GIB 1073741824.0
@@ -28,7 +31,8 @@ typedef struct { char *testo; double byte; guint colore; } Pezzo;
 typedef struct { Pezzo p[4]; int n; } Barra;
 
 static struct {
-	GtkWidget *finestra, *pile, *indietro, *avanti, *segno;
+	GtkWidget *finestra, *pile, *indietro, *avanti, *segno, *lingua;
+	char **argv;
 	/* dove */
 	GtkWidget *dischi, *dove_nota;
 	/* come */
@@ -60,7 +64,9 @@ static char *gb(double byte) {
 	double g = byte / 1e9;
 	if (g < 1) return g_strdup_printf("%.0f MB", byte / 1e6);
 	char *t = g < 10 ? g_strdup_printf("%.1f GB", g) : g_strdup_printf("%.0f GB", g);
-	for (char *c = t; *c; c++) if (*c == '.') *c = ',';
+	/* traduttori: il separatore dei decimali, "," o "." */
+	const char *virgola = _(",");
+	for (char *c = t; *c; c++) if (*c == '.') *c = *virgola;
 	return t;
 }
 
@@ -180,7 +186,7 @@ static void risposta(GObject *o, GAsyncResult *r, gpointer dati) {
 		json = uscita ? json_from_string(uscita, NULL) : NULL;
 		if (json && !JSON_NODE_HOLDS_OBJECT(json)) { json_node_unref(json); json = NULL; }
 	}
-	((Risposta)dati)(json, e ? e->message : err && *err ? err : "il motore non ha risposto");
+	((Risposta)dati)(json, e ? e->message : err && *err ? err : _("il motore non ha risposto"));
 	g_clear_error(&e);
 	g_free(uscita); g_free(err);
 }
@@ -229,7 +235,7 @@ static void aggiorna_pulsanti(void) {
 	const char *ora = gtk_stack_get_visible_child_name(GTK_STACK(s.pile));
 	int n = 0, qui = 0;
 	for (int k = 0; ordine[k]; k++) if (serve(ordine[k])) { n++; if (!strcmp(ordine[k], ora)) qui = n; }
-	char *t = qui ? g_strdup_printf("Passo %d di %d", qui, n) : g_strdup("");
+	char *t = qui ? g_strdup_printf(_("Passo %d di %d"), qui, n) : g_strdup("");
 	gtk_label_set_text(GTK_LABEL(s.segno), t);
 	g_free(t);
 	gboolean scelta = qui > 0;
@@ -239,9 +245,11 @@ static void aggiorna_pulsanti(void) {
 	if (!strcmp(ora, "come")) puo = s.modo != NULL;
 	if (!strcmp(ora, "riepilogo"))
 		puo = s.piano_ok && (strcmp(s.modo, "tutto") || gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(s.r_capito)));
-	gtk_button_set_label(GTK_BUTTON(s.avanti), !strcmp(ora, "riepilogo") ? "_Installa" :
-		!strcmp(ora, "fine") ? (s.riuscito ? "_Riavvia" : "_Chiudi") : "_Avanti");
+	gtk_button_set_label(GTK_BUTTON(s.avanti), !strcmp(ora, "riepilogo") ? _("_Installa") :
+		!strcmp(ora, "fine") ? (s.riuscito ? _("_Riavvia") : _("_Chiudi")) : _("_Avanti"));
 	gtk_widget_set_visible(s.avanti, scelta || (!strcmp(ora, "fine")));
+	/* la lingua solo prima di cominciare: ripartire butta via le scelte, non un'installazione */
+	gtk_widget_set_visible(s.lingua, !s.scrivendo && !s.finito);
 	gtk_widget_set_sensitive(s.avanti, puo || !strcmp(ora, "fine"));
 }
 
@@ -264,23 +272,23 @@ static void disco_scelto(GtkListBox *l, GtkListBoxRow *riga, gpointer d) {
 
 static char *cosa_ce(JsonObject *d) {
 	GString *t = g_string_new("");
-	if (vero(d, "rimovibile")) g_string_append(t, "Disco esterno. ");
+	if (vero(d, "rimovibile")) g_string_append(t, _("Disco esterno. "));
 	JsonArray *sis = json_object_has_member(d, "sistemi") ? json_object_get_array_member(d, "sistemi") : NULL;
 	guint n = sis ? json_array_get_length(sis) : 0;
 	for (guint k = 0; k < n; k++) {
 		JsonObject *o = json_array_get_object_element(sis, k);
 		char *usati = gb(numero(o, "usati_byte")), *tot = gb(numero(o, "byte"));
-		const char *nome = *testo_di(o, "nome") ? testo_di(o, "nome") : "un altro sistema";
-		if (numero(o, "usati_byte") > 0) g_string_append_printf(t, "C'è %s: usa %s su %s. ", nome, usati, tot);
+		const char *nome = *testo_di(o, "nome") ? testo_di(o, "nome") : _("un altro sistema");
+		if (numero(o, "usati_byte") > 0) g_string_append_printf(t, _("C'è %s: usa %s su %s. "), nome, usati, tot);
 		else g_string_append_printf(t, "C'è %s. ", nome);
 		g_free(usati); g_free(tot);
 	}
-	if (numero(d, "libero_byte") > 0) { char *l = gb(numero(d, "libero_byte")); g_string_append_printf(t, "Spazio libero: %s. ", l); g_free(l); }
+	if (numero(d, "libero_byte") > 0) { char *l = gb(numero(d, "libero_byte")); g_string_append_printf(t, _("Spazio libero: %s. "), l); g_free(l); }
 	if (!n && !numero(d, "libero_byte"))
-		g_string_append(t, !*testo_di(d, "tabella") ? "Il disco è vuoto." : "Non c'è un sistema che conosco.");
+		g_string_append(t, !*testo_di(d, "tabella") ? _("Il disco è vuoto.") : _("Non c'è un sistema che conosco."));
 	if (numero(d, "byte") < MINIMO) {
 		char *m = gb(MINIMO);
-		g_string_printf(t, "Troppo piccolo: Resurgo ha bisogno di almeno %s.", m);
+		g_string_printf(t, _("Troppo piccolo: Resurgo ha bisogno di almeno %s."), m);
 		g_free(m);
 	}
 	return g_string_free(t, FALSE);
@@ -300,7 +308,7 @@ static void riempi_dischi(JsonObject *el) {
 		if (e_avvio && !da_windows) continue;
 		char *grande = gb(numero(d, "byte"));
 		char *nome = *testo_di(d, "modello") ? g_strdup_printf("%s  (%s)", testo_di(d, "modello"), grande)
-			: g_strdup_printf("Disco da %s", grande);
+			: g_strdup_printf(_("Disco da %s"), grande);
 		char *dice = cosa_ce(d);
 		GtkWidget *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
 		GtkWidget *icona = gtk_image_new_from_icon_name("drive-harddisk", GTK_ICON_SIZE_DND);
@@ -322,15 +330,15 @@ static void riempi_dischi(JsonObject *el) {
 		g_free(grande); g_free(nome); g_free(dice);
 	}
 	GString *nota = g_string_new("");
-	if (!buoni) g_string_append(nota, "Non trovo un disco dove installare Resurgo. ");
-	if (!strcmp(testo_di(el, "dal_vivo"), "chiavetta")) g_string_append(nota, "La chiavetta da cui sta partendo Resurgo non è in elenco.");
+	if (!buoni) g_string_append(nota, _("Non trovo un disco dove installare Resurgo. "));
+	if (!strcmp(testo_di(el, "dal_vivo"), "chiavetta")) g_string_append(nota, _("La chiavetta da cui sta partendo Resurgo non è in elenco."));
 	if (da_windows) {
 		/* le scelte fatte in windows (C:\Resurgo\scelte.json): per ora solo se copiare i documenti */
 		JsonParser *p = json_parser_new();
 		if (json_parser_load_from_file(p, "/media/vivo/Resurgo/scelte.json", NULL) && JSON_NODE_HOLDS_OBJECT(json_parser_get_root(p)))
 			gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(s.copia), vero(json_node_get_object(json_parser_get_root(p)), "documenti"));
 		g_object_unref(p);
-		g_string_append(nota, "Resurgo sta partendo dai file messi da Windows: installalo sullo stesso disco, nello spazio che hai liberato.");
+		g_string_append(nota, _("Resurgo sta partendo dai file messi da Windows: installalo sullo stesso disco, nello spazio che hai liberato."));
 	}
 	gtk_label_set_text(GTK_LABEL(s.dove_nota), nota->str);
 	g_string_free(nota, TRUE);
@@ -341,7 +349,7 @@ static void riempi_dischi(JsonObject *el) {
 static void elencati(JsonNode *json, const char *errore) {
 	gtk_spinner_stop(GTK_SPINNER(s.attesa_giro));
 	if (!json) {
-		char *t = g_strdup_printf("Non riesco a leggere i dischi di questo computer. Il motore dice: %s", errore);
+		char *t = g_strdup_printf(_("Non riesco a leggere i dischi di questo computer. Il motore dice: %s"), errore);
 		gtk_label_set_text(GTK_LABEL(s.attesa_testo), t);
 		g_free(t);
 		gtk_widget_hide(s.attesa_giro);
@@ -377,7 +385,7 @@ static void prepara_come(void) {
 	s.gb_max = s.windows ? (int)(numero(s.windows, "cedibili_byte") / GB) : 0;
 	const char *perche = NULL;
 	if (s.windows && (!vero(s.windows, "ridimensionabile") || s.gb_max < MINIMO_GB))
-		perche = *testo_di(s.windows, "motivo") ? testo_di(s.windows, "motivo") : "Windows non si può restringere.";
+		perche = *testo_di(s.windows, "motivo") ? testo_di(s.windows, "motivo") : _("Windows non si può restringere.");
 	/* partiti da windows lo spazio e' gia' stato liberato: "accanto" confonderebbe (windows e' aperto da noi) */
 	gboolean da_windows = s.elenco && !strcmp(testo_di(json_node_get_object(s.elenco), "dal_vivo"), "windows");
 	gboolean accanto = s.windows != NULL && !da_windows, puo_accanto = accanto && !perche;
@@ -392,12 +400,12 @@ static void prepara_come(void) {
 	gtk_widget_set_sensitive(s.d_accanto, puo_accanto);
 	gtk_widget_set_visible(s.perche_accanto, accanto && perche);
 	if (perche) {
-		char *t = g_strdup_printf("Adesso non si può. %s\nQuando l'hai sistemato, riapri l'installazione.", perche);
+		char *t = g_strdup_printf(_("Adesso non si può. %s\nQuando l'hai sistemato, riapri l'installazione."), perche);
 		gtk_label_set_text(GTK_LABEL(s.perche_accanto), t);
 		g_free(t);
 	}
 	const char *nome = s.windows && *testo_di(s.windows, "nome") ? testo_di(s.windows, "nome") : "Windows";
-	char *t = g_strdup_printf("%s resta con i suoi programmi e i suoi file. All'accensione scegli quale dei due far partire.", nome);
+	char *t = g_strdup_printf(_("%s resta con i suoi programmi e i suoi file. All'accensione scegli quale dei due far partire."), nome);
 	gtk_label_set_text(GTK_LABEL(s.d_accanto), t);
 	g_free(t);
 
@@ -406,12 +414,12 @@ static void prepara_come(void) {
 	gtk_widget_set_visible(s.r_libero, puo_libero);
 	gtk_widget_set_visible(s.d_libero, puo_libero);
 	char *l = gb(libero);
-	t = g_strdup_printf("Resurgo usa i %s liberi del disco. Quello che c'è già resta com'è.", l);
+	t = g_strdup_printf(_("Resurgo usa i %s liberi del disco. Quello che c'è già resta com'è."), l);
 	gtk_label_set_text(GTK_LABEL(s.d_libero), t);
 	g_free(t); g_free(l);
 
-	t = s.windows ? g_strdup_printf("Il disco viene cancellato, %s compreso, e Resurgo prende tutto lo spazio.", nome)
-		: g_strdup("Il disco viene cancellato e Resurgo prende tutto lo spazio.");
+	t = s.windows ? g_strdup_printf(_("Il disco viene cancellato, %s compreso, e Resurgo prende tutto lo spazio."), nome)
+		: g_strdup(_("Il disco viene cancellato e Resurgo prende tutto lo spazio."));
 	gtk_label_set_text(GTK_LABEL(s.d_tutto), t);
 	g_free(t);
 
@@ -429,11 +437,11 @@ static void spazio_cambiato(GtkRange *r, gpointer d) {
 	double tolti = gtk_range_get_value(r) * GB, libero = numero(s.disco, "libero_byte");
 	double win = numero(s.windows, "byte"), usati = numero(s.windows, "usati_byte");
 	char *w = gb(win), *u = gb(usati), *dopo = gb(win - tolti), *rg = gb(tolti + libero), *tg = gb(tolti), *lg = gb(libero);
-	char *t = g_strdup_printf("Windows: %s, ne usa %s  →  %s", w, u, dopo);
+	char *t = g_strdup_printf(_("Windows: %s, ne usa %s  →  %s"), w, u, dopo);
 	gtk_label_set_text(GTK_LABEL(s.n_windows), t);
 	g_free(t);
-	t = libero >= 1e8 ? g_strdup_printf("Resurgo: %s  (%s tolti a Windows e %s già liberi)", rg, tg, lg)
-		: g_strdup_printf("Resurgo: %s", rg);
+	t = libero >= 1e8 ? g_strdup_printf(_("Resurgo: %s  (%s tolti a Windows e %s già liberi)"), rg, tg, lg)
+		: g_strdup_printf(_("Resurgo: %s"), rg);
 	gtk_label_set_text(GTK_LABEL(s.n_resurgo), t);
 	g_free(t);
 	char *tw = g_strdup_printf("Windows %s", dopo), *tr = g_strdup_printf("Resurgo %s", rg);
@@ -447,7 +455,7 @@ static void spazio_cambiato(GtkRange *r, gpointer d) {
 static void prepara_spazio(void) {
 	double win = numero(s.windows, "byte"), usati = numero(s.windows, "usati_byte"), libero = numero(s.disco, "libero_byte");
 	char *w = gb(win), *l = gb(libero);
-	char *tw = g_strdup_printf("Windows %s", w), *tl = g_strdup_printf("libero %s", l);
+	char *tw = g_strdup_printf("Windows %s", w), *tl = g_strdup_printf(_("libero %s"), l);
 	s.adesso.n = 0;
 	barra_metti(&s.adesso, 0, "", usati, C_WIN_USATO);
 	barra_metti(&s.adesso, 1, tw, win - usati, C_WIN_LIBERO);
@@ -458,8 +466,10 @@ static void prepara_spazio(void) {
 	/* proposta, come il motore: la meta' di quello che si puo' dare, almeno 20 GB se ci stanno */
 	gtk_range_set_value(GTK_RANGE(s.cursore), MIN(s.gb_max, MAX(20, s.gb_max / 2)));
 	char *min = gb(MINIMO_GB * GB), *max = gb(s.gb_max * GB), *cons = gb(20 * GB);
-	char *t = g_strdup_printf("A Windows puoi togliere da %s a %s: tiene sempre lo spazio che usa, più un margine.%s%s%s",
-		min, max, s.gb_max >= 20 ? " Per Resurgo consiglio almeno " : "", s.gb_max >= 20 ? cons : "", s.gb_max >= 20 ? "." : "");
+	char *consiglio = s.gb_max >= 20 ? g_strdup_printf(_(" Per Resurgo consiglio almeno %s."), cons) : g_strdup("");
+	char *t = g_strdup_printf(_("A Windows puoi togliere da %s a %s: tiene sempre lo spazio che usa, più un margine.%s"),
+		min, max, consiglio);
+	g_free(consiglio);
 	gtk_label_set_text(GTK_LABEL(s.n_limiti), t);
 	g_free(t); g_free(min); g_free(max); g_free(cons);
 	spazio_cambiato(GTK_RANGE(s.cursore), NULL);
@@ -479,8 +489,8 @@ static void prepara_documenti(void) {
 	gtk_label_set_text(GTK_LABEL(s.d_utenti), t->str);
 	g_string_free(t, TRUE);
 	gtk_label_set_text(GTK_LABEL(s.d_dove), !strcmp(s.modo, "tutto")
-		? "Prima di cancellare il disco li metto al sicuro sulla chiavetta, poi li sposto in Resurgo."
-		: "Windows resta com'è: i documenti restano anche lì.");
+		? _("Prima di cancellare il disco li metto al sicuro sulla chiavetta, poi li sposto in Resurgo.")
+		: _("Windows resta com'è: i documenti restano anche lì."));
 }
 
 /* ---------- riepilogo ---------- */
@@ -497,7 +507,7 @@ static void pianificato(JsonNode *json, const char *errore) {
 	s.piano_ok = p && vero(p, "ok");
 	if (!s.piano_ok) {
 		const char *m = p ? testo_di(p, "motivo") : errore;
-		char *t = g_strdup_printf("Così non si può installare. %s", m);
+		char *t = g_strdup_printf(_("Così non si può installare. %s"), m);
 		gtk_label_set_text(GTK_LABEL(s.r_motivo), t);
 		g_free(t);
 		gtk_widget_show(s.r_motivo);
@@ -538,10 +548,10 @@ static void prepara_riepilogo(void) {
 	if (tutto) {
 		char *g = gb(numero(s.disco, "byte"));
 		const char *modello = testo_di(s.disco, "modello");
-		char *disco = *modello ? g_strdup_printf("il disco %s (%s)", modello, g) : g_strdup_printf("il disco da %s", g);
+		char *disco = *modello ? g_strdup_printf(_("il disco %s (%s)"), modello, g) : g_strdup_printf(_("il disco da %s"), g);
 		char *t = s.windows
-			? g_strdup_printf("Verrà cancellato tutto %s: %s e tutti i file che ci sono sopra.", disco, testo_di(s.windows, "nome"))
-			: g_strdup_printf("Verrà cancellato tutto %s, con tutto quello che c'è sopra.", disco);
+			? g_strdup_printf(_("Verrà cancellato tutto %s: %s e tutti i file che ci sono sopra."), disco, testo_di(s.windows, "nome"))
+			: g_strdup_printf(_("Verrà cancellato tutto %s, con tutto quello che c'è sopra."), disco);
 		g_free(disco);
 		gtk_label_set_text(GTK_LABEL(s.r_cancella), t);
 		g_free(t); g_free(g);
@@ -554,12 +564,12 @@ static void prepara_riepilogo(void) {
 static void fine(void) {
 	s.scrivendo = FALSE;
 	s.finito = TRUE;
-	gtk_label_set_text(GTK_LABEL(s.f_titolo), s.riuscito ? "Installazione finita" : "L'installazione non è riuscita");
+	gtk_label_set_text(GTK_LABEL(s.f_titolo), s.riuscito ? _("Installazione finita") : _("L'installazione non è riuscita"));
 	char *t;
-	if (s.riuscito) t = g_strdup_printf("%s\nQuando riaccendi il computer, Resurgo parte dal disco.",
-		s.ultimo_errore ? s.ultimo_errore : "Togli la chiavetta e riavvia.");
-	else t = g_strdup_printf("%s\n\nI dettagli sono in " REGISTRO ".",
-		s.ultimo_errore ? s.ultimo_errore : "Il motore si è fermato senza dire perché. Lo stato del disco non è noto.");
+	if (s.riuscito) t = g_strdup_printf(_("%s\nQuando riaccendi il computer, Resurgo parte dal disco."),
+		s.ultimo_errore ? s.ultimo_errore : _("Togli la chiavetta e riavvia."));
+	else t = g_strdup_printf(_("%s\n\nI dettagli sono in %s."),
+		s.ultimo_errore ? s.ultimo_errore : _("Il motore si è fermato senza dire perché. Lo stato del disco non è noto."), REGISTRO);
 	gtk_label_set_text(GTK_LABEL(s.f_testo), t);
 	g_free(t);
 	entra("fine");
@@ -585,7 +595,7 @@ static void riga_letta(GObject *o, GAsyncResult *r, gpointer d) {
 	if (f) { fprintf(f, "%s\n", riga); fclose(f); }
 	int a, b, n = 0;
 	if (sscanf(riga, "PASSO %d %d %n", &a, &b, &n) == 2 && n) {
-		char *t = g_strdup_printf("Passo %d di %d: %s", a, b, riga + n);
+		char *t = g_strdup_printf(_("Passo %d di %d: %s"), a, b, riga + n);
 		gtk_label_set_text(GTK_LABEL(s.a_passo), t);
 		g_free(t);
 	} else if (sscanf(riga, "PERCENTO %d", &a) == 1) {
@@ -613,7 +623,7 @@ static void installa(void) {
 	g_ptr_array_free(a, TRUE);
 	s.riuscito = FALSE;
 	if (!p) {
-		s.ultimo_errore = g_strdup_printf("Non riesco a far partire l'installazione (%s). Il disco non è stato toccato.", e->message);
+		s.ultimo_errore = g_strdup_printf(_("Non riesco a far partire l'installazione (%s). Il disco non è stato toccato."), e->message);
 		g_error_free(e);
 		fine();
 		return;
@@ -661,6 +671,14 @@ static void premuto_avanti(GtkButton *b, gpointer d) {
 	sposta(+1);
 }
 
+static void lingua_cambiata(GtkComboBox *t, gpointer d) {
+	(void)d;
+	int k = gtk_combo_box_get_active(t);
+	if (k < 0 || s.scrivendo || s.finito) return;
+	lingua_scrivi(k);
+	lingua_riparti(k, s.argv);
+}
+
 static void premuto_indietro(GtkButton *b, gpointer d) { (void)b; (void)d; sposta(-1); }
 
 /* mentre scrive sul disco la finestra non si chiude */
@@ -673,16 +691,16 @@ static void capito(GtkToggleButton *b, gpointer d) { (void)b; (void)d; aggiorna_
 static void costruisci(void) {
 	GtkWidget *b, *x;
 
-	b = pagina("attesa", "Installa Resurgo", NULL);
+	b = pagina("attesa", _("Installa Resurgo"), NULL);
 	x = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 	s.attesa_giro = gtk_spinner_new();
 	gtk_spinner_start(GTK_SPINNER(s.attesa_giro));
-	s.attesa_testo = etichetta("Guardo i dischi di questo computer…", NULL);
+	s.attesa_testo = etichetta(_("Guardo i dischi di questo computer…"), NULL);
 	gtk_box_pack_start(GTK_BOX(x), s.attesa_giro, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(x), s.attesa_testo, TRUE, TRUE, 0);
 	gtk_box_pack_start(GTK_BOX(b), x, FALSE, FALSE, 0);
 
-	b = pagina("dove", "Dove installo Resurgo?", "Scegli il disco. Nella prossima pagina decidi se tenere quello che c'è sopra.");
+	b = pagina("dove", _("Dove installo Resurgo?"), _("Scegli il disco. Nella prossima pagina decidi se tenere quello che c'è sopra."));
 	s.dischi = gtk_list_box_new();
 	gtk_style_context_add_class(gtk_widget_get_style_context(s.dischi), "frame");
 	g_signal_connect(s.dischi, "row-selected", G_CALLBACK(disco_scelto), NULL);
@@ -690,19 +708,19 @@ static void costruisci(void) {
 	s.dove_nota = etichetta("", "nota");
 	gtk_box_pack_start(GTK_BOX(b), s.dove_nota, FALSE, FALSE, 0);
 
-	b = pagina("come", "Come lo installo?", NULL);
-	s.r_accanto = scelta(b, NULL, "Accanto a Windows", "accanto", &s.d_accanto);
+	b = pagina("come", _("Come lo installo?"), NULL);
+	s.r_accanto = scelta(b, NULL, _("Accanto a Windows"), "accanto", &s.d_accanto);
 	s.perche_accanto = etichetta("", "pericolo");
 	gtk_widget_set_margin_start(s.perche_accanto, 26);
 	gtk_widget_set_margin_bottom(s.perche_accanto, 8);
 	gtk_box_pack_start(GTK_BOX(b), s.perche_accanto, FALSE, FALSE, 0);
-	s.r_libero = scelta(b, s.r_accanto, "Nello spazio libero", "libero", &s.d_libero);
-	s.r_tutto = scelta(b, s.r_accanto, "Usa tutto il disco (cancella tutto)", "tutto", &s.d_tutto);
+	s.r_libero = scelta(b, s.r_accanto, _("Nello spazio libero"), "libero", &s.d_libero);
+	s.r_tutto = scelta(b, s.r_accanto, _("Usa tutto il disco (cancella tutto)"), "tutto", &s.d_tutto);
 
-	b = pagina("spazio", "Quanto spazio do a Resurgo?", "Sposta il cursore: con la tastiera, frecce a destra e a sinistra.");
-	gtk_box_pack_start(GTK_BOX(b), etichetta("Adesso", "nota"), FALSE, FALSE, 0);
+	b = pagina("spazio", _("Quanto spazio do a Resurgo?"), _("Sposta il cursore: con la tastiera, frecce a destra e a sinistra."));
+	gtk_box_pack_start(GTK_BOX(b), etichetta(_("Adesso"), "nota"), FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(b), nuova_barra(&s.adesso), FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(b), etichetta("Dopo", "nota"), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(b), etichetta(_("Dopo"), "nota"), FALSE, FALSE, 0);
 	s.barra_dopo = nuova_barra(&s.dopo);
 	gtk_box_pack_start(GTK_BOX(b), s.barra_dopo, FALSE, FALSE, 0);
 	s.cursore = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, MINIMO_GB, MINIMO_GB + 1, 1);
@@ -717,9 +735,9 @@ static void costruisci(void) {
 	gtk_box_pack_start(GTK_BOX(b), s.n_resurgo, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(b), s.n_limiti, FALSE, FALSE, 0);
 
-	b = pagina("documenti", "Copio i documenti di Windows?",
-		"Copio Desktop, Documenti, Immagini, Musica, Video e Download di ogni utente. In Resurgo li trovi nella cartella Da Windows.");
-	s.copia = gtk_check_button_new_with_mnemonic("_Copia i documenti di Windows");
+	b = pagina("documenti", _("Copio i documenti di Windows?"),
+		_("Copio Desktop, Documenti, Immagini, Musica, Video e Download di ogni utente. In Resurgo li trovi nella cartella Da Windows."));
+	s.copia = gtk_check_button_new_with_mnemonic(_("_Copia i documenti di Windows"));
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(s.copia), TRUE);
 	gtk_box_pack_start(GTK_BOX(b), s.copia, FALSE, FALSE, 0);
 	s.d_utenti = etichetta("", NULL);
@@ -728,8 +746,8 @@ static void costruisci(void) {
 	s.d_dove = etichetta("", "nota");
 	gtk_box_pack_start(GTK_BOX(b), s.d_dove, FALSE, FALSE, 0);
 
-	b = pagina("riepilogo", "Ecco cosa faccio", NULL);
-	s.r_attesa = etichetta("Preparo il piano…", "nota");
+	b = pagina("riepilogo", _("Ecco cosa faccio"), NULL);
+	s.r_attesa = etichetta(_("Preparo il piano…"), "nota");
 	gtk_box_pack_start(GTK_BOX(b), s.r_attesa, FALSE, FALSE, 0);
 	s.r_passi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
 	gtk_box_pack_start(GTK_BOX(b), s.r_passi, FALSE, FALSE, 0);
@@ -739,12 +757,12 @@ static void costruisci(void) {
 	gtk_box_pack_start(GTK_BOX(b), s.r_motivo, FALSE, FALSE, 0);
 	s.r_cancella = etichetta("", "pericolo");
 	gtk_box_pack_start(GTK_BOX(b), s.r_cancella, FALSE, FALSE, 0);
-	s.r_capito = gtk_check_button_new_with_mnemonic("_Ho capito che il disco verrà cancellato");
+	s.r_capito = gtk_check_button_new_with_mnemonic(_("_Ho capito che il disco verrà cancellato"));
 	g_signal_connect(s.r_capito, "toggled", G_CALLBACK(capito), NULL);
 	gtk_box_pack_start(GTK_BOX(b), s.r_capito, FALSE, FALSE, 0);
 
-	b = pagina("avanzamento", "Installo Resurgo", "Non spegnere il computer e non togliere la chiavetta. Ci vuole qualche minuto.");
-	s.a_passo = etichetta("Comincio…", NULL);
+	b = pagina("avanzamento", _("Installo Resurgo"), _("Non spegnere il computer e non togliere la chiavetta. Ci vuole qualche minuto."));
+	s.a_passo = etichetta(_("Comincio…"), NULL);
 	s.a_barra = gtk_progress_bar_new();
 	gtk_progress_bar_set_show_text(GTK_PROGRESS_BAR(s.a_barra), TRUE);
 	gtk_progress_bar_set_text(GTK_PROGRESS_BAR(s.a_barra), "0%");
@@ -761,9 +779,11 @@ static void costruisci(void) {
 }
 
 int main(int argc, char **argv) {
+	s.argv = argv;
+	lingua_inizia();
 	gtk_init(&argc, &argv);
 	s.finestra = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_window_set_title(GTK_WINDOW(s.finestra), "Installa Resurgo");
+	gtk_window_set_title(GTK_WINDOW(s.finestra), _("Installa Resurgo"));
 	gtk_window_set_icon_name(GTK_WINDOW(s.finestra), "drive-harddisk");
 	/* sta in uno schermo da netbook (1024x600, col pannello): le pagine lunghe scorrono */
 	int larga = 760, alta = 520;
@@ -787,11 +807,14 @@ int main(int argc, char **argv) {
 	GtkWidget *sotto = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 	gtk_container_set_border_width(GTK_CONTAINER(sotto), 12);
 	s.segno = etichetta("", "nota");
-	s.indietro = gtk_button_new_with_mnemonic("In_dietro");
-	s.avanti = gtk_button_new_with_mnemonic("_Avanti");
+	s.indietro = gtk_button_new_with_mnemonic(_("In_dietro"));
+	s.avanti = gtk_button_new_with_mnemonic(_("_Avanti"));
 	gtk_style_context_add_class(gtk_widget_get_style_context(s.avanti), "suggested-action");
 	g_signal_connect(s.indietro, "clicked", G_CALLBACK(premuto_indietro), NULL);
 	g_signal_connect(s.avanti, "clicked", G_CALLBACK(premuto_avanti), NULL);
+	s.lingua = lingua_tendina(G_CALLBACK(lingua_cambiata), NULL);
+	gtk_widget_set_valign(s.lingua, GTK_ALIGN_CENTER);
+	gtk_box_pack_start(GTK_BOX(sotto), s.lingua, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(sotto), s.segno, TRUE, TRUE, 0);
 	gtk_box_pack_end(GTK_BOX(sotto), s.avanti, FALSE, FALSE, 0);
 	gtk_box_pack_end(GTK_BOX(sotto), s.indietro, FALSE, FALSE, 0);
