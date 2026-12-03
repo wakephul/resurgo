@@ -95,6 +95,7 @@ apk --root "$R" --arch "$ARCH" add --initdb --no-cache -q \
 	zstd openssl e2fsprogs e2fsprogs-extra sfdisk partx \
 	nbd-client nbd dnsmasq \
 	blkid dosfstools ntfs-3g ntfs-3g-progs efibootmgr \
+	pipewire wireplumber pipewire-pulse pipewire-alsa alsa-ucm-conf bluez pipewire-spa-bluez \
 	$(cat "$QUI/pacchetti.txt" 2>/dev/null || true)
 # kernel lts: via i moduli che su un pc vecchio non servono, e il firmware solo per le schede di quegli anni
 if [ "$KERNEL" = lts ]; then
@@ -122,7 +123,10 @@ if [ "$KERNEL" = lts ]; then
 		done
 		rm -rf "$R/lib/firmware/amdgpu"
 		F="$R/lib/firmware/intel"
-		find "$F" -mindepth 1 -maxdepth 1 ! -name iwlwifi -exec rm -rf {} +
+		# restano anche il bluetooth delle schede wi-fi intel 7260-8265 (ibt) e l'audio dei bay trail,
+		# cherry trail e broadwell (sst, catpt), che senza firmware stanno zitti
+		find "$F" -mindepth 1 -maxdepth 1 ! -name iwlwifi ! -name 'ibt-11-5.*' ! -name 'ibt-12-16.*' ! -name 'ibt-hw-37.*' \
+			! -name 'fw_sst_*' ! -name 'IntcSST2.bin*' ! -name catpt -exec rm -rf {} +
 		find "$F/iwlwifi" -type f | grep -v -E '/iwlwifi-(100|105|135|1000|2000|2030|3160|3945|4965|5000|5150|6000|6000g2a|6000g2b|6050|7260|7265|7265D|8000C|8265)-' | xargs rm -f
 		# i collegamenti rimasti senza file (busybox find non ha -xtype)
 		find "$R/lib/firmware" -type l | while read -r l; do [ -e "$l" ] || rm -f "$l"; done
@@ -146,8 +150,15 @@ fi
 # programmi non nostri (gtk, glib, webkit, pcmanfm), di cui tengo solo l'italiano: le altre lingue sono 40 MB.
 # ponytail: quando si potra' scegliere la lingua, si tengono anche le altre
 apk --root "$R" --arch "$ARCH" add --no-cache -q favilla pcmanfm swaybg \
-	gtk+3.0-lang glib-lang webkit2gtk-4.1-lang pcmanfm-lang libfm-lang
+	gtk+3.0-lang glib-lang webkit2gtk-4.1-lang pcmanfm-lang libfm-lang gst-plugins-good
 find "$R/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it -exec rm -rf {} +
+# webkit suona con autoaudiosink, che sta in gst-plugins-good: di quel pacchetto restano solo lui e pulsesink
+# (che porta il suono a pipewire-pulse). gli altri plugin e le loro librerie vanno via qui sotto
+apk --root "$R" info -L gst-plugins-good | grep 'gstreamer-1.0/.*\.so$' | grep -v -E 'autodetect|pulseaudio' | (cd "$R" && xargs rm -f)
+# pipewire: niente telecamere (libcamera si porta dietro la grafica, e il kernel non ha i driver delle webcam)
+# e niente audio in rete (roc)
+rm -rf "$R/usr/lib/spa-0.2/libcamera" "$R/usr/lib/spa-0.2/v4l2" "$R/usr/lib/libcamera" "$R/usr/libexec/libcamera" \
+	"$R"/usr/lib/pipewire-0.3/libpipewire-module-roc-*.so
 # webkit si porta dietro gstreamer con tutti i plugin. via quelli che codificano video (servono per registrare,
 # non per guardare), quelli per telefonia e streaming da studio, e gli attrezzi di directfb. poi le loro
 # librerie, se non le usa nessun altro. sono circa 35 MB
@@ -156,7 +167,10 @@ for p in x265 svtav1 openh264 srt srtp spandsp fdkaac openal dfbvideosink x264 r
 rm -f "$R"/usr/bin/dfb*
 for l in "$R"/usr/lib/libx265.so* "$R"/usr/lib/libSvtAv1Enc.so* "$R"/usr/lib/libopenh264.so* "$R"/usr/lib/libsrt.so* \
 	"$R"/usr/lib/libsrtp2.so* "$R"/usr/lib/libspandsp.so* "$R"/usr/lib/libfdk-aac.so* "$R"/usr/lib/libdirectfb*.so* \
-	"$R"/usr/lib/libfusion*.so* "$R"/usr/lib/libdirect-*.so*; do
+	"$R"/usr/lib/libfusion*.so* "$R"/usr/lib/libdirect-*.so* "$R"/usr/lib/libcamera.so* "$R"/usr/lib/libcamera-base.so* "$R"/usr/lib/libpisp.so* \
+	"$R"/usr/lib/libroc.so* "$R"/usr/lib/libvpx.so* "$R"/usr/lib/libdv.so* "$R"/usr/lib/libavc1394.so* "$R"/usr/lib/librom1394.so* \
+	"$R"/usr/lib/libiec61883.so* "$R"/usr/lib/libopencore-amr*.so* "$R"/usr/lib/libshout.so* "$R"/usr/lib/libtag.so* \
+	"$R"/usr/lib/libwavpack.so* "$R"/usr/lib/libspeex.so*; do
 	[ -f "$l" ] && [ ! -L "$l" ] || continue
 	nome=$(scanelf -BqS -F '%S#F' "$l")
 	if [ -n "$nome" ] && ! scanelf -RBq -F '%n#F' "$R/usr" "$R/lib" | tr ',' '\n' | grep -qx "$nome"; then
@@ -190,6 +204,12 @@ for s in root localmount modules sysctl hostname bootmisc syslog networking resu
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
 for s in dbus iwd seatd resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti; do servizio default $s; done
 for s in mount-ro killprocs; do servizio shutdown $s; done
+# bluetooth: in nessun runlevel. parte solo quando compare un adattatore: lo dice udev a openrc (hotplug);
+# se succede all'inizio dell'avvio openrc lo rimanda al runlevel dopo. senza adattatore niente bluetoothd
+echo 'rc_hotplug="bluetooth"' >> "$R/etc/rc.conf"
+mkdir -p "$R/etc/udev/rules.d"
+echo 'ACTION=="add", SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="host", ENV{IN_HOTPLUG}="1", RUN+="/etc/init.d/bluetooth --quiet start"' \
+	> "$R/etc/udev/rules.d/90-resurgo-bluetooth.rules"
 
 echo resurgo > "$R/etc/hostname"
 printf '127.0.0.1\tresurgo localhost\n::1\t\tresurgo localhost\n' > "$R/etc/hosts"

@@ -6,6 +6,7 @@
  * la prima e' il wi-fi, nella pagina rete: parla con iwd sul bus di sistema (l'utente e' nel gruppo netdev).
  * aspetto: stile (windows o mac) e modo (completo o solo internet), si applicano subito (aspetto.h).
  * questo computer: le regolazioni di mantice, area per area, con un interruttore per spegnerle (via doas).
+ * bluetooth: i dispositivi vicini e quelli accoppiati, con bluetoothctl.
  * programmi: quelli in piu' da installare (resurgo-programmi, via doas), con l'avanzamento nella pagina.
  *   resurgo-impostazioni programmi ID (da resurgo-apri) apre questa pagina e installa subito quel programma.
  */
@@ -844,6 +845,216 @@ static GtkWidget *schermo(void) {
 	return p;
 }
 
+/* ---- bluetooth ----
+ * bluetoothd parte solo se il computer ha un adattatore (regola di udev, vedi costruisci.sh). la pagina chiede tutto a
+ * bluetoothctl, che va anche come utente (le regole di dbus di bluez lasciano parlare tutti con org.bluez): l'elenco
+ * viene da "devices", "devices Paired" e "devices Connected"; Accoppia e' pair, trust (cosi' il dispositivo si
+ * ricollega da solo) e connect. le cuffie le prende wireplumber, col pezzo bluetooth di pipewire; appena collegate
+ * diventano l'uscita del suono (pactl, di pipewire-pulse).
+ * ponytail: l'agente e' NoInputNoOutput, che basta per cuffie, casse e mouse; le tastiere che chiedono di scrivere un
+ * codice non si accoppiano, serve un agente vero (finestra col codice) */
+#define BT_SUONO " && { m=$(echo \"$1\" | tr : _); for i in 1 2 3 4 5; do s=$(pactl list short sinks | grep -o \"bluez_output\\.$m[^[:space:]]*\" | head -n 1); " \
+	"if [ -n \"$s\" ]; then pactl set-default-sink \"$s\"; break; fi; sleep 1; done; true; }"
+static const struct { const char *pulsante, *script, *frase, *errore; } bt_azioni[] = {
+	{"Accoppia", "bluetoothctl info \"$1\" >/dev/null || bluetoothctl --timeout 8 scan on >/dev/null; "
+		"bluetoothctl --agent NoInputNoOutput pair \"$1\" && bluetoothctl trust \"$1\" && bluetoothctl connect \"$1\"" BT_SUONO,
+		"Mi accoppio e mi collego.", "L'accoppiamento non è riuscito. Metti il dispositivo in modo accoppiamento (di solito si tiene "
+		"premuto il tasto di accensione finché la luce lampeggia) e riprova."},
+	{"Collega", "bluetoothctl connect \"$1\"" BT_SUONO, "Mi collego.", "Non si collega: controlla che sia acceso e vicino."},
+	{"Scollega", "bluetoothctl disconnect \"$1\"", "Scollego.", "Non sono riuscito a scollegarlo."},
+	{"Dimentica", "bluetoothctl remove \"$1\"", "Lo dimentico.", "Non sono riuscito a dimenticarlo."},
+	{"Cerca dispositivi", "bluetoothctl --timeout 10 scan on", "Cerco i dispositivi vicini per 10 secondi.", NULL},
+	{"Accendi il Bluetooth", "bluetoothctl power on", "Accendo.", "Non si accende: forse è spento con un interruttore del computer o con un tasto Fn."},
+};
+enum { BT_ACCOPPIA, BT_COLLEGA, BT_SCOLLEGA, BT_DIMENTICA, BT_CERCA, BT_ACCENDI };
+static GtkWidget *bt_stato, *bt_avviso, *bt_elenco, *bt_cerca, *bt_accendi;
+static gboolean bt_al_lavoro;
+static guint bt_giro;
+
+static gboolean bt_adattatore(void) {
+	GDir *d = g_dir_open("/sys/class/bluetooth", 0, NULL);
+	const char *n;
+	gboolean si = FALSE;
+	while (d && (n = g_dir_read_name(d))) if (g_str_has_prefix(n, "hci")) si = TRUE;
+	if (d) g_dir_close(d);
+	return si;
+}
+
+/* bluetoothd c'e' se ha il suo nome sul bus: senza, bluetoothctl lo aspetterebbe per sempre */
+static gboolean bt_servizio(void) {
+	GDBusConnection *b = g_bus_get_sync(G_BUS_TYPE_SYSTEM, NULL, NULL);
+	GVariant *r = b ? g_dbus_connection_call_sync(b, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+		"NameHasOwner", g_variant_new("(s)", "org.bluez"), G_VARIANT_TYPE("(b)"), G_DBUS_CALL_FLAGS_NONE, 2000, NULL, NULL) : NULL;
+	gboolean si = FALSE;
+	if (r) { g_variant_get(r, "(b)", &si); g_variant_unref(r); }
+	if (b) g_object_unref(b);
+	return si;
+}
+
+/* AA:BB:CC:DD:EE:FF: va nella riga di comando, quindi solo cifre esadecimali e due punti */
+static gboolean bt_mac(const char *m) {
+	for (int k = 0; k < 17; k++)
+		if (k % 3 == 2 ? m[k] != ':' : !g_ascii_isxdigit(m[k])) return FALSE;
+	return m[17] == '\0' || m[17] == ' ';
+}
+
+/* le righe "Device AA:BB:CC:DD:EE:FF nome" di bluetoothctl devices [filtro]: mac -> nome */
+static GHashTable *bt_dispositivi(const char *filtro) {
+	char *c = g_strconcat("bluetoothctl devices", filtro, NULL), *uscita = esegui(c);
+	GHashTable *t = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+	char **righe = g_strsplit(uscita ? uscita : "", "\n", -1);
+	for (char **r = righe; *r; r++)
+		if (g_str_has_prefix(*r, "Device ") && strlen(*r) >= 24 && bt_mac(*r + 7))
+			g_hash_table_insert(t, g_strndup(*r + 7, 17), g_strdup(*r + 7 + 17 + ((*r)[24] == ' ')));
+	g_strfreev(righe);
+	g_free(uscita); g_free(c);
+	return t;
+}
+
+static void bt_aggiorna(void);
+static void bt_esegui(int azione, const char *mac);
+
+static void bt_clic(GtkButton *b, gpointer azione) {
+	bt_esegui(GPOINTER_TO_INT(azione), g_object_get_data(G_OBJECT(b), "mac"));
+}
+
+static void bt_pulsante(GtkWidget *riga, int azione, const char *mac) {
+	GtkWidget *b = gtk_button_new_with_label(bt_azioni[azione].pulsante);
+	g_object_set_data_full(G_OBJECT(b), "mac", g_strdup(mac), g_free);
+	gtk_widget_set_valign(b, GTK_ALIGN_CENTER);
+	g_signal_connect(b, "clicked", G_CALLBACK(bt_clic), GINT_TO_POINTER(azione));
+	gtk_box_pack_end(GTK_BOX(riga), b, FALSE, FALSE, 0);
+}
+
+/* prima i collegati, poi gli accoppiati, poi gli altri; ognuno per nome */
+static GHashTable *bt_accoppiati, *bt_collegati;
+static int bt_posto(const char *mac) { return g_hash_table_contains(bt_collegati, mac) ? 0 : g_hash_table_contains(bt_accoppiati, mac) ? 1 : 2; }
+static GHashTable *bt_nomi;
+static gint bt_ordine(gconstpointer a, gconstpointer b) {
+	int d = bt_posto(a) - bt_posto(b);
+	return d ? d : g_utf8_collate(g_hash_table_lookup(bt_nomi, a), g_hash_table_lookup(bt_nomi, b));
+}
+
+static void bt_aggiorna(void) {
+	GList *figli = gtk_container_get_children(GTK_CONTAINER(bt_elenco));
+	for (GList *f = figli; f; f = f->next) gtk_widget_destroy(f->data);
+	g_list_free(figli);
+	gboolean acceso = FALSE, servizio = FALSE;
+	if (!bt_adattatore()) {
+		gtk_label_set_text(GTK_LABEL(bt_stato), "Questo computer non ha il Bluetooth, o Resurgo non lo riconosce.");
+	} else if (!(servizio = bt_servizio())) {
+		gtk_label_set_text(GTK_LABEL(bt_stato), "Il servizio del Bluetooth non risponde.");
+	} else {
+		char *mostra = esegui("bluetoothctl show");
+		acceso = mostra && strstr(mostra, "Powered: yes");
+		g_free(mostra);
+		gtk_label_set_text(GTK_LABEL(bt_stato), acceso ? "Il Bluetooth è acceso. Un dispositivo si accoppia una volta sola: "
+			"poi si ricollega da solo quando lo accendi." : "Il Bluetooth è spento.");
+	}
+	gtk_widget_set_visible(bt_accendi, servizio && !acceso);
+	gtk_widget_set_visible(bt_cerca, acceso);
+	if (acceso) {
+		bt_nomi = bt_dispositivi("");
+		bt_accoppiati = bt_dispositivi(" Paired");
+		bt_collegati = bt_dispositivi(" Connected");
+		GList *macs = g_list_sort(g_hash_table_get_keys(bt_nomi), bt_ordine);
+		for (GList *l = macs; l; l = l->next) {
+			const char *mac = l->data, *grezzo = g_hash_table_lookup(bt_nomi, mac);
+			int posto = bt_posto(mac);
+			/* senza nome bluetoothctl mette l'indirizzo coi trattini: se non e' accoppiato non serve vederlo */
+			gboolean senza_nome = !*grezzo || (strlen(grezzo) == 17 && grezzo[2] == '-');
+			if (senza_nome && posto == 2) continue;
+			char *nome = senza_nome ? g_strdup(mac) : pulito(grezzo);
+			GtkWidget *r = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12), *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+			gtk_container_set_border_width(GTK_CONTAINER(r), 6);
+			GtkWidget *ln = gtk_label_new(nome), *lc = gtk_label_new(posto == 0 ? "collegato" : posto == 1 ? "accoppiato" : "da accoppiare");
+			gtk_label_set_xalign(GTK_LABEL(ln), 0);
+			gtk_label_set_ellipsize(GTK_LABEL(ln), PANGO_ELLIPSIZE_END);
+			gtk_label_set_xalign(GTK_LABEL(lc), 0);
+			gtk_style_context_add_class(gtk_widget_get_style_context(lc), "nota");
+			gtk_box_pack_start(GTK_BOX(testi), ln, FALSE, FALSE, 0);
+			gtk_box_pack_start(GTK_BOX(testi), lc, FALSE, FALSE, 0);
+			gtk_box_pack_start(GTK_BOX(r), testi, TRUE, TRUE, 0);
+			if (posto == 0) bt_pulsante(r, BT_SCOLLEGA, mac);
+			if (posto == 1) { bt_pulsante(r, BT_DIMENTICA, mac); bt_pulsante(r, BT_COLLEGA, mac); }
+			if (posto == 2) bt_pulsante(r, BT_ACCOPPIA, mac);
+			gtk_list_box_insert(GTK_LIST_BOX(bt_elenco), r, -1);
+			g_free(nome);
+		}
+		g_list_free(macs);
+		g_clear_pointer(&bt_nomi, g_hash_table_unref);
+		g_clear_pointer(&bt_accoppiati, g_hash_table_unref);
+		g_clear_pointer(&bt_collegati, g_hash_table_unref);
+	}
+	gboolean righe = gtk_list_box_get_row_at_index(GTK_LIST_BOX(bt_elenco), 0) != NULL;
+	if (acceso && !righe && !bt_al_lavoro)
+		gtk_label_set_text(GTK_LABEL(bt_stato), "Il Bluetooth è acceso. Per aggiungere delle cuffie o un mouse: mettili in modo "
+			"accoppiamento e premi Cerca dispositivi.");
+	gtk_widget_set_visible(bt_elenco, righe);
+	gtk_widget_show_all(bt_elenco);
+	/* mentre bluetoothctl lavora niente altri clic */
+	for (GtkWidget **w = (GtkWidget *[]){bt_elenco, bt_cerca, bt_accendi, NULL}; *w; w++) gtk_widget_set_sensitive(*w, !bt_al_lavoro);
+}
+
+/* durante la ricerca l'elenco si rifa' ogni tre secondi, coi dispositivi trovati */
+static gboolean bt_rifai(gpointer dati) {
+	(void)dati;
+	bt_aggiorna();
+	return G_SOURCE_CONTINUE;
+}
+
+static void bt_finito(GObject *o, GAsyncResult *r, gpointer errore) {
+	gboolean ok = g_subprocess_wait_check_finish(G_SUBPROCESS(o), r, NULL);
+	g_object_unref(o);
+	bt_al_lavoro = FALSE;
+	if (bt_giro) { g_source_remove(bt_giro); bt_giro = 0; }
+	gtk_label_set_text(GTK_LABEL(bt_avviso), !ok && errore ? errore : "");
+	gtk_widget_set_visible(bt_avviso, !ok && errore);
+	bt_aggiorna();
+}
+
+static void bt_esegui(int azione, const char *mac) {
+	if (bt_al_lavoro || (mac && !bt_mac(mac))) return;
+	const char *argv[] = {"sh", "-c", bt_azioni[azione].script, "sh", mac ? mac : "", NULL};
+	GSubprocess *p = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
+	if (!p) return;
+	bt_al_lavoro = TRUE;
+	gtk_label_set_text(GTK_LABEL(bt_avviso), bt_azioni[azione].frase);
+	gtk_widget_show(bt_avviso);
+	g_subprocess_wait_check_async(p, NULL, bt_finito, (gpointer)bt_azioni[azione].errore);
+	if (azione == BT_CERCA) bt_giro = g_timeout_add_seconds(3, bt_rifai, NULL);
+	bt_aggiorna();
+}
+
+static GtkWidget *bluetooth(void) {
+	GtkWidget *g, *p = nuova_pagina("Bluetooth", &g);
+	GtkWidget *scatola = g_object_get_data(G_OBJECT(p), "scatola");
+	bt_stato = gtk_label_new("");
+	gtk_label_set_xalign(GTK_LABEL(bt_stato), 0);
+	gtk_label_set_line_wrap(GTK_LABEL(bt_stato), TRUE);
+	gtk_label_set_max_width_chars(GTK_LABEL(bt_stato), 70);
+	bt_avviso = gtk_label_new("");
+	gtk_label_set_xalign(GTK_LABEL(bt_avviso), 0);
+	gtk_label_set_line_wrap(GTK_LABEL(bt_avviso), TRUE);
+	gtk_label_set_max_width_chars(GTK_LABEL(bt_avviso), 70);
+	bt_cerca = gtk_button_new_with_label(bt_azioni[BT_CERCA].pulsante);
+	bt_accendi = gtk_button_new_with_label(bt_azioni[BT_ACCENDI].pulsante);
+	g_signal_connect(bt_cerca, "clicked", G_CALLBACK(bt_clic), GINT_TO_POINTER(BT_CERCA));
+	g_signal_connect(bt_accendi, "clicked", G_CALLBACK(bt_clic), GINT_TO_POINTER(BT_ACCENDI));
+	GtkWidget *pulsanti = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+	gtk_box_pack_start(GTK_BOX(pulsanti), bt_cerca, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(pulsanti), bt_accendi, FALSE, FALSE, 0);
+	bt_elenco = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(bt_elenco), GTK_SELECTION_NONE);
+	for (GtkWidget **w = (GtkWidget *[]){bt_stato, bt_avviso, pulsanti, bt_elenco, NULL}; *w; w++)
+		gtk_box_pack_start(GTK_BOX(scatola), *w, FALSE, FALSE, 0);
+	for (GtkWidget **w = (GtkWidget *[]){bt_avviso, bt_cerca, bt_accendi, bt_elenco, NULL}; *w; w++)
+		gtk_widget_set_no_show_all(*w, TRUE);
+	/* bluetoothctl si chiama solo quando la pagina si vede, non a ogni apertura delle impostazioni */
+	g_signal_connect_swapped(scatola, "map", G_CALLBACK(bt_aggiorna), NULL);
+	return p;
+}
+
 /* ---- installare su altri pc dalla rete ----
  * il servizio resurgo-condividi (proxy dhcp, tftp e nbd-server) si accende e si spegne con doas,
  * con una regola per ciascuno dei due comandi. lo stato lo scrive lui in /run */
@@ -1149,6 +1360,7 @@ int main(int argc, char **argv) {
 	gtk_stack_add_titled(GTK_STACK(pile), computer(), "computer", "Questo computer");
 	gtk_stack_add_titled(GTK_STACK(pile), aspetto(), "aspetto", "Aspetto");
 	gtk_stack_add_titled(GTK_STACK(pile), rete(), "rete", "Rete");
+	gtk_stack_add_titled(GTK_STACK(pile), bluetooth(), "bluetooth", "Bluetooth");
 	gtk_stack_add_titled(GTK_STACK(pile), privacy(), "privacy", "Privacy");
 	gtk_stack_add_titled(GTK_STACK(pile), programmi(), "programmi", "Programmi");
 	gtk_stack_add_titled(GTK_STACK(pile), aggiornamenti(), "aggiornamenti", "Aggiornamenti");

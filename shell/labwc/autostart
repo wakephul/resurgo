@@ -1,5 +1,9 @@
 # il portachiavi per le password di favilla (gnome-keyring, o keepassxc se scelto): prima di tutto il resto
 resurgo-password inizio
+# l'audio: pipewire, poi (quando c'e' il suo socket) wireplumber, che sceglie le uscite e prende le cuffie
+# bluetooth, e pipewire-pulse per i programmi che parlano pulseaudio (favilla, firefox, flatpak)
+( pipewire & i=0; while [ ! -S "$XDG_RUNTIME_DIR/pipewire-0" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  wireplumber & pipewire-pulse & ) &
 # lo sfondo scelto, scuro o chiaro
 resurgo-sfondo &
 # il pannello, con lo stile scelto

@@ -141,6 +141,35 @@ Il pacchetto `resurgo-shell` si compila per aarch64.
 
 Non provato: dentro Resurgo, cioè la scrittura vera nel sistema libero dopo lo scaricamento, il servizio sotto OpenRC e la pagina delle impostazioni a schermo; HTTPS verso GitHub con i suoi rinvii (`wget` di BusyBox li segue, ma non l'ho provato con un rilascio vero perché non ce ne sono); una rete a consumo, come il telefono usato da modem: Resurgo non la riconosce e scarica lo stesso.
 
+## Audio e Bluetooth
+
+Fino a qui Resurgo era muto: c'erano i driver del kernel ma nessun programma per il suono, e a Favilla mancava anche `autoaudiosink` di GStreamer, con cui WebKit suona.
+
+**Suono.** PipeWire, WirePlumber (sceglie le uscite) e pipewire-pulse (per i programmi che parlano PulseAudio: Favilla, Firefox, le app di Flathub). Partono con la sessione, dall'autostart di labwc (`shell/labwc/autostart`): prima `pipewire`, poi, appena c'è il suo socket in `$XDG_RUNTIME_DIR`, gli altri due. L'utente è già nel gruppo `audio`, che basta per `/dev/snd`. Ci sono anche `pipewire-alsa` (i programmi solo ALSA passano da PipeWire) e `alsa-ucm-conf`. Le schede HDA di Intel non vogliono firmware; tengo invece i firmware Intel per l'audio dei Bay Trail, Cherry Trail e Broadwell (`fw_sst_*`, `IntcSST2.bin`, `catpt`), che prima venivano cancellati.
+
+Memoria, misurata in un container aarch64 con l'uscita finta (Pss, cioè le librerie condivise divise tra chi le usa): pipewire 2,9 MB, wireplumber 8,1 MB, pipewire-pulse 2,6 MB, circa 14 MB in tutto. Col pacchetto di Alpine wireplumber arrivava a 57 MB, perché caricava libcamera e con lei la grafica (LLVM). Per questo `costruisci.sh` toglie da PipeWire le telecamere (libcamera e v4l2: il kernel non ha i driver delle webcam) e l'audio in rete (roc). Con 14 MB anche un PC da 512 MB può avere PipeWire, quindi niente ALSA da solo.
+
+Per Favilla: WebKit usa `autoaudiosink`, che sta in `gst-plugins-good`. Del pacchetto restano solo `autodetect` e `pulseaudio` (pulsesink, verso pipewire-pulse); gli altri plugin e le librerie che usavano solo loro (libvpx, libtag, wavpack e altre) vanno via con la potatura che c'era già.
+
+**Volume.** Nel pannello, accanto alla rete, c'è l'altoparlante (`shell/pannello.c`): il clic apre una finestrella col cursore del volume e "Muto", che si chiude con Esc, uscendo col puntatore o con un altro clic sull'altoparlante. Il volume è quello dell'uscita in uso, letto e cambiato con `wpctl`; se PipeWire non risponde l'altoparlante non c'è. I tasti del volume e del muto (`XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute` in `shell/labwc/rc.xml`) chiamano `wpctl` e poi mandano SIGUSR2 al pannello, che rilegge il volume.
+
+**Bluetooth.** bluez, col pezzo bluetooth di PipeWire (`pipewire-spa-bluez`) per le cuffie. Il servizio `bluetooth` non sta in nessun runlevel: una regola di udev lo fa partire quando compare un adattatore (hotplug di OpenRC, `rc_hotplug="bluetooth"` in `/etc/rc.conf`); se l'adattatore si vede già all'inizio dell'avvio, OpenRC lo fa partire nel runlevel dopo. Senza adattatore bluetoothd non gira e non occupa memoria. Tengo i firmware Intel del bluetooth delle schede 7260, 7265, 8260 e 8265 (`ibt-*`).
+
+In Impostazioni c'è la pagina Bluetooth (`shell/impostazioni.c`), che usa `bluetoothctl` come utente (le regole di D-Bus di bluez lo permettono a tutti): accendere, cercare per 10 secondi, e per ogni dispositivo Accoppia (pair, trust, connect), Collega, Scollega, Dimentica. Appena delle cuffie si collegano diventano l'uscita del suono (`pactl set-default-sink`). I dispositivi senza nome e non accoppiati non si mostrano.
+
+Pesa circa 27 MB nella radice prima della compressione (misurati in un container sopra webkit e gtk: 47 MB senza le potature), di cui una decina per bluez e il suo pezzo di PipeWire; compressi in erofs dovrebbero essere 12-15 MB. Il firmware tenuto in più è 1,5 MB.
+
+### Come l'ho provato
+
+- In un container Alpine 3.24 aarch64: PipeWire, WirePlumber e pipewire-pulse partono e vedono l'uscita finta; `wpctl get-volume` e `set-volume` funzionano; con `gst-plugins-good` potato `autoaudiosink` di GStreamer suona verso PipeWire (lo stream compare in `wpctl status`).
+- labwc senza schermo (headless) con `resurgo-shell` compilato: l'autostart fa partire i tre programmi (wireplumber un decimo di secondo dopo pipewire), l'altoparlante compare nel pannello, il clic apre la finestrella col volume giusto (screenshot con `grim`), il pannello resta vivo col SIGUSR2. La pagina Bluetooth senza adattatore dice che il computer non ha il Bluetooth.
+- OpenRC in un container: `IN_HOTPLUG=1 /etc/init.d/bluetooth start` con `rc_hotplug="bluetooth"` durante sysinit segna il servizio come hotplugged, da far partire nel runlevel dopo.
+- I comandi dei pulsanti Bluetooth (accoppia, poi l'uscita del suono sulle cuffie; accoppiamento fallito) con `bluetoothctl` e `pactl` finti.
+- `resurgo-shell` si compila per aarch64.
+- `build/prova/audio.start` (`PROVA=audio`) dice sulla seriale se i tre programmi girano per l'utente, quanta memoria usano, le uscite, i plugin di GStreamer e lo stato del bluetooth.
+
+Non provato: il suono vero su una scheda audio (HDA o le altre), su un PC o nella macchina virtuale; la pagina Bluetooth con un adattatore vero (elenco, accoppiamento, cuffie che diventano l'uscita del suono); la regola di udev su un computer vero; il suono in Favilla dentro Resurgo; l'immagine intera non l'ho costruita, quindi i MB sono misurati in un container e non sull'immagine. L'agente di `bluetoothctl` è NoInputNoOutput: cuffie, casse e mouse vanno, le tastiere che chiedono di scrivere un codice no. I firmware bluetooth di Realtek e Broadcom non ci sono. La finestrella del volume non si chiude cliccando altrove se il puntatore non ci è mai entrato.
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
@@ -149,4 +178,5 @@ Non provato: dentro Resurgo, cioè la scrittura vera nel sistema libero dopo lo 
 - Le altre lingue, quando si potrà scegliere.
 - ~~I video senza WebKit~~: fatto il 03/12/2026, Favilla li apre in mpv (programma Video dai siti), vedi [modalita-web.md](modalita-web.md). Manca la prova dentro Resurgo e su un PC vero, con la decodifica della scheda video.
 - ~~L'ora giusta sui PC con la pila dell'orologio scarica~~: fatto il 03/12/2026, vedi sopra. Manca la prova vera con `PROVA=ora`, e con Windows sullo stesso disco l'orologio del computer resta in UTC.
+- ~~Audio e Bluetooth~~: fatto il 03/12/2026, vedi sopra. Manca la prova su un PC vero (suono, cuffie bluetooth), le tastiere bluetooth che chiedono un codice e i firmware bluetooth Realtek e Broadcom.
 - Gli scatti nella finestra del Mac non li ho misurati da fuori: dentro Resurgo il processore è quasi fermo.

@@ -2,8 +2,8 @@
  * resurgo-pannello: la barra, il menu dei programmi e, nello stile mac, il dock.
  * lo stile lo legge da ~/.config/resurgo/aspetto (vedi aspetto.h e resurgo-aspetto):
  *   windows: barra in basso alta 42: la r (menu), "Cerca" (menu con la ricerca), i programmi fissati,
- *            le finestre aperte; a destra rete, batteria se c'e', ora e data su due righe.
- *   mac: barra in alto alta 26 con la r, il programma attivo, rete, batteria, orologio;
+ *            le finestre aperte; a destra rete, volume, batteria se c'e', ora e data su due righe.
+ *   mac: barra in alto alta 26 con la r, il programma attivo, rete, volume, batteria, orologio;
  *        dock in basso al centro coi programmi fissati e quelli aperti (puntino sotto quelli aperti).
  *   solo internet (modo=web): la r apre il lanciatore, con una ricerca (app, file della casa, web) e le app
  *        in griglia; nella barra (windows) o nel dock (mac) le app fissate e quelle aperte, col puntino.
@@ -11,6 +11,7 @@
  * le finestre aperte arrivano da labwc col protocollo wlr-foreign-toplevel-management.
  * il menu si apre col tasto Super (labwc manda SIGUSR1, vedi labwc/rc.xml); SIGHUP fa ripartire il pannello
  * da capo (lo manda resurgo-aspetto quando cambia lo stile).
+ * il volume e' quello dell'uscita in uso di pipewire, con wpctl; SIGUSR2 lo fa rileggere (i tasti del volume).
  */
 #include <gtk/gtk.h>
 #include <gdk/gdkwayland.h>
@@ -36,6 +37,7 @@ static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria, *batteri
 static GtkWidget *fissi, *compiti, *dock, *attivo;
 static int lato_dock = 40;
 static GtkWidget *griglia, *risultati; /* il lanciatore del modo web */
+static GtkWidget *volume, *volume_finestra, *volume_scala, *volume_muto;
 
 /* i programmi che non vanno nel menu: le varianti di foot (c'e' gia' "Terminale"), pcmanfm col suo nome
  * (c'e' "File") e le sue preferenze, gli strumenti che arrivano con webkit e labwc */
@@ -463,6 +465,119 @@ static void ascolta_finestre(void) {
 	wl_registry_add_listener(r, &ascolta_registro, NULL);
 }
 
+/* ---- il volume: wpctl sull'uscita in uso di pipewire. l'altoparlante apre una finestrella col cursore e Muto ---- */
+
+static gboolean volume_fermo; /* il cursore e Muto si spostano da qui: niente comandi */
+static guint volume_attesa;
+
+/* l'icona e il suggerimento, da cursore e Muto */
+static void volume_icona(void) {
+	int v = gtk_range_get_value(GTK_RANGE(volume_scala));
+	gboolean muto = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(volume_muto));
+	gtk_image_set_from_icon_name(GTK_IMAGE(gtk_button_get_image(GTK_BUTTON(volume))),
+		muto || !v ? "audio-volume-muted-symbolic" : v < 34 ? "audio-volume-low-symbolic"
+		: v < 67 ? "audio-volume-medium-symbolic" : "audio-volume-high-symbolic", GTK_ICON_SIZE_BUTTON);
+	char *nota = muto ? g_strdup("Volume: muto") : g_strdup_printf("Volume: %d%%", v);
+	gtk_widget_set_tooltip_text(volume, nota);
+	g_free(nota);
+}
+
+/* "Volume: 0.40 [MUTED]". senza pipewire o senza uscite l'altoparlante sparisce */
+static gboolean volume_mostra(gpointer dati) {
+	(void)dati;
+	char *uscita = NULL;
+	int stato = 0;
+	gboolean c = g_spawn_command_line_sync("wpctl get-volume @DEFAULT_AUDIO_SINK@", &uscita, NULL, &stato, NULL)
+		&& g_spawn_check_wait_status(stato, NULL) && uscita && g_str_has_prefix(uscita, "Volume: ");
+	gtk_widget_set_visible(volume, c);
+	if (c) {
+		volume_fermo = TRUE;
+		gtk_range_set_value(GTK_RANGE(volume_scala), CLAMP((int)(g_ascii_strtod(uscita + 8, NULL) * 100 + 0.5), 0, 100));
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(volume_muto), strstr(uscita, "[MUTED]") != NULL);
+		volume_fermo = FALSE;
+		volume_icona();
+	} else {
+		gtk_widget_hide(volume_finestra);
+	}
+	g_free(uscita);
+	return G_SOURCE_CONTINUE;
+}
+
+/* trascinando il cursore: un comando ogni decimo di secondo, col valore di quel momento */
+static gboolean volume_manda(gpointer dati) {
+	(void)dati;
+	volume_attesa = 0;
+	char *c = g_strdup_printf("wpctl set-volume @DEFAULT_AUDIO_SINK@ %d%%", (int)gtk_range_get_value(GTK_RANGE(volume_scala)));
+	g_spawn_command_line_async(c, NULL);
+	g_free(c);
+	return G_SOURCE_REMOVE;
+}
+
+static void volume_cambiato(GtkRange *r, gpointer dati) {
+	(void)r; (void)dati;
+	if (volume_fermo) return;
+	/* alzare o abbassare toglie il muto, come i tasti */
+	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(volume_muto), FALSE);
+	volume_icona();
+	if (!volume_attesa) volume_attesa = g_timeout_add(100, volume_manda, NULL);
+}
+
+static void muto_cambiato(GtkToggleButton *b, gpointer dati) {
+	(void)dati;
+	if (volume_fermo) return;
+	g_spawn_command_line_async(gtk_toggle_button_get_active(b) ? "wpctl set-mute @DEFAULT_AUDIO_SINK@ 1"
+		: "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0", NULL);
+	volume_icona();
+}
+
+static void volume_alterna(void) {
+	if (gtk_widget_get_visible(volume_finestra)) { gtk_widget_hide(volume_finestra); return; }
+	volume_mostra(NULL);
+	if (gtk_widget_get_visible(volume)) gtk_widget_show_all(volume_finestra);
+}
+
+/* si chiude con Esc, quando il puntatore esce, o di nuovo dall'altoparlante */
+static gboolean volume_tasto(GtkWidget *w, GdkEventKey *ev, gpointer dati) {
+	(void)dati;
+	if (ev->keyval != GDK_KEY_Escape) return FALSE;
+	gtk_widget_hide(w);
+	return TRUE;
+}
+
+static gboolean volume_uscito(GtkWidget *w, GdkEventCrossing *ev, gpointer dati) {
+	(void)dati;
+	if (ev->detail != GDK_NOTIFY_INFERIOR) gtk_widget_hide(w);
+	return FALSE;
+}
+
+/* una finestra del pannello come il menu, nell'angolo vicino all'orologio */
+static void crea_volume(void) {
+	volume_finestra = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	gtk_layer_init_for_window(GTK_WINDOW(volume_finestra));
+	gtk_layer_set_layer(GTK_WINDOW(volume_finestra), GTK_LAYER_SHELL_LAYER_TOP);
+	gtk_layer_set_anchor(GTK_WINDOW(volume_finestra), mac ? GTK_LAYER_SHELL_EDGE_TOP : GTK_LAYER_SHELL_EDGE_BOTTOM, TRUE);
+	gtk_layer_set_anchor(GTK_WINDOW(volume_finestra), GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
+	gtk_layer_set_margin(GTK_WINDOW(volume_finestra), GTK_LAYER_SHELL_EDGE_RIGHT, 8);
+	gtk_layer_set_keyboard_mode(GTK_WINDOW(volume_finestra), GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND);
+	gtk_style_context_add_class(gtk_widget_get_style_context(volume_finestra), "resurgo-menu");
+	g_signal_connect(volume_finestra, "key-press-event", G_CALLBACK(volume_tasto), NULL);
+	g_signal_connect(volume_finestra, "leave-notify-event", G_CALLBACK(volume_uscito), NULL);
+	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	gtk_container_set_border_width(GTK_CONTAINER(scatola), 12);
+	GtkWidget *t = gtk_label_new("Volume");
+	gtk_label_set_xalign(GTK_LABEL(t), 0);
+	volume_scala = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 100, 5);
+	gtk_scale_set_draw_value(GTK_SCALE(volume_scala), FALSE);
+	gtk_widget_set_size_request(volume_scala, 220, -1);
+	g_signal_connect(volume_scala, "value-changed", G_CALLBACK(volume_cambiato), NULL);
+	volume_muto = gtk_check_button_new_with_label("Muto");
+	g_signal_connect(volume_muto, "toggled", G_CALLBACK(muto_cambiato), NULL);
+	gtk_box_pack_start(GTK_BOX(scatola), t, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), volume_scala, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), volume_muto, FALSE, FALSE, 0);
+	gtk_container_add(GTK_CONTAINER(volume_finestra), scatola);
+}
+
 /* ---- orologio, rete, batteria ---- */
 
 static gboolean aggiorna(gpointer dati) {
@@ -536,6 +651,7 @@ static gboolean aggiorna(gpointer dati) {
 	if (vedi) gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(programmi))), frase + 1);
 	gtk_widget_set_visible(programmi, vedi);
 	g_free(avviso);
+	volume_mostra(NULL);
 	return G_SOURCE_CONTINUE;
 }
 
@@ -983,7 +1099,7 @@ static GtkWidget *la_r(int lato) {
 	return r;
 }
 
-/* a destra: rete, batteria, orologio */
+/* a destra: rete, volume, batteria, orologio */
 static void stato(GtkWidget *scatola) {
 	orologio = gtk_label_new("");
 	gtk_label_set_justify(GTK_LABEL(orologio), GTK_JUSTIFY_CENTER);
@@ -996,11 +1112,20 @@ static void stato(GtkWidget *scatola) {
 	batteria_testo = gtk_label_new("");
 	gtk_box_pack_start(GTK_BOX(batteria), batteria_icona, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(batteria), batteria_testo, FALSE, FALSE, 0);
+	/* nascosto finche' wpctl non risponde: l'icona va accesa a mano, show_all non entra */
+	volume = gtk_button_new();
+	GtkWidget *altoparlante = gtk_image_new();
+	gtk_widget_show(altoparlante);
+	gtk_button_set_image(GTK_BUTTON(volume), altoparlante);
+	gtk_widget_set_no_show_all(volume, TRUE);
+	g_signal_connect_swapped(volume, "clicked", G_CALLBACK(volume_alterna), NULL);
+	crea_volume();
 	programmi = gtk_button_new_with_label("");
 	gtk_widget_set_no_show_all(programmi, TRUE);
 	g_signal_connect_swapped(programmi, "clicked", G_CALLBACK(lancia), (gpointer)"resurgo-impostazioni programmi");
 	gtk_box_pack_end(GTK_BOX(scatola), orologio, FALSE, FALSE, 8);
 	gtk_box_pack_end(GTK_BOX(scatola), batteria, FALSE, FALSE, 6);
+	gtk_box_pack_end(GTK_BOX(scatola), volume, FALSE, FALSE, 0);
 	gtk_box_pack_end(GTK_BOX(scatola), rete, FALSE, FALSE, 0);
 	gtk_box_pack_end(GTK_BOX(scatola), programmi, FALSE, FALSE, 4);
 }
@@ -1081,6 +1206,7 @@ int main(int argc, char **argv) {
 	g_timeout_add_seconds(10, aggiorna, NULL);
 	g_unix_signal_add(SIGUSR1, alterna_menu, NULL);
 	g_unix_signal_add(SIGHUP, riparti, NULL);
+	g_unix_signal_add(SIGUSR2, volume_mostra, NULL);
 	g_signal_connect(g_app_info_monitor_get(), "changed", G_CALLBACK(programmi_cambiati), NULL);
 	gtk_main();
 	return 0;

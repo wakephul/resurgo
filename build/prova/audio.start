@@ -1,0 +1,22 @@
+#!/bin/sh
+# prova dell'audio (PROVA=audio): dice sulla seriale se pipewire, wireplumber e pipewire-pulse girano per l'utente,
+# quanta memoria usano, le uscite che pipewire vede, i plugin di gstreamer per il suono di favilla e il bluetooth.
+# nella macchina virtuale senza scheda audio l'unica uscita e' "Dummy Output": basta che ci sia
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+come_utente() { su resurgo -s /bin/sh -c "XDG_RUNTIME_DIR=/tmp/1000-runtime $1" 2>&1; }
+# il desktop parte dopo il login su tty1: si aspetta wireplumber fino a tre minuti
+for i in $(seq 1 90); do pgrep -u resurgo -x wireplumber >/dev/null && break; sleep 2; done
+sleep 5
+for p in pipewire wireplumber pipewire-pulse; do
+	pid=$(pgrep -u resurgo -x "$p" | head -n 1)
+	if [ -n "$pid" ]; then dici "$p gira (pid $pid, $(grep VmRSS /proc/"$pid"/status | tr -s ' \t' ' '))"
+	else dici "$p NON gira"; fi
+done
+dici "volume: $(come_utente 'wpctl get-volume @DEFAULT_AUDIO_SINK@')"
+come_utente 'wpctl status' | sed -n '/^Audio/,/^Video/p' | sed -n '/Sinks:/,/Sources:/p' | while read -r riga; do dici "uscita: $riga"; done
+dici "pulse: $(come_utente 'pactl info' | grep -E 'Server Name|Default Sink' | tr '\n' ' ')"
+dici "schede audio: $(cat /proc/asound/cards 2>/dev/null | grep -c '^ *[0-9]') ($(ls /dev/snd 2>/dev/null | tr '\n' ' '))"
+dici "gstreamer: $(ls /usr/lib/gstreamer-1.0 | grep -E 'autodetect|pulseaudio|alsa|pipewire' | tr '\n' ' ')"
+dici "bluetooth: adattatori $(ls /sys/class/bluetooth 2>/dev/null | tr '\n' ' '), servizio $(rc-service bluetooth status 2>&1 | tr -s ' ' | tr '\n' ' ')"
+dici fine ) &

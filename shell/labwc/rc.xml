@@ -19,5 +19,9 @@
     <keybind key="W-space"><action name="Execute" command="pkill -USR1 -f resurgo-pannello" /></keybind>
     <keybind key="W-q"><action name="Close" /></keybind>
     <keybind key="W-Return"><action name="Execute" command="foot" /></keybind>
+    <!-- i tasti del volume: wpctl sull'uscita in uso, poi il pannello rilegge il volume (SIGUSR2) -->
+    <keybind key="XF86AudioRaiseVolume"><action name="Execute" command="sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+; pkill -USR2 -f ^resurgo-pannello'" /></keybind>
+    <keybind key="XF86AudioLowerVolume"><action name="Execute" command="sh -c 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; pkill -USR2 -f ^resurgo-pannello'" /></keybind>
+    <keybind key="XF86AudioMute"><action name="Execute" command="sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; pkill -USR2 -f ^resurgo-pannello'" /></keybind>
   </keyboard>
 </labwc_config>
