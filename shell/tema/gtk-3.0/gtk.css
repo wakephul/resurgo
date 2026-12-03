@@ -57,7 +57,8 @@ entry {
 	border-radius: 4px;
 	padding: 6px 8px;
 }
-entry:focus { border-color: @rosso; }
+/* adwaita mette anche una riga blu dentro al bordo: rossa anche quella */
+entry:focus { border-color: @rosso; box-shadow: inset 0 0 0 1px @rosso; }
 
 *:focus { outline-color: @rosso; outline-width: 2px; }
 
@@ -99,11 +100,12 @@ stacksidebar row { border-bottom: none; padding: 8px 12px; }
 	background-image: none; background-color: transparent; border-color: transparent;
 }
 .resurgo-pannello label { color: @inchiostro; }
-.resurgo-pannello.in-alto label { font-size: 13px; }
+/* i caratteri in pt e non in px: cosi' crescono con "Testo più grande" (text-scaling-factor) */
+.resurgo-pannello.in-alto label { font-size: 10pt; }
 .resurgo-pannello.in-alto button { padding: 0 6px; }
 .resurgo-pannello .programma { font-weight: bold; }
-.resurgo-pannello .orologio { font-size: 12px; }
-.resurgo-pannello.in-alto .orologio { font-size: 13px; }
+.resurgo-pannello .orologio { font-size: 9pt; }
+.resurgo-pannello.in-alto .orologio { font-size: 10pt; }
 .resurgo-pannello button.cerca,
 .resurgo-pannello button.cerca:hover {
 	background-color: #FFFFFF;
@@ -182,8 +184,8 @@ button.scelta:checked {
 button.scelta label { color: @inchiostro; }
 button.scelta label.nota { color: @cenere; }
 
-.titolo { font-size: 20px; font-weight: 600; }
-.sottotitolo { font-size: 15px; font-weight: 600; }
+.titolo { font-size: 15pt; font-weight: 600; }
+.sottotitolo { font-size: 11pt; font-weight: 600; }
 .nota { color: @cenere; }
 .pericolo { color: @rosso; font-weight: 600; }
 

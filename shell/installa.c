@@ -303,9 +303,10 @@ static void riempi_dischi(JsonObject *el) {
 			: g_strdup_printf("Disco da %s", grande);
 		char *dice = cosa_ce(d);
 		GtkWidget *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-		gtk_container_set_border_width(GTK_CONTAINER(testi), 6);
 		GtkWidget *icona = gtk_image_new_from_icon_name("drive-harddisk", GTK_ICON_SIZE_DND);
 		GtkWidget *riga = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+		/* l'aria attorno a tutta la riga, icona compresa, non solo al testo */
+		gtk_container_set_border_width(GTK_CONTAINER(riga), 6);
 		gtk_box_pack_start(GTK_BOX(testi), etichetta(nome, "sottotitolo"), FALSE, FALSE, 0);
 		gtk_box_pack_start(GTK_BOX(testi), etichetta(dice, "nota"), FALSE, FALSE, 0);
 		gtk_box_pack_start(GTK_BOX(riga), icona, FALSE, FALSE, 0);

@@ -3,7 +3,7 @@
 # le liste di blocco si scaricano e si convertono al momento della compilazione.
 pkgname=favilla
 pkgver=0.1
-pkgrel=16
+pkgrel=17
 pkgdesc="browser leggero di resurgo, con blocco della pubblicita'"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64"
@@ -49,6 +49,7 @@ package() {
 	install -Dm644 favilla-symbolic.svg "$pkgdir"/usr/share/icons/hicolor/symbolic/apps/favilla-symbolic.svg
 	install -Dm644 dns-blocco.conf "$pkgdir"/usr/share/favilla/dns-blocco.conf
 	# le app web di partenza: id, nome, indirizzo, descrizione, colore e l'iniziale disegnata a tratti
+	# (meteo ha un sole e dizionario "Az": due iniziali uguali non si distinguono nella barra)
 	# (niente testo nell'svg: non dipende dai caratteri installati)
 	install -d "$pkgdir"/usr/share/applications "$pkgdir"/usr/share/favilla/app
 	while IFS='|' read -r id nome url nota colore lettera; do
@@ -59,8 +60,8 @@ package() {
 	done <<-FINE
 	documenti|Documenti|https://cryptpad.fr/|Scrivere insieme ad altri, su cryptpad.fr|#3F6FB5|M18 15v18h4a9 9 0 0 0 0-18z
 	mappe|Mappe|https://www.openstreetmap.org/|openstreetmap.org|#2E8B57|M15 33V15l9 11 9-11v18
-	meteo|Meteo|https://www.ilmeteo.it/|ilmeteo.it|#5A6B70|M15 33V15l9 11 9-11v18
+	meteo|Meteo|https://www.ilmeteo.it/|ilmeteo.it|#5A6B70|M30 24a6 6 0 1 1-12 0a6 6 0 1 1 12 0M24 11v3M24 34v3M11 24h3M34 24h3M15 15l2 2M31 31l2 2M15 33l2-2M31 17l2-2
 	libri|Libri|https://www.liberliber.it/|liberliber.it|#8E2414|M19 15v18h11
-	dizionario|Dizionario|https://it.wiktionary.org/|it.wiktionary.org|#C4311B|M18 15v18h4a9 9 0 0 0 0-18z
+	dizionario|Dizionario|https://it.wiktionary.org/|it.wiktionary.org|#C4311B|M12 33l6-18 6 18M14.5 27h7M27 21h9l-9 12h9
 	FINE
 }

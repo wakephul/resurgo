@@ -1,22 +1,78 @@
 #!/bin/sh
-# resurgo-aspetto: applica l'aspetto scritto in ~/.config/resurgo/aspetto (stile=windows|mac, modo=completo|web).
+# resurgo-aspetto: applica l'aspetto scritto in ~/.config/resurgo/aspetto
+# (stile=windows|mac, modo=completo|web, testo=normale|grande|molto-grande, contrasto=no|si).
 #   resurgo-aspetto              lo applica com'e' (all'avvio di labwc, dall'autostart)
-#   resurgo-aspetto mac web      prima lo scrive (dal benvenuto e dalle impostazioni)
+#   resurgo-aspetto mac web      prima scrive stile e modo (dal benvenuto e dalle impostazioni)
+#   resurgo-aspetto testo grande, resurgo-aspetto contrasto si   prima scrive quella riga (dalle impostazioni)
 # stile mac: pulsanti delle finestre a sinistra, con un rc.xml in ~/.config/labwc preso da quello di sistema.
+# testo: gtk ingrandisce tutto subito (text-scaling-factor in gsettings, sul file: vedi labwc/environment),
+# poi i titoli delle finestre (rc.xml) e il terminale (foot.ini, dalle prossime finestre).
+# contrasto: un gtk.css della persona che prende /usr/share/resurgo/contrasto.css (dalle prossime finestre)
+# e i colori forti per labwc (themerc-override).
 # il pannello si rifa' da solo col segnale HUP. nel modo solo internet la casa e' il desktop con la barra delle app.
 C=${XDG_CONFIG_HOME:-$HOME/.config}
 F=$C/resurgo/aspetto
-if [ $# -eq 2 ]; then
+# cambia una riga del file, le altre restano
+scrivi() {
 	mkdir -p "$C/resurgo"
-	printf 'stile=%s\nmodo=%s\n' "$1" "$2" > "$F"
-fi
-if grep -q '^stile=mac' "$F" 2>/dev/null; then
+	{ grep -v "^$1=" "$F" 2>/dev/null; echo "$1=$2"; } > "$F.nuovo" && mv "$F.nuovo" "$F"
+}
+case "$1 $2" in
+	"windows "*|"mac "*) scrivi stile "$1"; scrivi modo "$2" ;;
+	"testo normale"|"testo grande"|"testo molto-grande"|"contrasto si"|"contrasto no") scrivi "$1" "$2" ;;
+esac
+testo=$(sed -n 's/^testo=//p' "$F" 2>/dev/null)
+case $testo in
+	grande) scala=1.25 titoli=12 terminale=10 ;;
+	molto-grande) scala=1.5 titoli=15 terminale=12 ;;
+	*) scala=1.0 titoli=10 terminale= ;;
+esac
+grep -q '^contrasto=si' "$F" 2>/dev/null && contrasto=si || contrasto=
+
+# i file che scrivo io hanno "resurgo-aspetto" nella prima riga: solo quelli si rifanno o si tolgono
+nostro() { [ ! -e "$1" ] || head -n 1 "$1" | grep -q resurgo-aspetto; }
+
+GSETTINGS_BACKEND=keyfile gsettings set org.gnome.desktop.interface text-scaling-factor "$scala" 2>/dev/null
+
+L=
+grep -q '^stile=mac' "$F" 2>/dev/null && L='s|<layout>[^<]*</layout>|<layout>close,iconify,max:</layout>|'
+if [ -n "$L" ] || [ "$titoli" != 10 ]; then
 	mkdir -p "$C/labwc"
-	sed 's|<layout>[^<]*</layout>|<layout>close,iconify,max:</layout>|' /etc/xdg/labwc/rc.xml > "$C/labwc/rc.xml"
+	sed -e "${L:-s/^//}" -e "s|<size>10</size>|<size>$titoli</size>|g" /etc/xdg/labwc/rc.xml > "$C/labwc/rc.xml"
 else
 	rm -f "$C/labwc/rc.xml"
 fi
-# all'avvio labwc ha gia' letto il file giusto; dopo un cambio lo rilegge
+
+O=$C/labwc/themerc-override
+if nostro "$O"; then
+	if [ "$contrasto" ]; then mkdir -p "$C/labwc"; cp /usr/share/resurgo/contrasto-themerc "$O"; else rm -f "$O"; fi
+fi
+
+G=$C/gtk-3.0/gtk.css
+if nostro "$G"; then
+	if [ "$contrasto" ]; then
+		mkdir -p "$C/gtk-3.0"
+		printf '/* resurgo-aspetto: contrasto alto, si toglie dalle impostazioni */\n@import url("file:///usr/share/resurgo/contrasto.css");\n' > "$G"
+	else
+		rm -f "$G"
+	fi
+fi
+
+T=$C/foot/foot.ini
+if nostro "$T"; then
+	if [ "$terminale" ] || [ "$contrasto" ]; then
+		mkdir -p "$C/foot"
+		{
+			echo "# resurgo-aspetto: testo grande e contrasto alto, si rifa' dalle impostazioni"
+			[ "$terminale" ] && printf '[main]\nfont=monospace:size=%s\n' "$terminale"
+			[ "$contrasto" ] && printf '[colors-dark]\nbackground=000000\nforeground=ffffff\n'
+		} > "$T"
+	else
+		rm -f "$T"
+	fi
+fi
+
+# all'avvio labwc ha gia' letto i file giusti; dopo un cambio li rilegge
 [ $# -eq 2 ] && labwc --reconfigure 2>/dev/null
 pkill -HUP -f '^resurgo-pannello' || { resurgo-pannello & }
 exit 0

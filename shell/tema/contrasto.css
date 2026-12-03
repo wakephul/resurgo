@@ -1,0 +1,30 @@
+/* contrasto alto di resurgo, per chi vede poco: lo prende ~/.config/gtk-3.0/gtk.css (resurgo-aspetto),
+ * sopra il tema. i colori del tema si ridefiniscono qui: i nomi si cercano prima in questo foglio.
+ * il rosso del marchio resta, un po' piu' scuro perche' il testo bianco sopra si legga bene. */
+@define-color rosso #A82A17;
+@define-color inchiostro #000000;
+@define-color cenere #1F1F1F;
+@define-color linea #767676;
+@define-color pannello #FFFFFF;
+@define-color theme_fg_color #000000;
+@define-color theme_text_color #000000;
+@define-color theme_selected_bg_color #A82A17;
+@define-color borders #000000;
+
+.dim-label { opacity: 1; }
+entry { border: 2px solid #000000; }
+entry:focus { border-color: @rosso; box-shadow: inset 0 0 0 1px @rosso; }
+button { border-color: #000000; }
+button.suggested-action { border-color: @rosso; }
+*:focus { outline-style: solid; outline-width: 2px; outline-color: @rosso; }
+.resurgo-pannello.in-basso { border-top: 2px solid #000000; }
+.resurgo-pannello.in-alto { border-bottom: 2px solid #000000; }
+/* le finestre nella barra hanno solo la riga sotto, nera no: rossa per l'attiva */
+.resurgo-pannello button.finestra { border-bottom-color: transparent; }
+.resurgo-pannello button.finestra.attiva { border-bottom: 3px solid @rosso; }
+.resurgo-pannello button.cerca, .resurgo-pannello button.cerca:hover { border: 2px solid #000000; }
+.resurgo-menu, .resurgo-dock .dock { border: 2px solid #000000; }
+button.scelta { border: 2px solid #767676; }
+button.scelta:checked { border-color: @rosso; box-shadow: inset 0 0 0 2px @rosso; }
+headerbar, .titlebar { border-bottom: 2px solid #000000; }
+notebook > header tab label { color: #000000; }

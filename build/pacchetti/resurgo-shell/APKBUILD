@@ -2,7 +2,7 @@
 # il sorgente sta in shell/ nella radice del progetto; compila-pacchetto.sh lo copia in sorgente/.
 pkgname=resurgo-shell
 pkgver=0.1
-pkgrel=29
+pkgrel=30
 pkgdesc="pannello, menu, impostazioni e tema di resurgo"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64 armv7 riscv64"
@@ -32,6 +32,9 @@ package() {
 	for f in scuro chiaro; do install -Dm644 "$s"/sfondi/$f.jpg "$pkgdir"/usr/share/resurgo/sfondi/$f.jpg; done
 	install -Dm644 "$s"/tema/gtk-3.0/gtk.css "$pkgdir"/usr/share/themes/Resurgo/gtk-3.0/gtk.css
 	install -Dm644 "$s"/tema/openbox-3/themerc "$pkgdir"/usr/share/themes/Resurgo/openbox-3/themerc
+	# il contrasto alto, che resurgo-aspetto mette sopra il tema quando lo si sceglie
+	install -Dm644 "$s"/tema/contrasto.css "$pkgdir"/usr/share/resurgo/contrasto.css
+	install -Dm644 "$s"/tema/contrasto-themerc "$pkgdir"/usr/share/resurgo/contrasto-themerc
 	for f in rc.xml menu.xml autostart environment; do install -Dm644 "$s"/labwc/$f "$pkgdir"/etc/xdg/labwc/$f; done
 	# i documenti si aprono coi programmi di questo computer, o resurgo-apri dice quale serve
 	install -Dm644 "$s"/mimeapps.list "$pkgdir"/etc/xdg/mimeapps.list

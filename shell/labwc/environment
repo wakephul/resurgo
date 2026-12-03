@@ -3,3 +3,6 @@ XKB_DEFAULT_LAYOUT=it
 LANG=it_IT.UTF-8
 # su wayland gtk 3 prende il tema da gsettings (che dice adwaita) invece che da settings.ini: qui vince il nostro
 GTK_THEME=Resurgo
+# le scelte di gsettings in un file (~/.config/glib-2.0/settings/keyfile): non c'e' dconf. gtk lo guarda e cambia
+# subito, per esempio la grandezza del testo scelta nelle impostazioni (resurgo-aspetto)
+GSETTINGS_BACKEND=keyfile

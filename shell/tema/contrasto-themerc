@@ -1,0 +1,18 @@
+# resurgo-aspetto: contrasto alto per labwc, sopra il tema Resurgo. la finestra attiva ha la barra rossa
+border.width: 2
+window.active.border.color: #A82A17
+window.inactive.border.color: #000000
+window.active.title.bg.color: #A82A17
+window.inactive.title.bg.color: #FFFFFF
+window.active.label.text.color: #FFFFFF
+window.inactive.label.text.color: #000000
+window.active.button.unpressed.image.color: #FFFFFF
+window.inactive.button.unpressed.image.color: #000000
+window.active.button.hover.image.color: #FFFFFF
+menu.items.text.color: #000000
+menu.items.active.bg.color: #A82A17
+menu.border.width: 2
+menu.border.color: #000000
+osd.border.color: #000000
+osd.border.width: 2
+osd.label.text.color: #000000

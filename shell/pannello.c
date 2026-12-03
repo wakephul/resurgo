@@ -787,7 +787,12 @@ static GtkWidget *casella(GtkWidget *icona, const char *nome) {
 	GtkWidget *b = gtk_button_new(), *dentro = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
 	gtk_widget_set_halign(icona, GTK_ALIGN_CENTER);
 	GtkWidget *n = gtk_label_new(nome);
+	/* su due righe, non tagliato: "Favilla Browser" e "Aggiungi un sito" non ci stanno in una */
+	gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
+	gtk_label_set_line_wrap_mode(GTK_LABEL(n), PANGO_WRAP_WORD_CHAR);
+	gtk_label_set_lines(GTK_LABEL(n), 2);
 	gtk_label_set_ellipsize(GTK_LABEL(n), PANGO_ELLIPSIZE_END);
+	gtk_label_set_justify(GTK_LABEL(n), GTK_JUSTIFY_CENTER);
 	gtk_label_set_max_width_chars(GTK_LABEL(n), 11);
 	gtk_label_set_width_chars(GTK_LABEL(n), 11);
 	gtk_box_pack_start(GTK_BOX(dentro), icona, FALSE, FALSE, 0);
@@ -1134,6 +1139,9 @@ static void barra_windows(void) {
 	GtkWidget *barra = finestra_shell(FALSE, 42);
 	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
 	gtk_container_set_border_width(GTK_CONTAINER(scatola), 3);
+	/* niente attaccato ai bordi dello schermo */
+	gtk_widget_set_margin_start(scatola, 6);
+	gtk_widget_set_margin_end(scatola, 4);
 	gtk_box_pack_start(GTK_BOX(scatola), la_r(22), FALSE, FALSE, 0);
 	if (web) {
 		/* solo internet: le app fissate e quelle aperte, col puntino, come nel dock */
@@ -1167,6 +1175,8 @@ static void barra_windows(void) {
 static void barra_mac(void) {
 	GtkWidget *barra = finestra_shell(TRUE, 26);
 	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+	gtk_widget_set_margin_start(scatola, 6);
+	gtk_widget_set_margin_end(scatola, 4);
 	gtk_box_pack_start(GTK_BOX(scatola), la_r(16), FALSE, FALSE, 4);
 	attivo = gtk_label_new("");
 	gtk_style_context_add_class(gtk_widget_get_style_context(attivo), "programma");

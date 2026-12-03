@@ -4,7 +4,8 @@
  * altri computer (condividere resurgo in rete per installarlo), informazioni.
  * le cose da cambiare arriveranno pagina per pagina, ognuna con il suo controllo dei permessi.
  * la prima e' il wi-fi, nella pagina rete: parla con iwd sul bus di sistema (l'utente e' nel gruppo netdev).
- * aspetto: stile (windows o mac) e modo (completo o solo internet), si applicano subito (aspetto.h).
+ * aspetto: stile (windows o mac) e modo (completo o solo internet), si applicano subito (aspetto.h);
+ *   sotto, per chi vede poco, testo piu' grande e contrasto alto (resurgo-aspetto).
  * questo computer: le regolazioni di mantice, area per area, con un interruttore per spegnerle (via doas).
  * bluetooth: i dispositivi vicini e quelli accoppiati, con bluetoothctl.
  * stampanti: quelle aggiunte con la pagina di prova, e cerca e aggiungi (resurgo-stampanti, via doas).
@@ -222,6 +223,57 @@ static GtkWidget *sfondo(void) {
 	return scatola;
 }
 
+/* testo e contrasto: righe "testo=..." e "contrasto=..." nello stesso file, le scrive e applica resurgo-aspetto */
+static void vista_cambiata(GtkToggleButton *b, gpointer riga) {
+	if (!gtk_toggle_button_get_active(b)) return;
+	char *argv[] = {"resurgo-aspetto", riga, g_object_get_data(G_OBJECT(b), "valore"), NULL};
+	g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+}
+
+/* una fila di scelte come quelle dell'aspetto; la prima e' quella di partenza */
+static GtkWidget *vista_fila(const char *riga, const char *scelto, const char *const *scelte) {
+	GtkWidget *fila = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12), *prima = NULL;
+	gtk_box_set_homogeneous(GTK_BOX(fila), TRUE);
+	for (int k = 0; scelte[k]; k += 3) {
+		GtkWidget *b = aspetto_scelta(prima, scelte[k + 1], scelte[k + 2], 0);
+		g_signal_handlers_disconnect_by_func(b, aspetto_cambiata, NULL);
+		g_object_set_data(G_OBJECT(b), "valore", (gpointer)scelte[k]);
+		if (!prima) prima = b;
+		if (scelto && !strcmp(scelto, scelte[k])) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(b), TRUE);
+		g_signal_connect(b, "toggled", G_CALLBACK(vista_cambiata), (gpointer)riga);
+		gtk_box_pack_start(GTK_BOX(fila), b, TRUE, TRUE, 0);
+	}
+	return fila;
+}
+
+/* per chi vede poco: testo piu' grande e contrasto alto */
+static GtkWidget *vedere_meglio(void) {
+	char *f = g_build_filename(g_get_user_config_dir(), "resurgo", "aspetto", NULL), *t = leggi(f);
+	char *scelto = NULL, **righe = g_strsplit(t ? t : "", "\n", -1);
+	for (int k = 0; righe[k]; k++) if (g_str_has_prefix(righe[k], "testo=")) { g_free(scelto); scelto = g_strdup(righe[k] + 6); }
+	g_strfreev(righe);
+	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	gtk_widget_set_size_request(scatola, 480, -1);
+	gtk_widget_set_halign(scatola, GTK_ALIGN_START);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Testo"), FALSE, FALSE, 8);
+	static const char *const testi[] = {"normale", "Normale", "Come adesso",
+		"grande", "Grande", "Un quarto più grande", "molto-grande", "Molto grande", "Una volta e mezzo", NULL};
+	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("testo", scelto, testi), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Contrasto"), FALSE, FALSE, 8);
+	static const char *const contrasti[] = {"no", "Normale", "Grigi chiari e linee sottili",
+		"si", "Contrasto alto", "Testo nero, bordi scuri, finestra attiva in rosso", NULL};
+	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("contrasto", t && strstr(t, "contrasto=si") ? "si" : "no", contrasti), FALSE, FALSE, 0);
+	GtkWidget *n = gtk_label_new("Il testo cambia subito, nel terminale dalle prossime finestre. "
+		"Il contrasto cambia subito nella barra e nei bordi delle finestre, dentro le finestre vale dalle prossime finestre.");
+	gtk_style_context_add_class(gtk_widget_get_style_context(n), "nota");
+	gtk_label_set_xalign(GTK_LABEL(n), 0);
+	gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
+	gtk_label_set_max_width_chars(GTK_LABEL(n), 60);
+	gtk_box_pack_start(GTK_BOX(scatola), n, FALSE, FALSE, 0);
+	g_free(f); g_free(t); g_free(scelto);
+	return scatola;
+}
+
 /* stile e modo, come nel benvenuto: qui ogni clic si applica subito */
 static GtkWidget *aspetto(void) {
 	GtkWidget *g, *p = nuova_pagina("Aspetto", &g);
@@ -230,6 +282,7 @@ static GtkWidget *aspetto(void) {
 	gtk_widget_set_halign(d, GTK_ALIGN_START);
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), d, FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), sfondo(), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), vedere_meglio(), FALSE, FALSE, 0);
 	return p;
 }
 

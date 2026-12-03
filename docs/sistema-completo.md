@@ -199,6 +199,30 @@ Nell'immagine c'è solo `resurgo-stampanti` (8 KB), il servizio che lo chiama al
 
 Non provato: la pagina Stampanti a schermo (né in labwc né nella macchina virtuale); una stampante vera, in rete o USB; la finestra di stampa di Favilla con CUPS acceso; l'installazione dal catalogo dentro Resurgo (lo strato dei programmi con cups, il gruppo `lpadmin` creato nello strato, gli script di OpenRC di cups e avahi); x86 e x86_64 (solo la simulazione di apk). Le stampanti di rete senza IPP (JetDirect, LPD), cioè quelle vecchie in rete, non si trovano; le USB che vanno solo con IPP Everywhere vorrebbero ipp-usb, che Alpine non ha; non si toglie una stampante dalla pagina (solo con `lpadmin -x` dal terminale).
 
+## Testo grande e contrasto alto
+
+Per chi vede poco, nelle Impostazioni, pagina Aspetto, sotto lo sfondo: **Testo** (Normale, Grande, Molto grande) e **Contrasto** (Normale, Contrasto alto). Le scelte vanno in `~/.config/resurgo/aspetto` (`testo=` e `contrasto=`, accanto a stile e modo) e le applica `resurgo-aspetto`, che ora cambia una riga del file senza cancellare le altre.
+
+- **Testo**: `text-scaling-factor` di gsettings a 1,25 o 1,5. Non c'è dconf, quindi la sessione usa `GSETTINGS_BACKEND=keyfile` (in `labwc/environment`): le scelte stanno in `~/.config/glib-2.0/settings/keyfile`, GTK guarda il file e tutte le finestre GTK ingrandiscono il testo subito. Nel tema le misure dei caratteri sono passate da px a pt, perché i px non crescono. I titoli delle finestre di labwc passano da 10 a 12 o 15 (un `rc.xml` della persona, rifatto da quello di sistema, come per lo stile mac). Il terminale (foot) passa a 10 o 12, dalle prossime finestre. Favilla ingrandisce le pagine del 25 o del 50 per cento, anche quelle aperte: guarda il file.
+- **Contrasto alto**: un `~/.config/gtk-3.0/gtk.css` che prende `/usr/share/resurgo/contrasto.css`. Ridefinisce i colori del tema (testo nero, note quasi nere, linee più scure, rosso del marchio un po' più scuro) e ingrossa i bordi di campi, menu, barra e scelte. Per labwc un `themerc-override`: la finestra attiva ha la barra rossa col titolo bianco, le altre bianche col titolo nero, bordi di 2 px. Nel terminale fondo nero e testo bianco. GTK legge il `gtk.css` della persona solo quando parte: dentro le finestre già aperte vale dalle prossime finestre; la barra cambia subito perché riparte.
+- I file che scrive `resurgo-aspetto` hanno "resurgo-aspetto" nella prima riga: solo quelli si rifanno o si tolgono. Un `gtk.css` o un `foot.ini` fatto dalla persona resta com'è.
+- Il bordo del campo con il cursore era rosso fuori e blu dentro (Adwaita): ora è rosso tutto.
+
+**Margini ed etichette.** La barra (windows e mac) ha 6 px a sinistra in più: la r non sta più a 3 o 4 px dal bordo dello schermo. Nel lanciatore del modo solo internet i nomi vanno su due righe invece di essere tagliati ("Favilla Browser", "Aggiungi un sito"). Nell'installatore l'icona del disco ha la sua aria come il testo. In Favilla la riga dell'indirizzo ha 10 px anche a destra, e la nuova scheda ha il campo con gli angoli normali (non più a pillola) e i nomi delle app centrati e a capo. Impostazioni, Programmi e benvenuto avevano già 20-24 px attorno: non li ho toccati.
+
+**Icone delle app web.** Documenti e Dizionario avevano la stessa D, Mappe e Meteo la stessa M: ora Meteo ha un sole e Dizionario "Az".
+
+Nell'immagine: due file da 2 KB in `/usr/share/resurgo`. Memoria: niente di nuovo che resti acceso.
+
+### Come l'ho provato
+
+- `resurgo-aspetto` in un container Alpine 3.24 aarch64 con glib e gsettings-desktop-schemas: `testo grande` scrive la riga senza toccare stile e modo, mette 1,25 nel keyfile di gsettings, fa `rc.xml` coi caratteri a 12 e `foot.ini` a 10; `mac web` dopo tiene `testo=grande` e i pulsanti a sinistra; `contrasto si` scrive `gtk.css`, `themerc-override` e i colori di foot; `testo normale`, `windows completo` e `contrasto no` tolgono tutti i file; un `foot.ini` della persona non si tocca; un valore strano (`testo enorme`) non si scrive.
+- Il tema e `contrasto.css` (preso con `@import` come nel `gtk.css` della persona) letti da GTK 3 con Xvfb in un container: nessun errore di lettura, e il colore di una `.nota` passa da #5E5E5E a #1F1F1F, quindi i colori ridefiniti sopra valgono anche per le regole del tema.
+- Le icone di Meteo e Dizionario disegnate con rsvg-convert e guardate.
+- `resurgo-shell` (r30) e `favilla` (r17) si compilano per aarch64.
+
+Non provato: niente a schermo, né in labwc né nella macchina virtuale. In particolare non ho visto GTK cambiare il testo subito col keyfile di gsettings, labwc rileggere `themerc-override`, le scelte a tre nella pagina Aspetto su uno schermo da 1024x600, lo zoom di Favilla (WebKit potrebbe già ingrandire il testo per conto suo: allora sarebbe ingrandito due volte), i nomi su due righe nel lanciatore. I programmi non GTK (Firefox dal catalogo, LibreOffice) non seguono né il testo né il contrasto.
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
@@ -211,3 +235,4 @@ Non provato: la pagina Stampanti a schermo (né in labwc né nella macchina virt
 - ~~Stampare~~: fatto il 03/12/2026, vedi sopra. Manca la prova con una stampante vera e la pagina a schermo; le stampanti vecchie in rete (senza IPP) non si trovano e una stampante non si toglie dalla pagina.
 - ~~I preferiti dei browser di Windows~~: fatto il 03/12/2026, l'installatore li porta nella nuova scheda di Favilla e in `Da Windows/Preferiti.html`, vedi [installazione-progetto.md](installazione-progetto.md). Manca la prova con un Windows vero e con Favilla dentro Resurgo.
 - Gli scatti nella finestra del Mac non li ho misurati da fuori: dentro Resurgo il processore è quasi fermo.
+- ~~Testo grande e contrasto alto~~: fatto il 03/12/2026, vedi sopra. Manca la prova a schermo (GTK che cambia subito, labwc, lo zoom di Favilla) e i programmi non GTK non li seguono.

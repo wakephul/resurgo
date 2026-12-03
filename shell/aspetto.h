@@ -1,6 +1,7 @@
 /*
  * l'aspetto del desktop, scelto al primo avvio e dalle impostazioni: sta in ~/.config/resurgo/aspetto
- * con due righe, stile=windows|mac e modo=completo|web. lo applica resurgo-aspetto (labwc e pannello).
+ * con le righe stile=windows|mac e modo=completo|web (e testo= e contrasto=, dalle impostazioni).
+ * lo applica resurgo-aspetto (labwc e pannello).
  * qui: leggerlo, e le due domande con le anteprime disegnate (benvenuto e impostazioni).
  */
 #include <gtk/gtk.h>

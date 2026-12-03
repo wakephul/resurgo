@@ -40,6 +40,9 @@
  * 0 = nessun limite) la scheda usata meno di recente si chiude, ricordando l'indirizzo, e si
  * riapre quando ci torni. le finestre delle app contano come schede. la variabile FAVILLA_SCHEDE scavalca il file.
  *
+ * testo piu' grande: con testo=grande o molto-grande in ~/.config/resurgo/aspetto (dalle impostazioni) tutte le
+ * pagine sono ingrandite del 25 o del 50 per cento, anche quelle gia' aperte (favilla guarda il file).
+ *
  * le password: nelle pagine con un modulo di accesso favilla chiede se salvarla e la rimette la volta dopo. stanno nel
  * portachiavi del sistema (secret service, con libsecret): gnome-keyring, oppure keepassxc se lo si sceglie nelle
  * impostazioni (resurgo-password). la parte nella pagina e' password.js, in un mondo javascript separato.
@@ -133,6 +136,7 @@ static int schede_attive; /* 0 = nessun limite */
 static char *password_js;
 static gint64 avvio;
 static SoupSession *sessione; /* per manifest e icone delle app: senza cookie */
+static double zoom = 1; /* "Testo" nelle impostazioni di resurgo: testo=grande o molto-grande in ~/.config/resurgo/aspetto */
 
 static Scheda *nuova_scheda(Finestra *f, const char *url);
 static Finestra *nuova_finestra(App *app, int grande);
@@ -1750,8 +1754,27 @@ static void scaricamento_iniziato(WebKitWebContext *c, WebKitDownload *d, gpoint
 
 /* ---- le viste, le schede e il sonno ---- */
 
+/* il testo piu' grande scelto nelle impostazioni: si rilegge quando il file cambia e vale per tutte le pagine aperte */
+static void leggi_zoom(void) {
+	char *f = g_build_filename(g_get_user_config_dir(), "resurgo", "aspetto", NULL), *t = NULL;
+	g_file_get_contents(f, &t, NULL, NULL);
+	zoom = !t ? 1 : strstr(t, "testo=molto-grande") ? 1.5 : strstr(t, "testo=grande") ? 1.25 : 1;
+	g_free(t);
+	g_free(f);
+}
+
+static void aspetto_cambiato(GFileMonitor *m, GFile *f, GFile *altro, GFileMonitorEvent e, gpointer d) {
+	(void)m; (void)f; (void)altro; (void)e; (void)d;
+	leggi_zoom();
+	for (guint k = 0; k < schede->len; k++) {
+		Scheda *s = g_ptr_array_index(schede, k);
+		if (s->vista) webkit_web_view_set_zoom_level(s->vista, zoom);
+	}
+}
+
 static void crea_vista(Scheda *s) {
 	WebKitWebView *v = WEBKIT_WEB_VIEW(webkit_web_view_new());
+	webkit_web_view_set_zoom_level(v, zoom);
 	WebKitSettings *imp = webkit_web_view_get_settings(v);
 	/* disegno col processore: le schede grafiche vecchie non reggono l'accelerazione */
 	webkit_settings_set_hardware_acceleration_policy(imp, WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
@@ -2237,7 +2260,7 @@ static Finestra *nuova_finestra(App *app, int grande) {
 	} else {
 		/* un po' d'aria attorno alla barra dell'indirizzo, che non stia attaccata ai bordi */
 		GtkWidget *riga = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-		g_object_set(riga, "margin-start", 10, "margin-end", 6, "margin-top", 6, "margin-bottom", 6, NULL);
+		g_object_set(riga, "margin-start", 10, "margin-end", 10, "margin-top", 6, "margin-bottom", 6, NULL);
 		f->indirizzo = gtk_entry_new();
 		gtk_entry_set_placeholder_text(GTK_ENTRY(f->indirizzo), "Cerca o scrivi un indirizzo");
 		g_signal_connect(f->indirizzo, "activate", G_CALLBACK(vai), f);
@@ -2410,6 +2433,14 @@ static void avvia(GApplication *a, gpointer dati) {
 	}
 	if (g_getenv("FAVILLA_SCHEDE")) schede_attive = atoi(g_getenv("FAVILLA_SCHEDE"));
 	g_file_get_contents(PASSWORD_JS, &password_js, NULL, NULL);
+	leggi_zoom();
+	char *aspetto = g_build_filename(g_get_user_config_dir(), "resurgo", "aspetto", NULL);
+	GFile *fa = g_file_new_for_path(aspetto);
+	/* resta aperto finche' c'e' favilla: non si libera */
+	GFileMonitor *mon = g_file_monitor_file(fa, G_FILE_MONITOR_NONE, NULL, NULL);
+	if (mon) g_signal_connect(mon, "changed", G_CALLBACK(aspetto_cambiato), NULL);
+	g_object_unref(fa);
+	g_free(aspetto);
 
 	/* tutte le viste stanno nel contesto di default: un processo di rete, gli stessi cookie */
 	WebKitWebContext *c = webkit_web_context_get_default();
