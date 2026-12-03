@@ -59,6 +59,14 @@ Per togliere un'app basta cancellare il suo `.desktop` (o, per una di partenza, 
 
 ![La nuova scheda con le app di partenza](foto/web-nuova-scheda.png)
 
+## I preferiti
+
+Favilla non ha un gestore dei preferiti, ha una lista. Sta in `~/.local/share/favilla/preferiti`, una riga per preferito con gruppo, titolo e indirizzo separati da un tab. Dal menu della barra degli indirizzi, "Aggiungi ai preferiti" mette in fondo la pagina davanti, col suo titolo e senza gruppo. Se l'indirizzo c'era già, la riga vecchia sparisce: niente doppioni. La nuova scheda li mostra sotto le app, solo se ce ne sono: prima quelli aggiunti da Favilla, poi quelli presi da Windows chiusi sotto "Da Chrome", "Da Firefox" e così via. Ogni riga ha "Togli", che apre `favilla:togli?indirizzo`: vale solo dalla nuova scheda, come `cerca:`. Favilla riscrive il file e la pagina toglie la riga senza ricaricarsi, così i gruppi aperti restano aperti. Nella pagina vanno solo gli indirizzi http e https, con titolo e indirizzo passati per l'escape: il file lo scrive anche l'installatore con dati presi da Windows, e la nuova scheda può aprire le app e cercare.
+
+Quelli di Windows li prende l'installatore, insieme ai documenti (vedi [installazione-progetto.md](installazione-progetto.md)).
+
+Provato il 03/12/2026: le funzioni dei preferiti di `favilla.c` compilate da sole con GLib in un container alpine arm64, su un file con righe senza titolo, con `&`, `<` e virgolette, un `javascript:` e una riga rotta. La pagina esce come deve, il `javascript:` non si vede, aggiungere un indirizzo che c'era lo sposta tra quelli di Favilla. Favilla intera è compilata per aarch64 (pacchetto r16). Non provato: la voce del menu, il clic su Togli e l'aspetto della nuova scheda con i preferiti, cioè Favilla vera dentro Resurgo.
+
 ## I file scaricati
 
 Prima Favilla ignorava tutto quello che WebKit non sa mostrare. Ora lo scarica nella cartella degli scaricamenti di xdg (`user-dirs.dirs`): in italiano è `~/Scaricati`, e se non c'è `~/Download`. Il nome suggerito si ripulisce (niente cartelle, caratteri di controllo, punti all'inizio) e si taglia a 200 byte, tra un carattere e l'altro, così anche in greco o in cinese col " (2)" resta sotto i 255 byte di un nome di file. Non si sovrascrive mai: un secondo `lettera.odt` diventa `lettera (2).odt`. Durante lo scaricamento la barra dice "Sto scaricando ...", alla fine "Scaricato: ..." con Apri, Mostra nella cartella e Chiudi.

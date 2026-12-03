@@ -385,6 +385,7 @@ scrivi_uuid() {
 copia_documenti() { # cartella windows montata, destinazione (la cartella Da Windows)
 	u=$(trova "$1" users); [ -n "$u" ] || u=$(trova "$1" "documents and settings")
 	[ -n "$u" ] || return 0
+	: > "$LAVORO/preferiti"
 	for d in "$1/$u"/*; do
 		[ -d "$d" ] && [ ! -L "$d" ] || continue
 		nome=${d##*/}
@@ -395,7 +396,74 @@ copia_documenti() { # cartella windows montata, destinazione (la cartella Da Win
 			# un file che non si legge non ferma il resto
 			cp -a "$d/$c" "$2/$nome/" 2>/dev/null || true
 		done
+		preferiti_di "$d" >> "$LAVORO/preferiti"
 	done
+	scrivi_preferiti "$LAVORO/preferiti" "$2"
+}
+
+# un percorso dentro una cartella di windows senza badare a maiuscole e minuscole: dentro CARTELLA "AppData/Local"
+dentro() {
+	cart=$1; vecchio=$IFS; IFS=/; set -f; set -- $2; set +f; IFS=$vecchio
+	for pezzo; do pezzo=$(trova "$cart" "$pezzo"); [ -n "$pezzo" ] || return 1; cart=$cart/$pezzo; done
+	echo "$cart"
+}
+
+# i preferiti dei browser di un utente di windows, una riga l'uno: browser, titolo, indirizzo separati da tab.
+# chrome ed edge dal json Bookmarks di ogni profilo, firefox da places.sqlite, internet explorer dai file .url.
+# su xp le cartelle hanno altri nomi, e nell'xp italiano sono tradotte (Impostazioni locali, Dati applicazioni)
+preferiti_di() { # cartella dell'utente
+	for cart in "Chrome|AppData/Local/Google/Chrome/User Data" "Chrome|Local Settings/Application Data/Google/Chrome/User Data" \
+		"Chrome|Impostazioni locali/Dati applicazioni/Google/Chrome/User Data" "Edge|AppData/Local/Microsoft/Edge/User Data"; do
+		browser=${cart%%|*}
+		cart=$(dentro "$1" "${cart#*|}") || continue
+		for f in "$cart"/*/Bookmarks; do
+			[ -f "$f" ] || continue
+			favilla-sql :memory: "select '$browser', json_extract(value, '\$.name'), json_extract(value, '\$.url')
+				from json_tree(?1) where type = 'object' and json_extract(value, '\$.type') = 'url'" "$f" 2>/dev/null
+		done
+	done
+	for cart in "AppData/Roaming/Mozilla/Firefox/Profiles" "Application Data/Mozilla/Firefox/Profiles" \
+		"Dati applicazioni/Mozilla/Firefox/Profiles"; do
+		cart=$(dentro "$1" "$cart") || continue
+		for f in "$cart"/*/places.sqlite; do
+			[ -f "$f" ] || continue
+			# su una copia: windows e' montato in sola lettura, e quello che firefox non ha ancora riversato sta nel -wal
+			rm -f "$LAVORO"/places.sqlite*
+			cp "$f" "$LAVORO/places.sqlite" 2>/dev/null || continue
+			[ -f "$f-wal" ] && cp "$f-wal" "$LAVORO/places.sqlite-wal" 2>/dev/null
+			favilla-sql "$LAVORO/places.sqlite" "select 'Firefox', coalesce(nullif(b.title, ''), p.title, p.url), p.url
+				from moz_bookmarks b join moz_places p on p.id = b.fk where b.type = 1 order by b.parent, b.position" 2>/dev/null
+		done
+	done
+	rm -f "$LAVORO"/places.sqlite*
+	# ponytail: i preferiti del vecchio edge (prima del 2020) stanno in un database ESE, non si leggono
+	for cart in Favorites Preferiti; do
+		cart=$(dentro "$1" "$cart") || continue
+		find "$cart" -type f -iname '*.url' | while read -r f; do
+			titolo=${f##*/}
+			printf 'Internet Explorer\t%s\t%s\n' "${titolo%.*}" "$(grep -i -m1 '^URL=' "$f" | cut -d= -f2- | tr -d '\r')"
+		done
+	done
+}
+
+# i preferiti raccolti vanno a favilla (~/.local/share/favilla/preferiti, accanto a quelli che ci sono gia') e in
+# Preferiti.html dentro Da Windows, da importare in firefox o librewolf. solo http e https, senza doppioni
+scrivi_preferiti() { # file raccolto, cartella Da Windows
+	tab=$(printf '\t')
+	awk -F'\t' 'NF == 3 && $3 ~ /^https?:\/\// && !v[$1 FS $3]++' "$1" | sort -s -t "$tab" -k1,1 > "$1.ok"
+	[ -s "$1.ok" ] || return 0
+	casa=${2%/*}
+	mkdir -p "$casa/.local/share/favilla"
+	{ cat "$casa/.local/share/favilla/preferiti" 2>/dev/null; cat "$1.ok"; } | awk -F'\t' '!v[$1 FS $3]++' | sort -s -t "$tab" -k1,1 > "$1.tutti"
+	cp "$1.tutti" "$casa/.local/share/favilla/preferiti"
+	[ -n "${UTENTE_UID:-}" ] && chown -R "$UTENTE_UID:$UTENTE_UID" "$casa/.local"
+	# il formato dei preferiti di netscape, che leggono tutti i browser
+	awk -F'\t' 'function h(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); gsub(/"/, "\\&quot;", s); return s }
+		BEGIN { print "<!DOCTYPE NETSCAPE-Bookmark-file-1>"; print "<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">"
+			print "<TITLE>Preferiti</TITLE>"; print "<H1>Preferiti</H1>"; print "<DL><p>" }
+		$1 != g { if (g != "") print "    </DL><p>"; g = $1; print "    <DT><H3>Da " h(g) "</H3>"; print "    <DL><p>" }
+		{ print "        <DT><A HREF=\"" h($3) "\">" h($2) "</A>" }
+		END { if (g != "") print "    </DL><p>"; print "</DL><p>" }' "$1.ok" > "$2/Preferiti.html"
 }
 
 installa() {

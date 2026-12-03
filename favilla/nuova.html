@@ -1,7 +1,8 @@
 <!doctype html>
-<!-- la nuova scheda di favilla: una barra per cercare o andare a un indirizzo e le app web.
+<!-- la nuova scheda di favilla: una barra per cercare o andare a un indirizzo, le app web e i preferiti.
      favilla la serve come favilla:nuova e mette le app (i file resurgo-web-*.desktop) al posto del segno
-     qui sotto, con le loro icone dentro la pagina. ogni app si apre nella sua finestra. -->
+     qui sotto, con le loro icone dentro la pagina. ogni app si apre nella sua finestra. i preferiti
+     (~/.local/share/favilla/preferiti) vanno al posto del loro segno, solo se ce ne sono. -->
 <html lang="it">
 <head>
 <meta charset="utf-8">
@@ -15,10 +16,19 @@
 		border: 1px solid #DCDCDC; border-radius: 22px; outline: none; background: #F3F3F3;
 	}
 	input:focus { border-color: #C4311B; background: #FFFFFF; }
-	ul { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(auto-fill, 96px); gap: 16px 8px; justify-content: center; }
-	a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; border-radius: 8px; color: #141414; text-decoration: none; font-size: 13px; }
-	a:hover, a:focus { background: #F3F3F3; outline: none; }
+	#app { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(auto-fill, 96px); gap: 16px 8px; justify-content: center; }
+	#app a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; border-radius: 8px; color: #141414; text-decoration: none; font-size: 13px; }
+	#app a:hover, #app a:focus { background: #F3F3F3; outline: none; }
 	img { width: 48px; height: 48px; }
+	#preferiti { margin: 40px 0 0; }
+	h2 { font-size: 15px; font-weight: 600; margin: 0 8px 8px; }
+	#preferiti ul { list-style: none; padding: 0; margin: 0 0 4px; }
+	#preferiti li { display: flex; align-items: baseline; gap: 12px; padding: 5px 8px; border-radius: 6px; font-size: 14px; }
+	#preferiti li:hover { background: #F3F3F3; }
+	#preferiti li a { color: #141414; text-decoration: none; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	#preferiti li a:hover { text-decoration: underline; }
+	#preferiti li a.togli { flex: none; color: #5E5E5E; font-size: 13px; }
+	summary { padding: 6px 8px; color: #5E5E5E; font-size: 14px; cursor: pointer; }
 	p { margin: 16px 4px 0; color: #5E5E5E; font-size: 14px; }
 </style>
 </head>
@@ -28,13 +38,22 @@
 		<input id="testo" type="text" placeholder="Cerca o scrivi un indirizzo" autofocus autocomplete="off">
 	</form>
 	<p id="aggiungi" hidden>Apri il sito che vuoi: Favilla ti chiede se lo vuoi come app. Puoi farlo anche dal menu, con Aggiungi come app.</p>
-	<ul>
+	<ul id="app">
 <!-- app -->
 	</ul>
+	<!-- preferiti -->
 </main>
 <script>
 	// dal pannello, "Aggiungi un sito": come si fa
 	if (location.search === '?aggiungi') document.getElementById('aggiungi').hidden = false;
+	// Togli: favilla toglie il preferito dal file (favilla:togli?indirizzo), qui sparisce la riga.
+	// prima si va al link e poi si toglie la riga: un link staccato dalla pagina non si apre piu'
+	document.addEventListener('click', function (e) {
+		if (!e.target.classList || !e.target.classList.contains('togli')) return;
+		e.preventDefault();
+		location.href = e.target.href;
+		e.target.parentNode.remove();
+	});
 	// con un punto e senza spazi e' un indirizzo, se no si cerca: cerca:testo lo gira favilla al motore scelto
 	document.getElementById('cerca').onsubmit = function (e) {
 		e.preventDefault();

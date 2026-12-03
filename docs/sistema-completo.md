@@ -209,4 +209,5 @@ Non provato: la pagina Stampanti a schermo (né in labwc né nella macchina virt
 - ~~L'ora giusta sui PC con la pila dell'orologio scarica~~: fatto il 03/12/2026, vedi sopra. Manca la prova vera con `PROVA=ora`, e con Windows sullo stesso disco l'orologio del computer resta in UTC.
 - ~~Audio e Bluetooth~~: fatto il 03/12/2026, vedi sopra. Manca la prova su un PC vero (suono, cuffie bluetooth), le tastiere bluetooth che chiedono un codice e i firmware bluetooth Realtek e Broadcom.
 - ~~Stampare~~: fatto il 03/12/2026, vedi sopra. Manca la prova con una stampante vera e la pagina a schermo; le stampanti vecchie in rete (senza IPP) non si trovano e una stampante non si toglie dalla pagina.
+- ~~I preferiti dei browser di Windows~~: fatto il 03/12/2026, l'installatore li porta nella nuova scheda di Favilla e in `Da Windows/Preferiti.html`, vedi [installazione-progetto.md](installazione-progetto.md). Manca la prova con un Windows vero e con Favilla dentro Resurgo.
 - Gli scatti nella finestra del Mac non li ho misurati da fuori: dentro Resurgo il processore è quasi fermo.

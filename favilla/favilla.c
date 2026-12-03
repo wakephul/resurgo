@@ -26,7 +26,8 @@
  * in un sito Favilla Browser chiede una volta sola se lo si vuole come app (anche dal menu): nome e icona dal
  * manifest del sito se c'e', se no dal titolo e dall'icona della pagina, se no un cerchio con l'iniziale.
  *
- * senza indirizzi la scheda nuova apre favilla:nuova (da /usr/share/favilla/nuova.html): ricerca e le app web.
+ * senza indirizzi la scheda nuova apre favilla:nuova (da /usr/share/favilla/nuova.html): ricerca, le app web e i
+ * preferiti (~/.local/share/favilla/preferiti: quelli messi dal menu e quelli presi da windows dall'installatore).
  * i file scaricati vanno nella cartella Scaricati (quella di xdg); "Apri" solo per documenti, immagini e simili,
  * mai per i programmi. si scarica solo dalla pagina davanti, al massimo 5 file per pagina, e non sotto 300 MB liberi. una pagina che non si carica mostra "Non c'e' connessione" con Riprova.
  *
@@ -1418,6 +1419,92 @@ static void aggiungi_app(void) {
 	else icona_presa(NULL, p);
 }
 
+/* ---- i preferiti: ~/.local/share/favilla/preferiti, una riga l'uno con gruppo, titolo e indirizzo separati da tab.
+ * il gruppo e' vuoto per quelli messi dal menu, e' il browser (Chrome, Firefox...) per quelli che l'installatore ha
+ * preso da windows. si vedono nella nuova scheda, che li toglie con favilla:togli?indirizzo. niente cartelle */
+static char *file_preferiti(void) {
+	return g_build_filename(g_get_user_data_dir(), "favilla", "preferiti", NULL);
+}
+
+static char **preferiti_righe(void) {
+	char *f = file_preferiti(), *testo = NULL;
+	g_file_get_contents(f, &testo, NULL, NULL);
+	char **r = g_strsplit(testo ? testo : "", "\n", -1);
+	g_free(testo);
+	g_free(f);
+	return r;
+}
+
+/* riscrive il file senza le righe di quell'indirizzo, e con la riga nuova in fondo se c'e': cosi' non ci sono doppioni */
+static gboolean preferiti_scrivi(const char *togli, const char *riga) {
+	char **r = preferiti_righe();
+	GString *s = g_string_new(NULL);
+	for (char **l = r; *l; l++) {
+		char **c = g_strsplit(*l, "\t", 3);
+		if (g_strv_length(c) == 3 && g_strcmp0(c[2], togli)) g_string_append_printf(s, "%s\n", *l);
+		g_strfreev(c);
+	}
+	if (riga) g_string_append(s, riga);
+	char *f = file_preferiti(), *dir = g_path_get_dirname(f);
+	g_mkdir_with_parents(dir, 0700);
+	gboolean ok = g_file_set_contents(f, s->str, -1, NULL);
+	g_free(dir);
+	g_free(f);
+	g_string_free(s, TRUE);
+	g_strfreev(r);
+	return ok;
+}
+
+/* nella nuova scheda: prima quelli messi dal menu, poi quelli di windows chiusi sotto il nome del browser.
+ * vengono anche da file d'altri (l'installatore), quindi solo http e https e tutto con l'escape */
+static char *preferiti_html(void) {
+	char **r = preferiti_righe(), *gruppo = NULL;
+	GString *miei = g_string_new(NULL), *presi = g_string_new(NULL);
+	for (char **l = r; *l; l++) {
+		char **c = g_strsplit(*l, "\t", 3), *o = g_strv_length(c) == 3 ? origine_di(c[2]) : NULL;
+		if (o) {
+			char *t = g_markup_escape_text(*c[1] ? c[1] : c[2], -1), *u = g_markup_escape_text(c[2], -1);
+			char *togli = g_uri_escape_string(c[2], NULL, FALSE);
+			if (*c[0] && g_strcmp0(c[0], gruppo)) {
+				char *g = g_markup_escape_text(c[0], -1);
+				g_string_append_printf(presi, "%s\t\t<details><summary>Da %s</summary><ul>\n", gruppo ? "\t\t</ul></details>\n" : "", g);
+				g_free(g);
+				g_free(gruppo);
+				gruppo = g_strdup(c[0]);
+			}
+			g_string_append_printf(*c[0] ? presi : miei, "\t\t<li><a href=\"%s\">%s</a> <a class=\"togli\" href=\"favilla:togli?%s\">Togli</a></li>\n",
+				u, t, togli);
+			g_free(t);
+			g_free(u);
+			g_free(togli);
+		}
+		g_free(o);
+		g_strfreev(c);
+	}
+	if (gruppo) g_string_append(presi, "\t\t</ul></details>\n");
+	char *html = miei->len || presi->len ? g_strdup_printf("<section id=\"preferiti\">\n\t\t<h2>Preferiti</h2>\n%s%s%s%s\t</section>",
+		miei->len ? "\t\t<ul>\n" : "", miei->str, miei->len ? "\t\t</ul>\n" : "", presi->str) : g_strdup("");
+	g_free(gruppo);
+	g_string_free(miei, TRUE);
+	g_string_free(presi, TRUE);
+	g_strfreev(r);
+	return html;
+}
+
+/* dal menu: la pagina davanti tra i preferiti, col suo titolo */
+static void menu_preferito(Finestra *f) {
+	Scheda *s = scheda_corrente(f);
+	const char *uri = s && s->vista ? webkit_web_view_get_uri(s->vista) : NULL, *t = uri ? webkit_web_view_get_title(s->vista) : NULL;
+	char *o = origine_di(uri);
+	if (!o) { barra_avviso(f, "Tra i preferiti si possono mettere solo i siti web."); return; }
+	char *titolo = g_strdup(t && *t ? t : uri), *riga = g_strdup_printf("\t%s\t%s\n", g_strdelimit(titolo, "\t\r\n", ' '), uri);
+	barra_avviso(f, preferiti_scrivi(uri, riga) ? "Fatto: la pagina è tra i preferiti, li trovi nella nuova scheda."
+		: "Non sono riuscito a salvare il preferito.");
+	g_free(riga);
+	g_free(titolo);
+	g_free(o);
+}
+
 /* ---- la nuova scheda: nuova.html con le app al posto del segno <!-- app -->. le icone vanno dentro la pagina ---- */
 static char *icona_in_pagina(GDesktopAppInfo *i) {
 	char *f = g_desktop_app_info_get_string(i, "Icon"), *dati = NULL, *uri = NULL;
@@ -1434,13 +1521,19 @@ static char *icona_in_pagina(GDesktopAppInfo *i) {
 
 static void pagina_favilla(WebKitURISchemeRequest *r, gpointer d) {
 	(void)d;
-	char *modello = NULL;
-	if (g_strcmp0(webkit_uri_scheme_request_get_path(r), "nuova") || !g_file_get_contents(NUOVA_HTML, &modello, NULL, NULL)) {
+	char *pagina = NULL;
+	if (g_strcmp0(webkit_uri_scheme_request_get_path(r), "nuova") || !g_file_get_contents(NUOVA_HTML, &pagina, NULL, NULL)) {
 		GError *e = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "pagina che non c'e'");
 		webkit_uri_scheme_request_finish_error(r, e);
 		g_error_free(e);
 		return;
 	}
+	/* prima i preferiti al posto del loro segno, poi le app */
+	char **pp = g_strsplit(pagina, "<!-- preferiti -->", 2), *pref = preferiti_html();
+	char *modello = g_strconcat(pp[0], pref, pp[0] && pp[1] ? pp[1] : "", NULL);
+	g_strfreev(pp);
+	g_free(pref);
+	g_free(pagina);
 	GString *li = g_string_new(NULL);
 	GList *tutte = app_tutte();
 	for (GList *l = tutte; l; l = l->next) {
@@ -1904,14 +1997,22 @@ static gboolean decidi(WebKitWebView *v, WebKitPolicyDecision *d, WebKitPolicyDe
 	/* qui non si sa se e' la pagina o un riquadro (un pagamento, una mappa): lo dice l'inizio del caricamento */
 	if (o && gesto && fuori_dal_sito(s->fin, uri)) { g_free(s->fuori); s->fuori = g_strdup(uri); }
 	g_free(o);
-	/* la nuova scheda cerca aprendo cerca:testo e apre le app con favilla:app/ID */
+	/* la nuova scheda cerca aprendo cerca:testo, apre le app con favilla:app/ID e toglie i preferiti con favilla:togli? */
 	gboolean cerca = g_str_has_prefix(uri, "cerca:"), app = g_str_has_prefix(uri, "favilla:app/");
-	if (!cerca && !app) return FALSE;
+	gboolean togli = g_str_has_prefix(uri, "favilla:togli?");
+	if (!cerca && !app && !togli) return FALSE;
 	webkit_policy_decision_ignore(d);
 	/* solo dalla nuova scheda, che e' nostra e senza riquadri: un'altra pagina non puo' cercare ne' accendere searxng */
 	if (!nuova_scheda_uri(webkit_web_view_get_uri(v))) return TRUE;
 	if (app) {
 		apri_app(uri + strlen("favilla:app/"), FALSE);
+		return TRUE;
+	}
+	if (togli) {
+		/* la riga nella pagina la toglie nuova.html: niente ricarica, i gruppi aperti restano aperti */
+		char *u = g_uri_unescape_string(uri + strlen("favilla:togli?"), NULL);
+		if (u && *u) preferiti_scrivi(u, NULL);
+		g_free(u);
 		return TRUE;
 	}
 	char *testo = g_uri_unescape_string(uri + strlen("cerca:"), NULL);
@@ -2141,7 +2242,12 @@ static Finestra *nuova_finestra(App *app, int grande) {
 		gtk_entry_set_placeholder_text(GTK_ENTRY(f->indirizzo), "Cerca o scrivi un indirizzo");
 		g_signal_connect(f->indirizzo, "activate", G_CALLBACK(vai), f);
 		gtk_box_pack_start(GTK_BOX(riga), f->indirizzo, TRUE, TRUE, 0);
-		gtk_box_pack_start(GTK_BOX(riga), pulsante_menu("Aggiungi come app", G_CALLBACK(menu_aggiungi), f), FALSE, FALSE, 0);
+		GtkWidget *menu = pulsante_menu("Aggiungi come app", G_CALLBACK(menu_aggiungi), f);
+		GtkWidget *v = gtk_menu_item_new_with_label("Aggiungi ai preferiti");
+		g_signal_connect_swapped(v, "activate", G_CALLBACK(menu_preferito), f);
+		gtk_menu_shell_append(GTK_MENU_SHELL(gtk_menu_button_get_popup(GTK_MENU_BUTTON(menu))), v);
+		gtk_widget_show(v);
+		gtk_box_pack_start(GTK_BOX(riga), menu, FALSE, FALSE, 0);
 		gtk_box_pack_start(GTK_BOX(scatola), riga, FALSE, FALSE, 0);
 	}
 	/* la barra delle domande, sopra le schede: nascosta finche' non chiede qualcosa */

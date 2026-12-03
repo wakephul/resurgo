@@ -36,7 +36,7 @@ L'installatore ha poche pagine.
 
 ![Quanto spazio dare a Resurgo](foto/installa-spazio.png)
 
-**Documenti.** Se c'è Windows, Resurgo può copiare Desktop, Documenti, Immagini, Musica, Video e Download di ogni utente. Li trovi nella cartella "Da Windows". Con "Usa tutto il disco" è l'unico modo per non perderli.
+**Documenti.** Se c'è Windows, Resurgo può copiare Desktop, Documenti, Immagini, Musica, Video e Download di ogni utente. Li trovi nella cartella "Da Windows". Con loro vengono i preferiti di Chrome, Edge, Firefox e Internet Explorer: li vedi nella nuova scheda di Favilla, e in "Da Windows" c'è Preferiti.html da importare in Firefox. Con "Usa tutto il disco" è l'unico modo per non perderli.
 
 **Riepilogo.** Cosa succederà, passo per passo. Quello che viene cancellato è in rosso. Con "Usa tutto il disco" devi spuntare "Ho capito che il disco verrà cancellato".
 
