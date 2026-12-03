@@ -111,10 +111,16 @@ if [ "$KERNEL" = lts ]; then
 		"$M/drivers/net/ethernet/sfc" "$M/drivers/scsi/qla2xxx" "$M/drivers/scsi/lpfc" "$M/drivers/target"
 	depmod -b "$R" "$K"
 	if [ "$ARCH" = x86 ] || [ "$ARCH" = x86_64 ]; then
-		# radeon (ati fino al 2013), realtek per cavo e wi-fi, broadcom, atheros usb, wi-fi intel fino al 2015.
-		# niente amdgpu, nvidia, i915 (le intel vecchie non vogliono firmware): sono le schede nuove
+		# radeon (ati fino al 2013), realtek per cavo e wi-fi, broadcom, atheros usb, wi-fi intel fino al 2015,
+		# bluetooth atheros (ar3011, ar3012) e realtek. niente amdgpu, nvidia, i915 (le intel vecchie non vogliono
+		# firmware): sono le schede nuove
 		apk --root "$R" --arch "$ARCH" add --no-cache -q linux-firmware-radeon linux-firmware-rtl_nic \
-			linux-firmware-rtlwifi linux-firmware-brcm linux-firmware-ath9k_htc linux-firmware-intel
+			linux-firmware-rtlwifi linux-firmware-brcm linux-firmware-ath9k_htc linux-firmware-intel \
+			linux-firmware-ar3k linux-firmware-rtl_bt linux-firmware-other
+		# di other (7 MB) serve solo ath3k-1.fw, dell'ar3011: resta nel registro di apk senza gli altri file
+		apk --root "$R" info -L linux-firmware-other | grep -v '/ath3k-1\.fw' | (cd "$R" && xargs rm -f)
+		# del bluetooth realtek via i chip dal 2018 in poi (8822c, 8851, 8852, 8922)
+		rm -f "$R"/lib/firmware/rtl_bt/rtl8822c* "$R"/lib/firmware/rtl_bt/rtl885* "$R"/lib/firmware/rtl_bt/rtl8922*
 		# radeon si porta dietro il firmware amdgpu (27 MB), che senza il modulo amdgpu non serve. 48 file di
 		# radeon sono collegamenti dentro amdgpu: diventano file veri, poi amdgpu va via. resta nel registro di
 		# apk (radeon lo vuole come dipendenza), senza i suoi file
@@ -152,9 +158,11 @@ fi
 apk --root "$R" --arch "$ARCH" add --no-cache -q favilla pcmanfm swaybg \
 	gtk+3.0-lang glib-lang webkit2gtk-4.1-lang pcmanfm-lang libfm-lang gst-plugins-good
 find "$R/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it -exec rm -rf {} +
-# webkit suona con autoaudiosink, che sta in gst-plugins-good: di quel pacchetto restano solo lui e pulsesink
-# (che porta il suono a pipewire-pulse). gli altri plugin e le loro librerie vanno via qui sotto
-apk --root "$R" info -L gst-plugins-good | grep 'gstreamer-1.0/.*\.so$' | grep -v -E 'autodetect|pulseaudio' | (cd "$R" && xargs rm -f)
+# webkit suona con autoaudiosink, che sta in gst-plugins-good: di quel pacchetto restano lui, pulsesink (che porta
+# il suono a pipewire-pulse) e quelli che aprono l'audio delle pagine: mp4/m4a, webm/mkv, mp3, wav, i tag id3 e le
+# radio (icy). l'aac lo decodifica faad, che sta in bad. gli altri plugin e le loro librerie vanno via qui sotto
+apk --root "$R" info -L gst-plugins-good | grep 'gstreamer-1.0/.*\.so$' \
+	| grep -v -E 'autodetect|pulseaudio|isomp4|matroska|audioparsers|mpg123|wavparse|id3demux|icydemux' | (cd "$R" && xargs rm -f)
 # pipewire: niente telecamere (libcamera si porta dietro la grafica, e il kernel non ha i driver delle webcam)
 # e niente audio in rete (roc)
 rm -rf "$R/usr/lib/spa-0.2/libcamera" "$R/usr/lib/spa-0.2/v4l2" "$R/usr/lib/libcamera" "$R/usr/libexec/libcamera" \
