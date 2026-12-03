@@ -115,10 +115,10 @@ L'ordine dei controlli:
 3. Architettura giusta, versione più nuova di quella in uso, versione non tra quelle che non partivano (`/var/lib/resurgo/fallite`): se no, non scarica niente.
 4. Spazio libero in `/var`: quanto pesa il file compresso (la riga nuova `compresso=` del manifesto) più 100 MB.
 5. Scarica in `/var/lib/resurgo/scaricati/<versione>/`, con `wget -c`: se la rete cade o il computer si spegne, riprende da dove era arrivato.
-6. Scompatta e confronta lo sha256 con quello del manifesto firmato. Se non torna, cancella il file e lo riscarica al controllo dopo.
+6. Scompatta e confronta lo sha256 con quello del manifesto firmato. Se non torna, cancella il file e lo riscarica l'ora dopo.
 7. Passa la cartella a `resurgo-aggiorna`, che la scrive nel sistema non in uso e prepara grubenv: la versione nuova parte al prossimo riavvio, in prova con tre tentativi come sempre. Poi il file scaricato va via.
 
-Il servizio `resurgo-aggiornamenti` lo fa una volta al giorno: cinque minuti dopo l'avvio, poi ogni ora guarda se l'ultimo indice arrivato ha più di un giorno. Un computer acceso un'ora al giorno controlla lo stesso. Senza rete o col server che non risponde riprova l'ora dopo. Gira con `nice 19` e `ionice` al minimo. In Impostazioni, Aggiornamenti, ci sono cosa sta facendo (`/run/resurgo-aggiornamenti`, con i MB scaricati), quando ha controllato l'ultima volta e il pulsante "Cerca aggiornamenti", che lo fa partire subito con `doas` e una regola per il comando esatto. Se il servizio sta già scaricando, il pulsante non fa partire un secondo scaricamento.
+Il servizio `resurgo-aggiornamenti` lo fa una volta al giorno: cinque minuti dopo l'avvio, poi ogni ora guarda se l'ultimo controllo finito ha più di un giorno. Un controllo è finito quando non c'è niente da scaricare o quando il file è arrivato intero e giusto. Un computer acceso un'ora al giorno controlla lo stesso. Senza rete, col server che non risponde, con lo scaricamento interrotto (rete caduta, computer spento) o arrivato rovinato riprova l'ora dopo, anche dopo un riavvio; se è `resurgo-aggiorna` a non riuscire riprova il giorno dopo, senza riscaricare, perché ogni prova riscrive tutto il sistema libero. Gira con `nice 19` e `ionice` al minimo. In Impostazioni, Aggiornamenti, ci sono cosa sta facendo (`/run/resurgo-aggiornamenti`, con i MB scaricati), quando ha controllato l'ultima volta e il pulsante "Cerca aggiornamenti", che lo fa partire subito con `doas` e una regola per il comando esatto. Se il servizio sta già scaricando, il pulsante non fa partire un secondo scaricamento.
 
 ### Pubblicare una versione
 
@@ -136,6 +136,7 @@ Con `build/prova/scarica-aggiornamento.sh`, in un container Alpine 3.24 aarch64,
 - poco spazio, server spento, due ricerche insieme: messaggi giusti, niente a metà;
 - con il `resurgo-aggiorna` vero firma, architettura e versione passano, e si ferma alla partizione libera, che nel container non c'è;
 - il giro di ogni giorno: un controllo solo, un altro quando l'ultimo è vecchio di più di un giorno o "nel futuro", a priorità 19.
+- quando conta il controllo (`/var/lib/resurgo/ultimo-controllo`): segnato con "versione più nuova", "versione che non partiva", file scaricato e passato a `resurgo-aggiorna` (anche se poi non riesce); non segnato con indice non firmato, altra architettura, file rovinato, poco spazio, server spento, quindi l'ora dopo riprova. Lo scaricamento interrotto a metà passa dallo stesso ramo del file rovinato, ma non l'ho provato staccando la rete davvero.
 
 Il pacchetto `resurgo-shell` si compila per aarch64.
 

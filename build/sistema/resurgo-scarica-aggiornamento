@@ -57,18 +57,20 @@ cerca() {
 	# ma firmato passa la firma; non fa danni (la versione deve essere piu' nuova) ma puo' nascondere quella nuova
 	openssl dgst -sha256 -verify "$CHIAVE" -signature "$T/manifesto.firma" "$T/manifesto" >/dev/null 2>&1 \
 		|| fermo 1 "L'elenco degli aggiornamenti non ha una firma valida: l'ho scartato."
-	touch "$ULTIMO"
 	valore() { sed -n "s/^$1=//p" "$T/manifesto"; }
 	V=$(valore versione); BYTE=$(valore byte); IMPRONTA=$(valore sha256); COMPRESSO=$(valore compresso)
 	for n in "$V" "$BYTE" "${COMPRESSO:-0}"; do
 		case $n in ""|*[!0-9]*) fermo 1 "L'elenco degli aggiornamenti non si legge." ;; esac
 	done
 	[ "$(valore arch)" = "$ARCH" ] || fermo 1 "L'elenco degli aggiornamenti è per un altro tipo di computer."
+	# il controllo conta (e il prossimo e' tra un giorno) solo se non resta niente da fare o il file e' arrivato
+	# intero: uno scaricamento interrotto o rovinato si riprova l'ora dopo
 	if [ "$V" -le "$ATTUALE" ]; then
 		rm -rf "$SCARICATI"/*
+		touch "$ULTIMO"
 		fermo 0 "Hai già la versione più nuova."
 	fi
-	if grep -qx "$V" "$FALLITE" 2>/dev/null; then fermo 0 "La versione $V non partiva già una volta: la salto."; fi
+	if grep -qx "$V" "$FALLITE" 2>/dev/null; then touch "$ULTIMO"; fermo 0 "La versione $V non partiva già una volta: la salto."; fi
 
 	# una cartella per versione: le altre (vecchie, o con un manifesto diverso) vanno via
 	C=$SCARICATI/$V
@@ -94,21 +96,23 @@ cerca() {
 		done
 		# finito ma non rinominato (computer spento proprio li'): il server risponde che non c'e' piu' niente da dare
 		wait "$W" || [ "$(stat -c %s "$C/sistema.img.zst.parziale")" = "${COMPRESSO:-?}" ] \
-			|| fermo 1 "Lo scaricamento della versione $V si è interrotto: riprendo più tardi da dove era arrivato."
+			|| fermo 1 "Lo scaricamento della versione $V si è interrotto: riprendo tra un'ora da dove era arrivato."
 		stato "Controllo la versione $V scaricata."
 		if [ "$(zstd -dc "$C/sistema.img.zst.parziale" 2>/dev/null | sha256sum | cut -d' ' -f1)" != "$IMPRONTA" ]; then
 			rm -f "$C/sistema.img.zst.parziale"
-			fermo 1 "La versione $V è arrivata rovinata: la scarico di nuovo al prossimo controllo."
+			fermo 1 "La versione $V è arrivata rovinata: la scarico di nuovo tra un'ora."
 		fi
 		mv "$C/sistema.img.zst.parziale" "$C/sistema.img.zst"
 	fi
+	# se l'installazione non riesce si riprova domani, non ogni ora: ogni prova riscrive tutto il sistema libero
+	touch "$ULTIMO"
 
 	stato "Installo la versione $V nel sistema che non è in uso."
 	if USCITA=$(resurgo-aggiorna "$C" 2>&1); then
 		rm -rf "$C"
 		fermo 0 "La versione $V è pronta: parte al prossimo riavvio."
 	fi
-	# il file resta: al prossimo controllo si riprova senza riscaricarlo
+	# il file resta: al controllo di domani (o col pulsante) si riprova senza riscaricarlo
 	fermo 1 "Non sono riuscito a installare la versione $V: $(echo "$USCITA" | tail -n 1 | sed 's/^resurgo-aggiorna: //; s/^ERRORE: //')"
 }
 
@@ -125,8 +129,9 @@ cerca)
 ogni-giorno)
 	sleep 300
 	while :; do
-		# una volta al giorno, contando da quando l'elenco e' arrivato: un computer acceso un'ora al giorno lo fa
-		# lo stesso. senza rete o col server che non risponde si riprova l'ora dopo. un controllo "nel futuro"
+		# una volta al giorno, contando dall'ultimo controllo finito (niente da fare, o file scaricato intero): un
+		# computer acceso un'ora al giorno lo fa lo stesso. senza rete, col server che non risponde, con lo
+		# scaricamento interrotto o rovinato si riprova l'ora dopo. un controllo "nel futuro"
 		# (l'ora era sbagliata) non conta
 		ora=$(date +%s); ultimo=$(stat -c %Y "$ULTIMO" 2>/dev/null || echo 0)
 		if [ $((ora - ultimo)) -ge 86400 ] || [ "$ultimo" -gt "$ora" ]; then "$0" cerca; fi

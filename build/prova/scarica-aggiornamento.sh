@@ -29,7 +29,9 @@ grub-editenv /avvio/grub/grubenv create
 F=/usr/sbin/resurgo-scarica-aggiornamento
 c=/var/lib/resurgo/scaricati
 prova() { echo; echo "== $1"; }
-esito() { echo "uscita $1, stato: $(cat /run/resurgo-aggiornamenti)"; ls -la $c/* 2>/dev/null | grep -v '^total\|^d' ; }
+# ultimo-controllo si toglie prima di ogni prova: "toccato" vuol dire che il prossimo giro e' tra un giorno
+esito() { echo "uscita $1, stato: $(cat /run/resurgo-aggiornamenti), ultimo-controllo: $([ -f /var/lib/resurgo/ultimo-controllo ] && echo toccato || echo no)"
+	rm -f /var/lib/resurgo/ultimo-controllo; ls -la $c/* 2>/dev/null | grep -v '^total\|^d' ; }
 # uno stub che prende il posto di resurgo-aggiorna: lui ricontrolla la firma e annota
 stub() { cat > /usr/sbin/resurgo-aggiorna <<'X'
 #!/bin/sh
