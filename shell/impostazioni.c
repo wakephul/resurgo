@@ -257,7 +257,7 @@ static GtkWidget *vedere_meglio(void) {
 	gtk_widget_set_size_request(scatola, 480, -1);
 	gtk_widget_set_halign(scatola, GTK_ALIGN_START);
 	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Testo"), FALSE, FALSE, 8);
-	static const char *const testi[] = {"normale", "Normale", "Come adesso",
+	static const char *const testi[] = {"normale", "Normale", "La grandezza di sempre",
 		"grande", "Grande", "Un quarto più grande", "molto-grande", "Molto grande", "Una volta e mezzo", NULL};
 	gtk_box_pack_start(GTK_BOX(scatola), vista_fila("testo", scelto, testi), FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Contrasto"), FALSE, FALSE, 8);
