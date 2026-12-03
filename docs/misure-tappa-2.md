@@ -40,7 +40,7 @@ Tempi di caricamento con il filtro di WebKit acceso, contro il solo DNS: Il Post
 ## Problemi trovati
 
 - **Il video dentro la pagina fa cadere WebKit.** Il pacchetto di Alpine non si porta dietro i plugin di GStreamer, e senza la prima pagina con un video manda in crash il processo. Con `gst-plugins-base` e `gst-plugins-good` gli errori spariscono, ma Repubblica cadeva ancora. In Favilla il video dentro la pagina ora è spento di default (`--con-media` per accenderlo): i video andranno aperti in mpv.
-- **Il DNS cifrato può essere bloccato dalla rete.** La rete del .51 chiude sia il DNS su TLS (porta 853) sia il DNS su HTTPS verso Quad9 e Cloudflare. Il ripiego è Unbound ricorsivo, che chiede ai server radice in chiaro (`DNS=ricorsivo`). Il passaggio automatico tra le due modalità lo deve fare Mantice.
+- **Il DNS cifrato può essere bloccato dalla rete.** La rete del .51 chiude sia il DNS su TLS (porta 853) sia il DNS su HTTPS verso Quad9 e Cloudflare. Il ripiego è Unbound ricorsivo, che chiede ai server radice in chiaro (`DNS=ricorsivo`). Dal 2/12/2026 il passaggio è automatico, con `resurgo-dns` (vedi `docs/modalita-web.md`, "Il DNS").
 - **L'immagine con il browser pesa troppo:** 542 MB a 32 bit e 597 MB a 64 bit, contro i 239 e 257 MB dell'immagine senza browser. WebKitGTK, GStreamer e le loro librerie valgono circa 300 MB.
 
 ## Cosa resta da fare

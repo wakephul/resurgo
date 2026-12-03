@@ -1,0 +1,12 @@
+#!/bin/sh
+# prova del dns (PROVA=dns): dice sulla seriale cosa usa resurgo-dns e se i nomi si risolvono. a 20 s chiude le
+# rotte verso quad9, come una rete che blocca il dns cifrato; a 120 s le riapre: entro 5 minuti deve tornare cifrato
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+stato() { dici "$1: stato $(cat /run/resurgo-dns 2>/dev/null) avanti [$(unbound-control list_forwards 2>&1 | tr '\n' ' ')] osm $(nslookup www.openstreetmap.org 127.0.0.1 2>&1 | grep -c 'Address.*[0-9]\.[0-9]')"; }
+sleep 20; stato inizio
+ip route add blackhole 9.9.9.9; ip route add blackhole 149.112.112.112
+for i in 1 2 3 4; do sleep 25; stato bloccato; done
+ip route del blackhole 9.9.9.9; ip route del blackhole 149.112.112.112
+for i in 1 2 3 4 5 6 7; do sleep 60; stato riaperto; done
+dici fine ) &

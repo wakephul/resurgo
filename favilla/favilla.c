@@ -1962,7 +1962,9 @@ static Finestra *nuova_finestra(App *app, int grande) {
 		gtk_style_context_add_class(gtk_widget_get_style_context(f->finestra), "resurgo-app");
 		gtk_window_set_titlebar(w, testata(f));
 	} else {
-		GtkWidget *riga = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+		/* un po' d'aria attorno alla barra dell'indirizzo, che non stia attaccata ai bordi */
+		GtkWidget *riga = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+		g_object_set(riga, "margin-start", 10, "margin-end", 6, "margin-top", 6, "margin-bottom", 6, NULL);
 		f->indirizzo = gtk_entry_new();
 		gtk_entry_set_placeholder_text(GTK_ENTRY(f->indirizzo), "Cerca o scrivi un indirizzo");
 		g_signal_connect(f->indirizzo, "activate", G_CALLBACK(vai), f);

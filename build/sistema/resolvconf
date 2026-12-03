@@ -1,0 +1,8 @@
+#!/bin/sh
+# iwd passa qui i dns della rete wi-fi. resolv.conf resta a unbound: i dns della rete vanno da parte, per
+# resurgo-dns che li usa solo se il dns cifrato non passa
+case $1 in
+-a) grep '^nameserver' > /run/dns-rete.$$ && mv -f /run/dns-rete.$$ /run/dns-rete ;;
+-d) rm -f /run/dns-rete ;;
+esac
+exit 0

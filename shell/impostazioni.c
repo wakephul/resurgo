@@ -736,11 +736,15 @@ static GtkWidget *ricerca(void) {
 
 static GtkWidget *privacy(void) {
 	GtkWidget *g, *p = nuova_pagina("Privacy", &g);
-	char *conf = leggi("/etc/unbound/unbound.conf");
+	// cosa usa adesso lo dice resurgo-dns: il cifrato, o quello della rete se la rete chiude il cifrato
+	char *conf = leggi("/etc/unbound/unbound.conf"), *stato = leggi("/run/resurgo-dns");
 	gboolean cifrato = conf && strstr(conf, "forward-tls-upstream: yes");
-	riga(g, "DNS", cifrato ? "cifrato, verso Quad9 (DNS su TLS)"
-		: "ricorsivo: Resurgo chiede ai server radice, in chiaro. Serve sulle reti che bloccano il DNS cifrato.");
+	riga(g, "DNS", !cifrato ? "ricorsivo: Resurgo chiede ai server radice, in chiaro."
+		: stato && g_str_has_prefix(stato, "rete")
+		? "quello della rete, in chiaro: questa rete blocca il DNS cifrato. Ogni 5 minuti riprovo il cifrato."
+		: "cifrato, verso Quad9 (DNS su TLS)");
 	g_free(conf);
+	g_free(stato);
 	char *elenco = leggi("/usr/share/favilla/dns-blocco.conf");
 	if (elenco) {
 		int n = 0;

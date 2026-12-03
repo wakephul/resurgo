@@ -219,3 +219,18 @@ Due cose del tema, viste nelle foto: Adwaita dà ai pulsanti un'ombra leggera co
 - Il lanciatore che legge le cartelle in un thread: provato con la prova della shell in QEMU, non su un disco meccanico vero con tanti file.
 - I file trovati in una casa grande: il limite di 4000 voci tiene la ricerca veloce, ma un file oltre quel limite non si trova.
 - La shell a 1024x600: le foto sono a 1280x800. Il lanciatore è largo 420 punti e alto circa 440.
+
+## Il DNS
+
+Il DNS di base è cifrato: unbound chiede a Quad9 con DNS su TLS (porta 853). Certe reti lo chiudono. Il 2/12/2026 sulla rete dove provavo dal Mac la porta 853 si apriva ma la connessione cifrata veniva interrotta, e fuori passava solo il DNS della rete (172.25.1.1): nella macchina virtuale nessun sito si apriva, Mappe mostrava "Non c'è connessione".
+
+Adesso c'è `resurgo-dns` (`build/sistema/resurgo-dns`, servizio `resurgo-dns`). Prova il cifrato da parte, con `unbound-host` e `/etc/unbound/prova-cifrato.conf`, senza toccare unbound. Se due prove di fila non vanno, unbound passa al DNS che dà la rete, con `unbound-control`, in chiaro come su ogni altro sistema. I DNS della rete li mettono da parte udhcpc (cavo, `RESOLV_CONF=/run/dns-rete`) e iwd (Wi-Fi, attraverso `/sbin/resolvconf`); `resolv.conf` resta `127.0.0.1`. Col DNS della rete, ogni 30 secondi guarda se la rete è cambiata e ogni 5 minuti riprova il cifrato. In Impostazioni, Privacy, la riga DNS dice quale si usa (`/run/resurgo-dns`). Con `DNS=ricorsivo` il servizio non fa niente.
+
+Il DNS su HTTPS di Quad9 su quella rete passava, ma unbound non lo sa usare: per averlo servirebbe un altro programma.
+
+Provato:
+
+- in un container Alpine sulla rete che chiudeva il cifrato: passa al DNS della rete entro 5 secondi e i nomi si risolvono;
+- nella macchina virtuale del Mac con `PROVA=dns` (`build/prova/dns.start`), su una rete dove il cifrato passa. A 20 s la prova chiude le rotte verso Quad9: a 48 s usa il DNS della rete (192.168.64.1) e i nomi si risolvono. A 123 s le riapre: a 364 s è di nuovo cifrato.
+
+Non provato: il Wi-Fi vero (il passaggio da iwd a `/sbin/resolvconf`), e il cambio di rete mentre si usa il DNS della rete.

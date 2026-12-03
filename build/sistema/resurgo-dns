@@ -1,0 +1,50 @@
+#!/bin/sh
+# il dns di base e' cifrato: unbound chiede a quad9 con dns su tls. certe reti lo chiudono (la porta 853 si apre
+# ma la connessione cifrata viene interrotta, oppure fuori passa solo il dns della rete): senza ripiego nessun
+# sito si apriva. qui si prova il cifrato da parte, con unbound-host. se non va, unbound passa al dns che da'
+# la rete (udhcpc e iwd lo scrivono in /run/dns-rete), in chiaro come su ogni altro sistema, e ogni 5 minuti si
+# riprova il cifrato. cosa si usa sta in /run/resurgo-dns (cifrato, rete) per le impostazioni.
+# ponytail: il ripiego e' il dns della rete; il dns su https (che passa quasi ovunque) vorrebbe un altro programma
+STATO=/run/resurgo-dns
+RETE=/run/dns-rete
+QUAD9="9.9.9.9@853#dns.quad9.net 149.112.112.112@853#dns.quad9.net"
+PROVA=/etc/unbound/prova-cifrato.conf
+
+grep -q 'forward-tls-upstream: yes' /etc/unbound/unbound.conf || { echo ricorsivo > "$STATO"; exit 0; }
+
+cifrato_va() {
+	timeout 10 unbound-host -C "$PROVA" -t A quad9.net 2>/dev/null | grep -q 'has address'
+}
+inoltra() {
+	unbound-control -q forward_remove . 2>/dev/null
+	unbound-control -q forward_add "$@" && unbound-control -q flush_zone . && unbound-control -q flush_infra all \
+		&& unbound-control -q flush_requestlist
+}
+dns_rete() { awk '/^nameserver/ && $2 !~ /^127\./ {printf "%s ", $2}' "$RETE" 2>/dev/null; }
+
+modo=cifrato
+usati=
+giri=0
+echo cifrato > "$STATO"
+while :; do
+	attesa=30
+	if [ -z "$(dns_rete)" ] && ! ip route | grep -q '^default'; then
+		attesa=5
+	elif [ "$modo" = cifrato ]; then
+		if ! cifrato_va && { sleep 3; ! cifrato_va; } && ns=$(dns_rete) && [ -n "$ns" ]; then
+			inoltra . $ns && modo=rete && usati=$ns && echo rete > "$STATO"
+			logger -t resurgo-dns "il dns cifrato non passa su questa rete: uso quello della rete"
+		fi
+	else
+		# col dns della rete: ogni 30 s se la rete e' cambiata, ogni 5 minuti se il cifrato passa di nuovo
+		giri=$((giri + 1))
+		if [ "$giri" -ge 10 ] && giri=0 && cifrato_va; then
+			inoltra +t . $QUAD9 && modo=cifrato && echo cifrato > "$STATO"
+			logger -t resurgo-dns "il dns cifrato passa di nuovo"
+		else
+			ns=$(dns_rete)
+			[ -n "$ns" ] && [ "$ns" != "$usati" ] && inoltra . $ns && usati=$ns
+		fi
+	fi
+	sleep "$attesa"
+done

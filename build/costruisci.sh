@@ -187,7 +187,7 @@ servizio() { mkdir -p "$R/etc/runlevels/$1"; ln -sf "/etc/init.d/$2" "$R/etc/run
 for s in devfs dmesg udev udev-trigger udev-settle resurgo-dischi; do servizio sysinit $s; done
 for s in root localmount modules sysctl hostname bootmisc syslog networking resurgo-programmi; do servizio boot $s; done
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
-for s in dbus iwd seatd unbound resurgo-spazio resurgo-avvio resurgo-rapporto; do servizio default $s; done
+for s in dbus iwd seatd unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto; do servizio default $s; done
 for s in mount-ro killprocs; do servizio shutdown $s; done
 
 echo resurgo > "$R/etc/hostname"
@@ -197,7 +197,8 @@ echo "$RESURGO_VERSIONE" > "$R/etc/resurgo-versione"
 # dns: unbound locale, cifrato verso quad9 (dns-over-tls), con i domini di pubblicita' e tracciamento bloccati.
 # dhcp non deve sovrascrivere resolv.conf
 mkdir -p "$R/etc/udhcpc"
-echo 'RESOLV_CONF="no"' > "$R/etc/udhcpc/udhcpc.conf"
+# i dns della rete vanno da parte, per resurgo-dns
+echo 'RESOLV_CONF="/run/dns-rete"' > "$R/etc/udhcpc/udhcpc.conf"
 echo "nameserver 127.0.0.1" > "$R/etc/resolv.conf"
 {
 	printf 'server:\n\tinterface: 127.0.0.1\n\taccess-control: 127.0.0.0/8 allow\n'
@@ -213,16 +214,24 @@ echo "nameserver 127.0.0.1" > "$R/etc/resolv.conf"
 		printf 'forward-zone:\n\tname: "."\n\tforward-tls-upstream: yes\n'
 		printf '\tforward-addr: 9.9.9.9@853#dns.quad9.net\n\tforward-addr: 149.112.112.112@853#dns.quad9.net\n'
 	fi
+	# resurgo-dns cambia i server con unbound-control, solo da questa macchina
+	printf 'remote-control:\n\tcontrol-enable: yes\n\tcontrol-interface: /run/unbound.ctl\n'
 } > "$R/etc/unbound/unbound.conf"
+# la prova del dns cifrato di resurgo-dns, da parte, senza toccare unbound
+printf 'server:\n\ttls-cert-bundle: /etc/ssl/certs/ca-certificates.crt\nforward-zone:\n\tname: "."\n\tforward-tls-upstream: yes\n\tforward-addr: 9.9.9.9@853#dns.quad9.net\n\tforward-addr: 149.112.112.112@853#dns.quad9.net\n' > "$R/etc/unbound/prova-cifrato.conf"
+install -Dm755 "$QUI/sistema/resurgo-dns" "$R/usr/sbin/resurgo-dns"
+install -Dm755 "$QUI/sistema/resurgo-dns.initd" "$R/etc/init.d/resurgo-dns"
+install -Dm755 "$QUI/sistema/resolvconf" "$R/sbin/resolvconf"
 
 # rete via cavo con dhcp
 mkdir -p "$R/etc/network"
 printf 'auto lo\niface lo inet loopback\n\nauto eth0\niface eth0 inet dhcp\n' > "$R/etc/network/interfaces"
-# wi-fi con iwd: fa da solo anche il dhcp, il dns resta a unbound (resolv.conf e' nel sistema in sola lettura).
+# wi-fi con iwd: fa da solo anche il dhcp, il dns resta a unbound (resolv.conf e' nel sistema in sola lettura);
+# i dns della rete li passa a /sbin/resolvconf, che li mette da parte per resurgo-dns.
 # le reti salvate finiscono in /var/lib/iwd, nella partizione dati. l'utente entra in iwd dal gruppo netdev.
 # ogni rete vede un indirizzo mac suo, non quello della scheda. e iwd non scrive nel registro di sistema:
 # ci metterebbe nome e bssid di ogni rete a cui ci si collega, cioe' dove e' stato il computer
-printf '[General]\nEnableNetworkConfiguration=true\nAddressRandomization=network\n\n[Network]\nNameResolvingService=none\n' > "$R/etc/iwd/main.conf"
+printf '[General]\nEnableNetworkConfiguration=true\nAddressRandomization=network\n\n[Network]\nNameResolvingService=resolvconf\n' > "$R/etc/iwd/main.conf"
 echo 'error_logger=""' > "$R/etc/conf.d/iwd"
 
 # aggiornamenti: lo strumento, il servizio che conferma l'avvio, la chiave pubblica per le firme

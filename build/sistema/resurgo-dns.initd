@@ -1,0 +1,11 @@
+#!/sbin/openrc-run
+# passa dal dns cifrato a quello della rete quando la rete chiude il cifrato, e torna indietro (resurgo-dns)
+
+description="dns cifrato, con il dns della rete se il cifrato non passa"
+command=/usr/sbin/resurgo-dns
+command_background=yes
+pidfile=/run/resurgo-dns.pid
+
+depend() {
+	need unbound
+}
