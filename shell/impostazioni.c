@@ -380,7 +380,7 @@ static GtkWidget *energia(void) {
 	char *stato = leggi("/sys/power/state");
 	gboolean sa = stato && (strstr(stato, "mem") || strstr(stato, "freeze"));
 	GtkWidget *n = gtk_label_new(sa ? _("Con uno schermo esterno collegato, chiudere il coperchio non fa niente. Mentre suona "
-		"musica o un video non si sospende da solo. Alcuni computer vecchi non si risvegliano bene: se succede, scegli "
+		"musica o un video non si sospende da solo, tranne con le cuffie bluetooth. Alcuni computer vecchi non si risvegliano bene: se succede, scegli "
 		"Spegni o Non fare niente.")
 		: _("Questo computer non sa sospendersi: Sospendi e i minuti non fanno niente, Spegni sì."));
 	gtk_style_context_add_class(gtk_widget_get_style_context(n), "nota");

@@ -502,6 +502,8 @@ static gboolean a_batteria(void) {
 }
 
 /* qualcosa che suona: pipewire tiene la scheda aperta (RUNNING) solo mentre suona, musica o video */
+/* ponytail: le cuffie bluetooth non aprono la scheda alsa, con quelle si sospende anche mentre suona; per
+ * contarle servirebbe chiedere a pipewire (wpctl status) ogni minuto */
 static gboolean suona(void) {
 	glob_t g;
 	gboolean si = FALSE;

@@ -299,7 +299,8 @@ msgstr ""
 #: shell/impostazioni.c:382
 msgid ""
 "Con uno schermo esterno collegato, chiudere il coperchio non fa niente. "
-"Mentre suona musica o un video non si sospende da solo. Alcuni computer "
+"Mentre suona musica o un video non si sospende da solo, tranne con le cuffie "
+"bluetooth. Alcuni computer "
 "vecchi non si risvegliano bene: se succede, scegli Spegni o Non fare niente."
 msgstr ""
 

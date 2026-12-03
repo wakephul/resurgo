@@ -26,6 +26,10 @@ esterno() {
 	return 1
 }
 
+# acpid lo chiama con umask 027 e gruppo wheel, e i servizi riavviati al risveglio li ereditano: /run/resurgo-ora
+# uscirebbe illeggibile per l'utente (la riga Ora nelle impostazioni resterebbe vuota fino al riavvio)
+umask 022
+
 case ${1:-} in
 coperchio)
 	# riaperto prima di arrivare qui: anche l'evento rimasto in coda mentre il computer era sospeso

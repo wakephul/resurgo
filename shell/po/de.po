@@ -299,9 +299,10 @@ msgstr "Er bleibt an, solange der Akku reicht"
 #: shell/impostazioni.c:382
 msgid ""
 "Con uno schermo esterno collegato, chiudere il coperchio non fa niente. "
-"Mentre suona musica o un video non si sospende da solo. Alcuni computer "
+"Mentre suona musica o un video non si sospende da solo, tranne con le cuffie "
+"bluetooth. Alcuni computer "
 "vecchi non si risvegliano bene: se succede, scegli Spegni o Non fare niente."
-msgstr "Mit einem angeschlossenen externen Bildschirm passiert beim Schließen des Deckels nichts. Solange Musik oder ein Video läuft, geht er nicht von selbst in den Energiesparmodus. Manche alten Computer wachen nicht richtig auf: Wenn das passiert, wähle Herunterfahren oder Nichts tun."
+msgstr "Mit einem angeschlossenen externen Bildschirm passiert beim Schließen des Deckels nichts. Solange Musik oder ein Video läuft, geht er nicht von selbst in den Energiesparmodus, außer mit Bluetooth-Kopfhörern. Manche alten Computer wachen nicht richtig auf: Wenn das passiert, wähle Herunterfahren oder Nichts tun."
 
 #: shell/impostazioni.c:385
 msgid ""

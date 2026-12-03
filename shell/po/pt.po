@@ -299,9 +299,10 @@ msgstr "Fica ligado enquanto houver carga"
 #: shell/impostazioni.c:382
 msgid ""
 "Con uno schermo esterno collegato, chiudere il coperchio non fa niente. "
-"Mentre suona musica o un video non si sospende da solo. Alcuni computer "
+"Mentre suona musica o un video non si sospende da solo, tranne con le cuffie "
+"bluetooth. Alcuni computer "
 "vecchi non si risvegliano bene: se succede, scegli Spegni o Non fare niente."
-msgstr "Com um ecrã externo ligado, fechar a tampa não faz nada. Enquanto toca música ou um vídeo, não se suspende sozinho. Alguns computadores antigos não acordam bem: se acontecer, escolhe Encerrar ou Não fazer nada."
+msgstr "Com um ecrã externo ligado, fechar a tampa não faz nada. Enquanto toca música ou um vídeo, não se suspende sozinho, exceto com auscultadores Bluetooth. Alguns computadores antigos não acordam bem: se acontecer, escolhe Encerrar ou Não fazer nada."
 
 #: shell/impostazioni.c:385
 msgid ""

@@ -299,9 +299,10 @@ msgstr "It stays on as long as there's charge"
 #: shell/impostazioni.c:382
 msgid ""
 "Con uno schermo esterno collegato, chiudere il coperchio non fa niente. "
-"Mentre suona musica o un video non si sospende da solo. Alcuni computer "
+"Mentre suona musica o un video non si sospende da solo, tranne con le cuffie "
+"bluetooth. Alcuni computer "
 "vecchi non si risvegliano bene: se succede, scegli Spegni o Non fare niente."
-msgstr "With an external screen connected, closing the lid does nothing. While music or a video is playing it won't go to sleep on its own. Some old computers don't wake up properly: if that happens, choose Shut down or Do nothing."
+msgstr "With an external screen connected, closing the lid does nothing. While music or a video is playing it won't go to sleep on its own, except with Bluetooth headphones. Some old computers don't wake up properly: if that happens, choose Shut down or Do nothing."
 
 #: shell/impostazioni.c:385
 msgid ""

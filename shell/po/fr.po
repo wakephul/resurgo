@@ -299,9 +299,10 @@ msgstr "Il reste allumé tant qu'il y a de la charge"
 #: shell/impostazioni.c:382
 msgid ""
 "Con uno schermo esterno collegato, chiudere il coperchio non fa niente. "
-"Mentre suona musica o un video non si sospende da solo. Alcuni computer "
+"Mentre suona musica o un video non si sospende da solo, tranne con le cuffie "
+"bluetooth. Alcuni computer "
 "vecchi non si risvegliano bene: se succede, scegli Spegni o Non fare niente."
-msgstr "Avec un écran externe branché, fermer l'écran ne fait rien. Pendant la lecture de musique ou d'une vidéo, il ne se met pas en veille tout seul. Certains vieux ordinateurs se réveillent mal : si cela arrive, choisis Éteindre ou Ne rien faire."
+msgstr "Avec un écran externe branché, fermer l'écran ne fait rien. Pendant la lecture de musique ou d'une vidéo, il ne se met pas en veille tout seul, sauf avec un casque Bluetooth. Certains vieux ordinateurs se réveillent mal : si cela arrive, choisis Éteindre ou Ne rien faire."
 
 #: shell/impostazioni.c:385
 msgid ""
