@@ -306,7 +306,7 @@ fi
 {
 	echo "# le impostazioni installano e tolgono i programmi del catalogo, uno per regola"
 	for c in consigliati ripara; do echo "permit nopass :resurgo cmd /usr/sbin/resurgo-programmi args $c"; done
-	grep -v '^#' "$QUI/sistema/programmi-catalogo" | cut -d'|' -f1 | while read -r id; do
+	grep -v '^#' "$QUI/sistema/programmi-catalogo" | cut -d'|' -f1 | sort -u | while read -r id; do
 		echo "permit nopass :resurgo cmd /usr/sbin/resurgo-programmi args installa $id"
 		echo "permit nopass :resurgo cmd /usr/sbin/resurgo-programmi args togli $id"
 	done

@@ -14,7 +14,10 @@ thunderbird|Thunderbird|La posta sul computer, con più caselle e la rubrica.|th
 evince|Evince|Apre e stampa i PDF.|evince evince-lang|leggero|x86 x86_64 aarch64|20
 ristretto|Ristretto|Guarda le foto e le immagini.|ristretto ristretto-lang|leggero|x86 x86_64 aarch64|12
 celluloid|Celluloid|Guarda i video e ascolta la musica che hai sul computer.|celluloid celluloid-lang|leggero|x86 x86_64 aarch64|100
-video|Video dai siti|Guarda in una finestra a parte i video di YouTube, PeerTube e altri siti, con meno fatica per il computer. Lo usa Favilla.|mpv yt-dlp-core yt-dlp-ejs yt-dlp-ejs-rt-quickjs|leggero|x86 x86_64 aarch64|130
+# sui pc intel il driver va-api (i965, dai gma x4500 agli skylake) per decodificare con la scheda video; radeon e
+# nouveau decodificano col processore: il nostro mesa e' senza gallium-va. una riga per architettura, stesso id
+video|Video dai siti|Guarda in una finestra a parte i video di YouTube, PeerTube e altri siti, con meno fatica per il computer. Lo usa Favilla.|mpv yt-dlp-core yt-dlp-ejs yt-dlp-ejs-rt-quickjs libva-intel-driver|leggero|x86 x86_64|140
+video|Video dai siti|Guarda in una finestra a parte i video di YouTube, PeerTube e altri siti, con meno fatica per il computer. Lo usa Favilla.|mpv yt-dlp-core yt-dlp-ejs yt-dlp-ejs-rt-quickjs|leggero|aarch64|130
 stampanti|Stampanti|Serve per stampare. Le stampanti in rete di questi anni le trova da sola, senza driver. Poi si aggiungono da Impostazioni, Stampanti.|cups cups-client cups-filters ghostscript avahi avahi-tools|leggero|x86 x86_64 aarch64|85
 stampanti-vecchie|Driver per stampanti vecchie|I driver per le stampanti che non vanno da sole, di solito quelle con il cavo USB: Epson, Canon, HP, Samsung, Brother e altre. Porta con sé anche Stampanti.|cups cups-client cups-filters ghostscript avahi avahi-tools gutenprint-cups hplip splix brlaser|leggero|x86 x86_64 aarch64|205
 simple-scan|Simple Scan|Fa le scansioni con lo scanner e le salva in PDF.|simple-scan simple-scan-lang|leggero|x86 x86_64 aarch64|30

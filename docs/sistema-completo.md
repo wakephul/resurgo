@@ -229,7 +229,7 @@ Non provato: niente a schermo, né in labwc né nella macchina virtuale. In part
 - ~~Gli aggiornamenti da internet~~: fatto il 03/12/2026, vedi sopra. Manca la prova dentro Resurgo con un rilascio vero su GitHub, e non si riconoscono le reti a consumo.
 - Un controllo della partizione AVVIO (FAT) all'avvio, per il caso raro della corrente che manca durante un aggiornamento.
 - Le altre lingue, quando si potrà scegliere.
-- ~~I video senza WebKit~~: fatto il 03/12/2026, Favilla li apre in mpv (programma Video dai siti), vedi [modalita-web.md](modalita-web.md). Manca la prova dentro Resurgo e su un PC vero, con la decodifica della scheda video.
+- ~~I video senza WebKit~~: fatto il 03/12/2026, Favilla li apre in mpv (programma Video dai siti), vedi [modalita-web.md](modalita-web.md). La scheda video decodifica solo sui PC Intel (driver i965 nel programma, sugli x86); su Radeon, NVIDIA e aarch64 decodifica il processore finché il nostro mesa non ha `gallium-va`. Manca la prova dentro Resurgo e su un PC vero.
 - ~~L'ora giusta sui PC con la pila dell'orologio scarica~~: fatto il 03/12/2026, vedi sopra. Manca la prova vera con `PROVA=ora`, e con Windows sullo stesso disco l'orologio del computer resta in UTC.
 - ~~Audio e Bluetooth~~: fatto il 03/12/2026, vedi sopra. Manca la prova su un PC vero (suono, cuffie bluetooth), le tastiere bluetooth che chiedono un codice e i firmware bluetooth Realtek e Broadcom.
 - ~~Stampare~~: fatto il 03/12/2026, vedi sopra. Manca la prova con una stampante vera e la pagina a schermo; le stampanti vecchie in rete (senza IPP) non si trovano e una stampante non si toglie dalla pagina.
