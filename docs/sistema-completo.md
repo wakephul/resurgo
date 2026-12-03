@@ -136,7 +136,7 @@ Con `build/prova/scarica-aggiornamento.sh`, in un container Alpine 3.24 aarch64,
 - poco spazio, server spento, due ricerche insieme: messaggi giusti, niente a metà;
 - con il `resurgo-aggiorna` vero firma, architettura e versione passano, e si ferma alla partizione libera, che nel container non c'è;
 - il giro di ogni giorno: un controllo solo, un altro quando l'ultimo è vecchio di più di un giorno o "nel futuro", a priorità 19.
-- quando conta il controllo (`/var/lib/resurgo/ultimo-controllo`): segnato con "versione più nuova", "versione che non partiva", file scaricato e passato a `resurgo-aggiorna` (anche se poi non riesce); non segnato con indice non firmato, altra architettura, file rovinato, poco spazio, server spento, quindi l'ora dopo riprova. Lo scaricamento interrotto a metà passa dallo stesso ramo del file rovinato, ma non l'ho provato staccando la rete davvero.
+- quando conta il controllo (`/var/lib/resurgo/ultimo-controllo`): segnato con "versione più nuova", "versione che non partiva", file scaricato e passato a `resurgo-aggiorna` (anche se poi non riesce); non segnato con indice non firmato, altra architettura, file rovinato, poco spazio, server spento, quindi l'ora dopo riprova. Lo scaricamento interrotto a metà esce prima del punto in cui il controllo si segna, ma non l'ho provato staccando la rete davvero.
 
 Il pacchetto `resurgo-shell` si compila per aarch64.
 
