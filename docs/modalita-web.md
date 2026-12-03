@@ -107,6 +107,26 @@ Con il limite a 2, risvegliando Mappe si è addormentata un'altra finestra: i pr
 
 ![Mappe risvegliata](foto/web-risvegliata.png)
 
+## I video
+
+In Favilla il video dentro la pagina è spento (`--con-media` lo accende): con WebKit e GStreamer certe pagine cadevano, e sui computer vecchi costa troppo. Sulle pagine di video la barra dice "Qui c'è un video. In Favilla i video sono spenti, perché pesano: lo puoi guardare in una finestra a parte, più leggera." con **Guarda il video** e **No**. Il video si apre in mpv, che lo chiede a yt-dlp.
+
+Quali pagine:
+
+- dall'indirizzo: YouTube (`watch?v=`, `shorts/`, `live/`, `youtu.be/`, anche `m.youtube.com`), PeerTube su qualunque sito (`/w/ID` e `/videos/watch/ID`, con l'id lungo almeno 20 caratteri: così `/w/index.php` di Wikipedia non conta), Dailymotion (`/video/ID`). YouTube cambia video senza caricare una pagina nuova: la barra segue l'indirizzo, e quella del video di prima va via;
+- sulle altre pagine, a caricamento finito, il primo `<video>` che ha il file vero (`src` o `<source src>` in http o https): mpv apre quel file;
+- non i video nei riquadri (YouTube dentro un giornale) e non i lettori che danno il video a pezzi (`blob:`): senza media WebKit non li fa partire, e il file non c'è. Vimeo no: oggi yt-dlp lo apre solo con un conto.
+
+La barra lo chiede una volta per pagina: dopo **No** torna solo se la ricarichi. Se la barra sta già chiedendo altro (una password, un file scaricato) aspetta. Quando propone il video, la domanda sull'app aspetta un'altra volta.
+
+mpv parte con `/usr/share/favilla/mpv.conf` (nel pacchetto di Favilla, con `--include`): decodifica con la scheda video quando è sicura (`hwdec=auto-safe`), `profile=fast`, la finestra subito (yt-dlp ci mette qualche secondo), i comandi sempre visibili in basso, la finestra che resta aperta a fine video, al massimo 32 MB di video in memoria invece di 150, audio e sottotitoli in italiano quando ci sono (e solo quelli: scaricarli tutti rallentava la partenza su PeerTube). mpv non ha traduzioni: i comandi sono icone. L'altezza massima la sceglie Favilla dalla fascia di mantice in `/run/mantice/fascia`: 480 righe sui computer leggeri, 720 sui normali, 1080 sui completi, e H.264 prima di VP9 e AV1, che le schede video di quegli anni non decodificano. Se mpv esce con un errore (yt-dlp non trova il video, manca la rete) la barra lo dice.
+
+mpv e yt-dlp non sono nell'immagine: con Python sono circa 128 MB (`apk add --simulate` su un Alpine con WebKit e labwc: aarch64 da 540 a 668 MB, x86_64 da 570 a 697). Sono il programma **Video dai siti** del catalogo (`video`, per tutte e tre le architetture, anche sui computer leggeri). Se mancano, Guarda il video dice "Per guardare i video serve il programma Video dai siti, da scaricare." con **Installa**, che apre Impostazioni, Programmi e lo installa (`resurgo-impostazioni programmi video`); poi la barra resta, e Guarda il video funziona appena ha finito. Il pacchetto `yt-dlp` di Alpine si porta dietro ffmpeg e, a 64 bit, Deno (circa 95 MB) per il JavaScript che YouTube chiede: il catalogo prende `yt-dlp-core`, `yt-dlp-ejs` e `yt-dlp-ejs-rt-quickjs`, e mpv.conf dice a yt-dlp di usare QuickJS (`js-runtimes=quickjs`), che è 2 MB.
+
+Provato: in un container Alpine 3.24 aarch64 con i pacchetti del catalogo e il nostro mpv.conf (`--vo=null --ao=null`), YouTube (`watch?v=` e `youtu.be`) con QuickJS e PeerTube (framatube.org) partono, con l'altezza giusta (480 e 720) e H.264; un video YouTube che non c'è fa uscire mpv con 2. Vimeo chiede il conto. Il riconoscimento degli indirizzi con una prova a parte (17 indirizzi, sì e no). I pacchetti ci sono per x86, x86_64 e aarch64. Favilla compila (aarch64).
+
+Non provato: la barra e mpv dentro Resurgo, nella macchina virtuale o su un PC vero (la finestra di mpv su labwc, la decodifica con la scheda video, quanto regge un PC leggero a 480 righe); l'installazione dalle Impostazioni con `resurgo-programmi installa video` su un sistema installato; il `<video>` col file vero; YouTube che cambia video senza ricaricare.
+
 ## La prova
 
 `PROVA=web` (`build/prova/misura-web`, con busybox-extras e wlrctl) serve un sito di prova con manifest e icona su `localhost:8080` e un altro sito su `127.0.0.1:8081`, dentro la macchina, senza bisogno di internet. Fa da sola, coi tasti mandati da QEMU e `wlrctl`: nuova scheda, secondo lancio, barra dell'app e Alt+A, controllo del `.desktop` e dell'icona, `--app` con l'`app_id`, il link verso l'altro sito, l'origine mentre una pagina non arriva, il link in un riquadro, la password che aspetta, i due file da scaricare e i troppi file, il certificato scaduto, le due pagine senza connessione e Riprova, la memoria con e senza limite.

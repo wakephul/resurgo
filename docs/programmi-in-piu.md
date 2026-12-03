@@ -72,6 +72,8 @@ Per l'archivio di documenti scansionati: Paperless-ngx è il migliore, ma è un 
 
 Per i browser più potenti: LibreWolf (Firefox senza Google, senza telemetria) a 64 bit; Firefox ESR a 32 bit, con le impostazioni che tolgono Google come ricerca, Safe Browsing e geolocalizzazione. Il Chromium di Alpine ha dentro le chiavi delle API di Google: no. Ungoogled-chromium c'è solo su Flathub.
 
+Per i video dei siti: mpv con yt-dlp (programma Video dai siti, circa 130 MB con Python), che Favilla propone sulle pagine di video, vedi [modalita-web.md](modalita-web.md).
+
 ## Come l'acqua
 
 Sì, ha senso, e la maggior parte c'è già: Mantice legge RAM, processori, tipo di disco e grafica, e ha già tre fasce di memoria. Basta che scriva la fascia in un file, e che la shell la usi.

@@ -8,7 +8,8 @@
  *   favilla --misura 60 url1 url2 ...      apre le pagine, aspetta che finiscano di caricare
  *                                          (al massimo 60 s) e scrive i risultati su stdout
  *   favilla --senza-blocco ...             senza filtro dei contenuti
- *   favilla --con-media ...                con il video dentro la pagina (spento di default)
+ *   favilla --con-media ...                con il video dentro la pagina (spento di default: i video si
+ *                                          guardano in mpv, vedi "i video" piu' sotto)
  *   favilla --grande ...                   finestra a tutto schermo (modo "solo internet" di resurgo)
  *
  * un processo solo: la prima favilla tiene tutte le finestre, del browser e delle app. le altre passano la riga di
@@ -115,6 +116,7 @@ typedef struct {
 	int provvisorio;           /* una pagina nuova sta arrivando, ma si vede ancora quella di prima */
 	char *fuori;               /* nell'app: l'indirizzo d'un altro sito chiesto con un gesto, da aprire nel browser */
 	int scaricati;             /* i file scaricati da questa pagina */
+	char *video;               /* la pagina per cui la barra ha gia' proposto il video */
 } Scheda;
 
 static GApplication *applicazione;
@@ -124,7 +126,7 @@ static WebKitUserContentFilter *filtro;
 static int filtro_fatto, senza_filtro;
 static GPtrArray *in_attesa; /* le righe di comando arrivate prima del filtro */
 /* il video dentro la pagina e' spento di default: fa cadere webkit su siti come repubblica.it e sulle
- * macchine vecchie costa troppo. i video andranno aperti in mpv con la decodifica hardware. */
+ * macchine vecchie costa troppo. i video si aprono in mpv con la decodifica hardware (proponi_video). */
 static int misura, scadenza, senza_blocco, senza_media = 1;
 static int schede_attive; /* 0 = nessun limite */
 static char *password_js;
@@ -137,6 +139,8 @@ static void apri_nel_browser(const char *url);
 static void apri_app(const char *id, int grande);
 static void controlla_sonno(void);
 static void proponi_app(Scheda *s, gboolean dal_menu);
+static void proponi_video(Scheda *s, gboolean con_pagina);
+static void video_cambiato(Scheda *s);
 static gboolean decidi(WebKitWebView *v, WebKitPolicyDecision *d, WebKitPolicyDecisionType tipo, gpointer dati);
 
 static Scheda *scheda_corrente(Finestra *f) {
@@ -322,6 +326,7 @@ static void caricamento(WebKitWebView *v, WebKitLoadEvent evento, gpointer dati)
 	Scheda *s = dati;
 	if (evento == WEBKIT_LOAD_STARTED) {
 		s->inizio = g_get_monotonic_time();
+		g_clear_pointer(&s->video, g_free); /* ricaricata, la pagina puo' riproporre il video */
 		s->provvisorio = 1;
 		/* nell'app, un link o un modulo verso un altro sito (della pagina, non di un riquadro: solo la pagina fa
 		 * partire questo evento) si ferma qui e va nel browser. la richiesta e' gia' partita: il browser la rifa' */
@@ -346,6 +351,8 @@ static void caricamento(WebKitWebView *v, WebKitLoadEvent evento, gpointer dati)
 		mostra_indirizzo(s->fin, webkit_web_view_get_uri(v));
 	if (evento == WEBKIT_LOAD_FINISHED) {
 		controlla_sonno();
+		/* prima il video: se la barra lo propone, l'app aspetta un'altra volta */
+		if (!misura && s == scheda_corrente(s->fin)) proponi_video(s, TRUE);
 		if (!s->fin->app && !misura && s == scheda_corrente(s->fin)) proponi_app(s, FALSE);
 	}
 }
@@ -354,6 +361,7 @@ static void uri_cambiato(WebKitWebView *v, GParamSpec *p, Scheda *s) {
 	(void)p;
 	/* durante un caricamento l'indirizzo e' gia' quello nuovo: si aspetta. dopo, cambia nella stessa pagina (#, history) */
 	if (s->fin->app && !s->provvisorio && s == scheda_corrente(s->fin)) mostra_origine(s->fin, webkit_web_view_get_uri(v));
+	video_cambiato(s);
 }
 
 /* il processo che disegna la pagina e' morto: segno perche' e conto la scheda come finita */
@@ -433,7 +441,7 @@ static void proposta_libera(struct Proposta *p);
 
 /* quello che la barra sta chiedendo: dove, per quale vista e origine, la password da salvare o i conti tra cui
  * scegliere, il file scaricato o l'app aggiunta */
-static struct { Finestra *fin; WebKitWebView *vista; char *origine, *utente, *password, *dato; GList *conti; } attesa;
+static struct { Finestra *fin; WebKitWebView *vista; char *origine, *utente, *password, *dato; GList *conti; int video; } attesa;
 
 static void barra_chiudi(void) {
 	if (attesa.fin) gtk_widget_hide(attesa.fin->barra);
@@ -446,6 +454,7 @@ static void barra_chiudi(void) {
 	g_clear_pointer(&attesa.dato, g_free);
 	g_list_free_full(attesa.conti, g_object_unref);
 	attesa.conti = NULL;
+	attesa.video = 0;
 	if (proposta_attesa) { proposta_libera(proposta_attesa); proposta_attesa = NULL; }
 }
 
@@ -1086,6 +1095,168 @@ static void proponi_app(Scheda *s, gboolean dal_menu) {
 	g_free(gia);
 }
 
+/* ---- i video ----
+ * il video dentro la pagina e' spento (senza_media): sulle pagine di video la barra propone di guardarlo in mpv,
+ * che lo chiede a yt-dlp, con la decodifica della scheda video e l'altezza massima secondo la fascia di mantice.
+ * mpv e yt-dlp (con python, circa 130 MB) non sono nel sistema: sono il programma "video" del catalogo, e se
+ * mancano Guarda il video apre le impostazioni che lo installano.
+ * le pagine di video, dall'indirizzo: youtube (watch?v=, shorts, live, youtu.be), peertube (/w/ID,
+ * /videos/watch/ID, su qualunque sito), dailymotion (/video/ID). sulle altre solo un <video> col file vero
+ * (src http o https): i lettori che danno il video a pezzi (blob:) non si vedono, perche' senza media webkit
+ * non li fa partire. vimeo no: yt-dlp ora lo apre solo con un conto. */
+#define MPV_CONF "/usr/share/favilla/mpv.conf"
+
+/* il prefisso seguito da un id di almeno minimo caratteri (lettere, cifre, - e _), poi la fine o una / */
+static gboolean con_id(const char *p, const char *prefisso, size_t minimo) {
+	if (!g_str_has_prefix(p, prefisso)) return FALSE;
+	p += strlen(prefisso);
+	size_t n = strspn(p, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_");
+	return n >= minimo && (!p[n] || p[n] == '/');
+}
+
+static gboolean pagina_video(const char *url) {
+	char *o = origine_di(url);
+	GUri *u = o ? g_uri_parse(url, G_URI_FLAGS_NONE, NULL) : NULL;
+	gboolean si = FALSE;
+	if (u) {
+		const char *h = strstr(o, "//") + 2, *p = g_uri_get_path(u), *q = g_uri_get_query(u);
+		if (g_str_has_prefix(h, "www.") || g_str_has_prefix(h, "m.")) h = strchr(h, '.') + 1;
+		if (!strcmp(h, "youtube.com"))
+			si = (!strcmp(p, "/watch") && q && (g_str_has_prefix(q, "v=") || strstr(q, "&v=")))
+				|| con_id(p, "/shorts/", 11) || con_id(p, "/live/", 11);
+		else if (!strcmp(h, "youtu.be")) si = con_id(p, "/", 11);
+		else if (!strcmp(h, "dailymotion.com")) si = con_id(p, "/video/", 5);
+		/* peertube: id di 22 (corto) o 36 caratteri. /w/ con un id cosi' lungo altrove non c'e' (wikipedia ha /w/index.php) */
+		else si = con_id(p, "/w/", 20) || con_id(p, "/videos/watch/", 20);
+		g_uri_unref(u);
+	}
+	g_free(o);
+	return si;
+}
+
+/* il primo <video> col suo file, http o https. senza media webkit non sa che e' un video: si leggono gli attributi */
+static const char *cerca_video_js =
+	"for (const v of document.querySelectorAll('video'))"
+	"  for (const e of [v, ...v.querySelectorAll('source')]) {"
+	"    const a = e.getAttribute('src');"
+	"    if (!a) continue;"
+	"    try { const u = new URL(a, document.baseURI); if (u.protocol == 'https:' || u.protocol == 'http:') return u.href; } catch (x) {}"
+	"  }"
+	"return null;";
+
+/* mpv esce con 2 quando non apre il video: yt-dlp non lo trova, il sito non lo da', manca la rete */
+static void video_finito(GPid pid, gint stato, gpointer dati) {
+	Finestra *f = dati;
+	g_spawn_close_pid(pid);
+	if (!g_spawn_check_wait_status(stato, NULL) && g_ptr_array_find(finestre, f, NULL))
+		barra_avviso(f, "Non sono riuscito ad aprire il video. Forse il sito non lo lascia guardare fuori dalla pagina, o manca la rete.");
+}
+
+/* l'altezza massima: 480 sui computer leggeri, 720 sui normali, 1080 sui completi. h264 prima degli altri: le
+ * schede video di quegli anni decodificano quello, vp9 e av1 andrebbero sul processore */
+static int altezza_video(void) {
+	char *t = NULL;
+	g_file_get_contents("/run/mantice/fascia", &t, NULL, NULL);
+	int h = t && strstr(t, "fascia=leggero") ? 480 : t && strstr(t, "fascia=completo") ? 1080 : 720;
+	g_free(t);
+	return h;
+}
+
+static void video_barra(Finestra *f, WebKitWebView *v, const char *pagina, const char *url, const char *testo, const char *no);
+
+static void installa_video(void) {
+	Finestra *f = attesa.fin;
+	WebKitWebView *v = attesa.vista;
+	char *pagina = g_strdup(attesa.origine), *url = g_strdup(attesa.dato);
+	/* le impostazioni aprono la pagina dei programmi e premono Installa su questo */
+	char *argv[] = {"resurgo-impostazioni", "programmi", "video", NULL};
+	if (g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL))
+		video_barra(f, v, pagina, url, "Lo sto installando nelle Impostazioni. Quando ha finito, premi Guarda il video.", "_Chiudi");
+	else barra_avviso(f, "Non riesco ad aprire le Impostazioni.");
+	g_free(pagina);
+	g_free(url);
+}
+
+static void guarda_video(void) {
+	Finestra *f = attesa.fin;
+	WebKitWebView *v = attesa.vista;
+	char *pagina = g_strdup(attesa.origine), *url = g_strdup(attesa.dato);
+	char *mpv = g_find_program_in_path("mpv"), *ytdlp = g_find_program_in_path("yt-dlp");
+	if (!mpv || !ytdlp) {
+		if (barra_apri(f, v, pagina, "Per guardare i video serve il programma Video dai siti, da scaricare.")) {
+			attesa.dato = g_strdup(url);
+			attesa.video = 1;
+			barra_pulsante("_Installa", G_CALLBACK(installa_video), NULL);
+			barra_pulsante("_Non ora", G_CALLBACK(barra_chiudi), NULL);
+			barra_mostra();
+		}
+	} else {
+		barra_chiudi();
+		int h = altezza_video();
+		char *formato = g_strdup_printf("--ytdl-format=bestvideo[height<=?%d][vcodec^=avc1]+bestaudio/"
+			"bestvideo[height<=?%d]+bestaudio/best[height<=?%d]/best", h, h, h);
+		/* l'indirizzo dopo --: anche se comincia con un trattino non diventa un'opzione di mpv */
+		char *argv[] = {mpv, "--include=" MPV_CONF, formato, "--", url, NULL};
+		GPid pid;
+		if (g_spawn_async(NULL, argv, NULL, G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL, &pid, NULL)) g_child_watch_add(pid, video_finito, f);
+		else barra_avviso(f, "Non riesco a far partire il programma dei video.");
+		g_free(formato);
+	}
+	g_free(mpv);
+	g_free(ytdlp);
+	g_free(pagina);
+	g_free(url);
+}
+
+/* la barra del video: pagina e' quella in cui si propone, url quello che apre mpv (la pagina o il file del <video>) */
+static void video_barra(Finestra *f, WebKitWebView *v, const char *pagina, const char *url, const char *testo, const char *no) {
+	if (!barra_apri(f, v, pagina, testo)) return;
+	attesa.dato = g_strdup(url);
+	attesa.video = 1;
+	barra_pulsante("_Guarda il video", G_CALLBACK(guarda_video), NULL);
+	barra_pulsante(no, G_CALLBACK(barra_chiudi), NULL);
+	barra_mostra();
+}
+
+/* una volta per pagina: dopo un No non si richiede finche' non la ricarichi. e non sopra un'altra domanda */
+static void offri_video(Scheda *s, const char *pagina, const char *url) {
+	if (!s->vista || s != scheda_corrente(s->fin) || !g_strcmp0(s->video, pagina)) return;
+	if (gtk_widget_get_visible(s->fin->barra) && !attesa.video) return;
+	g_free(s->video);
+	s->video = g_strdup(pagina);
+	video_barra(s->fin, s->vista, pagina, url, "Qui c'è un video. In Favilla i video sono spenti, perché pesano: "
+		"lo puoi guardare in una finestra a parte, più leggera.", "_No");
+}
+
+static void video_trovato(GObject *o, GAsyncResult *ris, gpointer dati) {
+	(void)dati;
+	JSCValue *v = webkit_web_view_call_async_javascript_function_finish(WEBKIT_WEB_VIEW(o), ris, NULL);
+	char *url = v && jsc_value_is_string(v) ? jsc_value_to_string(v) : NULL;
+	Scheda *s = g_object_get_data(o, "scheda");
+	const char *pagina = webkit_web_view_get_uri(WEBKIT_WEB_VIEW(o));
+	if (s && url && pagina) offri_video(s, pagina, url);
+	g_free(url);
+	if (v) g_object_unref(v);
+}
+
+/* con_pagina: a pagina caricata si cerca anche il <video>; quando cambia solo l'indirizzo, solo l'indirizzo */
+static void proponi_video(Scheda *s, gboolean con_pagina) {
+	/* con --con-media il video si guarda nella pagina */
+	char *o = s->vista && senza_media ? origine_di(webkit_web_view_get_uri(s->vista)) : NULL;
+	if (!o) return;
+	g_free(o);
+	const char *uri = webkit_web_view_get_uri(s->vista);
+	if (pagina_video(uri)) offri_video(s, uri, uri);
+	else if (con_pagina) webkit_web_view_call_async_javascript_function(s->vista, cerca_video_js, -1, NULL, MONDO, NULL, NULL, video_trovato, NULL);
+}
+
+/* l'indirizzo e' cambiato nella stessa pagina (youtube cambia video cosi'): la barra del video di prima va via */
+static void video_cambiato(Scheda *s) {
+	const char *uri = s->vista ? webkit_web_view_get_uri(s->vista) : NULL;
+	if (attesa.video && attesa.vista && attesa.vista == s->vista && g_strcmp0(attesa.origine, uri)) barra_chiudi();
+	if (!s->provvisorio && !misura && s == scheda_corrente(s->fin)) proponi_video(s, FALSE);
+}
+
 /* dimensioni scritte nell'intestazione di un png o di un jpeg, senza decodificarlo: niente immagini enormi */
 static gboolean dimensioni(const guchar *d, gsize n, int *w, int *h) {
 	if (n > 24 && !memcmp(d, "\x89PNG\r\n\x1a\n", 8)) {
@@ -1632,6 +1803,7 @@ static void scheda_libera(Scheda *s) {
 	g_free(s->titolo);
 	g_free(s->riempito);
 	g_free(s->fuori);
+	g_free(s->video);
 	g_free(s);
 }
 
