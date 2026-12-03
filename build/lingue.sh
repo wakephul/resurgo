@@ -44,6 +44,12 @@ for d in shell/po:resurgo favilla/po:favilla; do
 		fi
 		# quante mancano: si traducono prima di compilare il pacchetto
 		echo "$cartella/$l.po: $(msgattrib --untranslated "$cartella/$l.po" | grep -c '^msgid ' || true) senza traduzione"
+		# il codice attacca le frasi una all'altra: gli spazi in testa e in coda devono restare come nell'italiano
+		awk 'function prova() { if (id != "" && s != "" && ((id ~ /^ /) != (s ~ /^ /) || (id ~ / $/) != (s ~ / $/)))
+				print FILENAME ": spazi diversi in \"" id "\"" }
+			/^msgid / { prova(); id = ""; s = ""; c = "id" } /^msgstr / { c = "s" } /^(msgctxt|msgid_plural|msgstr\[)/ { c = "" }
+			/^(msgid |msgstr |")/ { t = $0; sub(/^[^"]*"/, "", t); sub(/"$/, "", t); if (c == "id") id = id t; else if (c == "s") s = s t }
+			END { prova() }' "$cartella/$l.po"
 	done
 done
 rm -rf "$T"

@@ -811,7 +811,7 @@ msgstr "Depois da atualização do Resurgo é preciso repor os programas adicion
 
 #: shell/impostazioni.c:1428
 msgid " e "
-msgstr " e"
+msgstr " e "
 
 #: shell/impostazioni.c:1434
 #, c-format
@@ -992,7 +992,7 @@ msgstr "_Seguinte"
 
 #: shell/installa.c:275
 msgid "Disco esterno. "
-msgstr "Disco externo."
+msgstr "Disco externo. "
 
 #: shell/installa.c:281
 msgid "un altro sistema"
@@ -1001,12 +1001,12 @@ msgstr "outro sistema"
 #: shell/installa.c:282
 #, c-format
 msgid "C'è %s: usa %s su %s. "
-msgstr "Tem %s: usa %s de %s."
+msgstr "Tem %s: usa %s de %s. "
 
 #: shell/installa.c:286
 #, c-format
 msgid "Spazio libero: %s. "
-msgstr "Espaço livre: %s."
+msgstr "Espaço livre: %s. "
 
 #: shell/installa.c:288
 msgid "Il disco è vuoto."
@@ -1028,7 +1028,7 @@ msgstr "Disco de %s"
 
 #: shell/installa.c:333
 msgid "Non trovo un disco dove installare Resurgo. "
-msgstr "Não encontro nenhum disco onde instalar o Resurgo."
+msgstr "Não encontro nenhum disco onde instalar o Resurgo. "
 
 #: shell/installa.c:334
 msgid "La chiavetta da cui sta partendo Resurgo non è in elenco."

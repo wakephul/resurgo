@@ -156,10 +156,11 @@ fi
 # i programmi: favilla (il browser), pcmanfm per i file, swaybg per lo sfondo. con le traduzioni dei
 # programmi non nostri (gtk, glib, webkit, pcmanfm), di cui tengo solo le lingue che si possono scegliere
 # (shell/lingua.h; l'inglese e' gia' nei programmi): circa 2,3 MB, tutte le altre sarebbero 40 MB.
+# en resta: dentro ci sono resurgo.mo e favilla.mo, quelli di gtk e degli altri li' sono quasi vuoti
 # musl-locales (200 KB) da' i nomi dei giorni e dei mesi nella lingua scelta (date di pcmanfm e gtk)
 apk --root "$R" --arch "$ARCH" add --no-cache -q favilla pcmanfm swaybg musl-locales \
 	gtk+3.0-lang glib-lang webkit2gtk-4.1-lang pcmanfm-lang libfm-lang gst-plugins-good
-find "$R/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it ! -name fr ! -name es ! -name de ! -name pt -exec rm -rf {} +
+find "$R/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it ! -name en ! -name fr ! -name es ! -name de ! -name pt -exec rm -rf {} +
 # webkit suona con autoaudiosink, che sta in gst-plugins-good: di quel pacchetto restano lui, pulsesink (che porta
 # il suono a pipewire-pulse) e quelli che aprono l'audio delle pagine: mp4/m4a, webm/mkv, mp3, wav, i tag id3 e le
 # radio (icy). l'aac lo decodifica faad, che sta in bad. gli altri plugin e le loro librerie vanno via qui sotto
