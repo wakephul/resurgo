@@ -25,7 +25,8 @@ controlla() {
 	mkdir -p /var/lib/resurgo
 	if [ "$(leggi tornato)" = 1 ]; then
 		echo "$(leggi versione_prova)" >> /var/lib/resurgo/fallite
-		echo "La versione $(leggi versione_prova) non partiva: sono tornato alla versione $(cat /etc/resurgo-versione)." > /var/lib/resurgo/avviso
+		# nella lingua scelta (resurgo-testo: all'avvio niente LANG, prende quella dell'utente del desktop)
+		resurgo-testo "La versione %s non partiva: sono tornato alla versione %s." "$(leggi versione_prova)" "$(cat /etc/resurgo-versione)" > /var/lib/resurgo/avviso
 		grub-editenv "$AMBIENTE" set tornato=0
 		logger -t resurgo "avvio: tornato indietro, la versione $(leggi versione_prova) non partiva"
 	fi

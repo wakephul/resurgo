@@ -62,9 +62,11 @@ fi
 STRATO=$CASA/strato; LAVORO=$CASA/lavoro
 FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 
-errore() { echo "ERRORE $*"; exit 1; }
+# le frasi nella lingua scelta (resurgo-testo, nella shell): la frase coi %s, poi gli argomenti
+t() { resurgo-testo "$@"; }
+errore() { echo "ERRORE $(t "$@")"; exit 1; }
 # niente rete: chi aspetta la rete (rifai) riprova piu' tardi
-senza_rete() { echo "ERRORE $*"; exit 2; }
+senza_rete() { echo "ERRORE $(t "$@")"; exit 2; }
 registra() { echo "$(date '+%F %T') $*" >> "$REGISTRO"; logger -t resurgo "programmi: $*" 2>/dev/null || true; }
 
 # --- il catalogo
@@ -109,7 +111,7 @@ elenco() {
 
 # --- avanzamento, come resurgo-installa-disco
 I=0; N=1
-passo() { I=$((I + 1)); echo "PASSO $I $N $1"; percento 0; }
+passo() { I=$((I + 1)); echo "PASSO $I $N $(t "$@")"; percento 0; }
 percento() { echo "PERCENTO $(( ((I - 1) * 100 + $1) / N ))"; }
 
 # --- la radice dove lavora apk
@@ -216,7 +218,7 @@ flathub() {
 flatpak_installa() { # id...
 	command -v flatpak > /dev/null && flathub || return 1
 	for i in "$@"; do
-		passo "Scarico e installo $(nomi "$i") da Flathub"
+		passo "Scarico e installo %s da Flathub" "$(nomi "$i")"
 		a=$(app_flatpak "$i")
 		flatpak info --system "$a" > /dev/null 2>&1 && continue
 		flatpak_fai install --system -y flathub "$a" || return 1
@@ -295,21 +297,23 @@ blocca() {
 	mkdir -p "$RUN" "$CASA"
 	chmod 755 "$RUN"
 	exec 9> "$RUN/blocco"
-	flock -n 9 || { echo "ERRORE Sto già installando un altro programma: aspetta che finisca."; exit 3; }
+	flock -n 9 || { echo "ERRORE $(t "Sto già installando un altro programma: aspetta che finisca.")"; exit 3; }
 	BLOCCATO=1
 }
 
 spazio_libero() { df -Pm "$([ "$VIVO" = 1 ] && echo / || echo /var)" | awk 'NR == 2 {print $4}'; }
 
-# "KeePassXC", "KeePassXC e LibreOffice", "KeePassXC, AbiWord e Gnumeric"
-nomi() { for i in "$@"; do campo "$i" 2; done | awk '{t = t (NR > 1 ? ", " : "") $0}
-	END {if (!index(t, " e ")) sub(/, [^,]*$/, " e &", t); sub(/ e , /, " e ", t); print t}'; }
+# " e " nella lingua scelta
+e() { echo " $(t "e") "; }
+# "KeePassXC", "KeePassXC e LibreOffice", "KeePassXC, AbiWord e Gnumeric", coi nomi del catalogo tradotti
+nomi() { for i in "$@"; do t "$(campo "$i" 2)"; done | awk -v e="$(e)" '{t = t (NR > 1 ? ", " : "") $0}
+	END {if (!index(t, e)) sub(/, [^,]*$/, e "&", t); sub(e ", ", e, t); print t}'; }
 
-finale() { # messaggio
+finale() { # messaggio [argomenti]
 	if [ "$VIVO" = 1 ]; then
-		echo "FATTO $1 Resurgo non è installato su questo computer: quando lo spegni, i programmi aggiunti spariscono."
+		echo "FATTO $(t "$@") $(t "Resurgo non è installato su questo computer: quando lo spegni, i programmi aggiunti spariscono.")"
 	else
-		echo "FATTO $1"
+		echo "FATTO $(t "$@")"
 	fi
 }
 
@@ -341,7 +345,7 @@ installa() { # id...
 		if [ -n "$(app_flatpak "$i")" ]; then da_flathub="$da_flathub $i"; m=$((m * 3 + 2500)); else da_apk="$da_apk $i"; fi
 		mb=$((mb + m))
 	done
-	[ "$(spazio_libero)" -gt $((mb + mb / 2 + 100)) ] || errore "Non c'è abbastanza spazio: servono circa $((mb + mb / 2 + 100)) MB liberi."
+	[ "$(spazio_libero)" -gt $((mb + mb / 2 + 100)) ] || errore "Non c'è abbastanza spazio: servono circa %s MB liberi." "$((mb + mb / 2 + 100))"
 	N=$(echo $da_flathub | wc -w); [ -n "$da_apk" ] && N=$((N + 3))
 	t0=$(date +%s)
 	if [ -n "$da_apk" ]; then
@@ -350,7 +354,7 @@ installa() { # id...
 		prepara "$CASA/strato"
 		touch "$CASA/in-corso"
 		specchio || { smonta; rm -f "$CASA/in-corso"; senza_rete "Non riesco a raggiungere i programmi in rete. Controlla di essere collegato."; }
-		passo "Scarico e installo $(nomi "$@")"
+		passo "Scarico e installo %s" "$(nomi "$@")"
 		registra "installa $*"
 		prima=$(cksum < "$STRATO/lib/apk/db/installed" 2>/dev/null)
 		if ! apk_fai add $(pacchetti_di "$@") || ! rimetti_cancellate; then
@@ -388,7 +392,7 @@ installa() { # id...
 	echo "PERCENTO 100"
 	set -- $nuovi
 	n=$(nomi "$@")
-	case $n in *" e "*) finale "$n sono installati. Li trovi nel menu." ;; *) finale "$n è installato. Lo trovi nel menu." ;; esac
+	case $n in *"$(e)"*) finale "%s sono installati. Li trovi nel menu." "$n" ;; *) finale "%s è installato. Lo trovi nel menu." "$n" ;; esac
 }
 
 togli() { # id
@@ -402,7 +406,7 @@ togli() { # id
 	if [ -n "$a" ]; then
 		command -v flatpak > /dev/null || errore "Aspetta che i programmi in più siano di nuovo pronti, poi riprova."
 		N=1
-		passo "Tolgo $(nomi "$1")"
+		passo "Tolgo %s" "$(nomi "$1")"
 		flatpak_fai uninstall --system -y "$a" || errore "Non sono riuscito a toglierlo."
 		# e la base comune, se non la usa piu' nessuno
 		flatpak_fai uninstall --system -y --unused > /dev/null || registra "basi inutili non tolte"
@@ -410,19 +414,19 @@ togli() { # id
 		avvisa_pannello
 		registra "tolto $1, /var/lib/flatpak $(du -sm /var/lib/flatpak | cut -f1) MB"
 		echo "PERCENTO 100"
-		finale "$(nomi "$1") è stato tolto."
+		finale "%s è stato tolto." "$(nomi "$1")"
 		exit 0
 	fi
 	if [ "$1" = flatpak ]; then
 		f=$(for i in $resto; do [ -n "$(app_flatpak "$i")" ] && echo "$i"; done)
-		[ -z "$f" ] || errore "Prima togli $(nomi $f)."
+		[ -z "$f" ] || errore "Prima togli %s." "$(nomi $f)"
 	fi
 	if [ "$VIVO" = 0 ] && [ -e "$CASA/da-rifare" ]; then
 		DA_RIFARE=$resto
 		ripara; exit 0
 	fi
 	N=2
-	passo "Tolgo $(nomi "$1")"
+	passo "Tolgo %s" "$(nomi "$1")"
 	prepara "$CASA/strato"
 	touch "$CASA/in-corso"
 	SPECCHIO=$(grep -v '^#' "$SPECCHI" | head -n 1)
@@ -443,7 +447,7 @@ togli() { # id
 	registra "tolto $1"
 	echo "PERCENTO 100"
 	n=$(nomi "$1")
-	case $n in *" e "*) finale "$n sono stati tolti." ;; *) finale "$n è stato tolto." ;; esac
+	case $n in *"$(e)"*) finale "%s sono stati tolti." "$n" ;; *) finale "%s è stato tolto." "$n" ;; esac
 }
 
 # lo strato da capo, contro il sistema di adesso: in una cartella nuova, che prende il posto della vecchia
@@ -516,7 +520,7 @@ avvio() {
 
 rifai() {
 	mkdir -p "$RUN" && chmod 755 "$RUN"
-	echo "in-corso Sto rimettendo i programmi in più per la nuova versione di Resurgo." > "$AVVISO"
+	echo "in-corso $(t "Sto rimettendo i programmi in più per la nuova versione di Resurgo.")" > "$AVVISO"
 	chmod 644 "$AVVISO"
 	sleep 20
 	while :; do
@@ -526,8 +530,8 @@ rifai() {
 		sleep 30
 		[ -e "$CASA/da-rifare" ] || { r=0; break; }
 	done
-	if [ "$r" = 0 ]; then echo "fatto I programmi in più sono di nuovo pronti." > "$AVVISO"
-	else echo "errore Non sono riuscito a rimettere i programmi in più. Riprova da Impostazioni, Programmi." > "$AVVISO"; fi
+	if [ "$r" = 0 ]; then echo "fatto $(t "I programmi in più sono di nuovo pronti.")" > "$AVVISO"
+	else echo "errore $(t "Non sono riuscito a rimettere i programmi in più. Riprova da Impostazioni, Programmi.")" > "$AVVISO"; fi
 }
 
 # chi legge l'avanzamento (le impostazioni) puo' chiudersi a meta': il lavoro va finito lo stesso. senza SIGPIPE,

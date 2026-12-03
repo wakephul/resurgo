@@ -5,6 +5,7 @@
  * qui: leggerlo, e le due domande con le anteprime disegnate (benvenuto e impostazioni).
  */
 #include <gtk/gtk.h>
+#include <glib/gi18n-lib.h>
 #include <string.h>
 
 /* stile e modo scritti nel file; se manca o e' strano: windows e completo */
@@ -21,18 +22,20 @@ static G_GNUC_UNUSED void aspetto_leggi(gboolean *mac, gboolean *web) {
 static GtkWidget *scelta_mac, *scelta_web;
 static gboolean aspetto_subito;
 
-/* scrive e applica: resurgo-aspetto rifa' labwc e pannello */
-static G_GNUC_UNUSED void aspetto_applica(void) {
+/* scrive e applica: resurgo-aspetto rifa' labwc e pannello. aspetta: finisce prima di tornare (il benvenuto
+ * che poi fa ripartire il desktop nella lingua nuova) */
+static G_GNUC_UNUSED void aspetto_applica(gboolean aspetta) {
 	char *argv[] = {"resurgo-aspetto",
 		gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(scelta_mac)) ? "mac" : "windows",
 		gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(scelta_web)) ? "web" : "completo", NULL};
-	g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+	if (aspetta) g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL);
+	else g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
 }
 
 static void aspetto_cambiata(GtkToggleButton *b, gpointer d) {
 	(void)d;
 	/* arrivano due segnali, uno per il pulsante che si spegne: si applica una volta sola */
-	if (aspetto_subito && gtk_toggle_button_get_active(b)) aspetto_applica();
+	if (aspetto_subito && gtk_toggle_button_get_active(b)) aspetto_applica(FALSE);
 }
 
 static void aspetto_rettangolo(cairo_t *cr, double x, double y, double l, double a, double r, const char *colore) {
@@ -115,21 +118,21 @@ static G_GNUC_UNUSED GtkWidget *aspetto_domande(gboolean subito) {
 	GtkWidget *scatola = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	GtkWidget *riga1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
 	gtk_box_set_homogeneous(GTK_BOX(riga1), TRUE);
-	GtkWidget *win = aspetto_scelta(NULL, "Come Windows", "Barra in basso, menu a sinistra", 1);
-	scelta_mac = aspetto_scelta(win, "Come Mac", "Barra in alto, programmi in basso", 2);
+	GtkWidget *win = aspetto_scelta(NULL, _("Come Windows"), _("Barra in basso, menu a sinistra"), 1);
+	scelta_mac = aspetto_scelta(win, _("Come Mac"), _("Barra in alto, programmi in basso"), 2);
 	gtk_box_pack_start(GTK_BOX(riga1), win, TRUE, TRUE, 0);
 	gtk_box_pack_start(GTK_BOX(riga1), scelta_mac, TRUE, TRUE, 0);
 	GtkWidget *riga2 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
 	gtk_box_set_homogeneous(GTK_BOX(riga2), TRUE);
-	GtkWidget *completo = aspetto_scelta(NULL, "Il computer completo", "Programmi, file e browser", 0);
-	scelta_web = aspetto_scelta(completo, "Solo internet", "I siti come app, i documenti sul computer", 0);
+	GtkWidget *completo = aspetto_scelta(NULL, _("Il computer completo"), _("Programmi, file e browser"), 0);
+	scelta_web = aspetto_scelta(completo, _("Solo internet"), _("I siti come app, i documenti sul computer"), 0);
 	gtk_box_pack_start(GTK_BOX(riga2), completo, TRUE, TRUE, 0);
 	gtk_box_pack_start(GTK_BOX(riga2), scelta_web, TRUE, TRUE, 0);
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(mac ? scelta_mac : win), TRUE);
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(web ? scelta_web : completo), TRUE);
-	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Come vuoi il desktop?"), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda(_("Come vuoi il desktop?")), FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(scatola), riga1, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda("Cosa ti serve?"), FALSE, FALSE, 8);
+	gtk_box_pack_start(GTK_BOX(scatola), aspetto_domanda(_("Cosa ti serve?")), FALSE, FALSE, 8);
 	gtk_box_pack_start(GTK_BOX(scatola), riga2, FALSE, FALSE, 0);
 	aspetto_subito = subito;
 	return scatola;

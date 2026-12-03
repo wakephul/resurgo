@@ -24,9 +24,11 @@ STATO=/run/resurgo-aggiornamenti
 ARCH=$(cat /etc/apk/arch)
 ATTUALE=$(cat /etc/resurgo-versione)
 
-stato() { echo "$*" > "$STATO"; chmod 644 "$STATO"; }
+# le frasi nella lingua scelta (resurgo-testo, nella shell): la frase coi %s, poi gli argomenti
+t() { resurgo-testo "$@"; }
+stato() { t "$@" > "$STATO"; chmod 644 "$STATO"; }
 registra() { logger -t resurgo "aggiornamenti: $*" 2>/dev/null || true; }
-fermo() { stato "$2"; registra "$2"; exit "$1"; }
+fermo() { c=$1; shift; stato "$@"; registra "$(cat "$STATO")"; exit "$c"; }
 # ponytail: wget gira come root. lo protegge la firma (niente di scaricato si usa prima del controllo),
 # ma un wget con un utente suo sarebbe meglio
 scarica() { wget -q -T 30 "$@"; }
@@ -37,11 +39,11 @@ cerca() {
 	# un aggiornamento gia' pronto, o in prova: il sistema libero tiene la versione a cui tornare, non si tocca
 	if [ -f "$AMBIENTE" ] && [ "$(grub-editenv "$AMBIENTE" list | sed -n 's/^prova=//p')" = 1 ]; then
 		v=$(grub-editenv "$AMBIENTE" list | sed -n 's/^versione_prova=//p')
-		if [ "$v" = "$ATTUALE" ]; then fermo 0 "La versione $v è in prova: la confermo appena parte il desktop."; fi
-		fermo 0 "La versione $v è pronta: parte al prossimo riavvio."
+		if [ "$v" = "$ATTUALE" ]; then fermo 0 "La versione %s è in prova: la confermo appena parte il desktop." "$v"; fi
+		fermo 0 "La versione %s è pronta: parte al prossimo riavvio." "$v"
 	fi
 	BASE=$(sed -n 's/^base=//p' "$CONFIG" 2>/dev/null)
-	[ -n "$BASE" ] || fermo 1 "Manca l'indirizzo degli aggiornamenti ($CONFIG)."
+	[ -n "$BASE" ] || fermo 1 "Manca l'indirizzo degli aggiornamenti (%s)." "$CONFIG"
 	# ponytail: qualunque rete, anche il telefono usato da modem; le reti a consumo non si riconoscono ancora
 	ip route 2>/dev/null | grep -q '^default' || fermo 1 "Non c'è la rete: riprovo più tardi."
 
@@ -70,7 +72,7 @@ cerca() {
 		touch "$ULTIMO"
 		fermo 0 "Hai già la versione più nuova."
 	fi
-	if grep -qx "$V" "$FALLITE" 2>/dev/null; then touch "$ULTIMO"; fermo 0 "La versione $V non partiva già una volta: la salto."; fi
+	if grep -qx "$V" "$FALLITE" 2>/dev/null; then touch "$ULTIMO"; fermo 0 "La versione %s non partiva già una volta: la salto." "$V"; fi
 
 	# una cartella per versione: le altre (vecchie, o con un manifesto diverso) vanno via
 	C=$SCARICATI/$V
@@ -85,35 +87,35 @@ cerca() {
 		GIA=$(( $(stat -c %s "$C/sistema.img.zst.parziale" 2>/dev/null || echo 0) / 1048576 ))
 		LIBERI=$(( $(df -Pk "$SCARICATI" | awk 'NR == 2 {print $4}') / 1024 ))
 		[ $((SERVE - GIA)) -le "$LIBERI" ] \
-			|| fermo 1 "Per la versione $V servono $((SERVE - GIA)) MB liberi, ce ne sono $LIBERI. Libera spazio e riprova."
+			|| fermo 1 "Per la versione %s servono %s MB liberi, ce ne sono %s. Libera spazio e riprova." "$V" "$((SERVE - GIA))" "$LIBERI"
 		TOT=${COMPRESSO:+ di $((COMPRESSO / 1048576))}
 		# -c riprende da dove si era fermato (rete caduta, computer spento)
 		scarica -c -O "$C/sistema.img.zst.parziale" "$BASE/aggiornamento-$ARCH-$V/sistema.img.zst" &
 		W=$!
 		while kill -0 "$W" 2>/dev/null; do
-			stato "Scarico la versione $V: $(( $(stat -c %s "$C/sistema.img.zst.parziale" 2>/dev/null || echo 0) / 1048576 ))$TOT MB."
+			stato "Scarico la versione %s: %s%s MB." "$V" "$(( $(stat -c %s "$C/sistema.img.zst.parziale" 2>/dev/null || echo 0) / 1048576 ))" "$TOT"
 			sleep 2
 		done
 		# finito ma non rinominato (computer spento proprio li'): il server risponde che non c'e' piu' niente da dare
 		wait "$W" || [ "$(stat -c %s "$C/sistema.img.zst.parziale")" = "${COMPRESSO:-?}" ] \
-			|| fermo 1 "Lo scaricamento della versione $V si è interrotto: riprendo tra un'ora da dove era arrivato."
-		stato "Controllo la versione $V scaricata."
+			|| fermo 1 "Lo scaricamento della versione %s si è interrotto: riprendo tra un'ora da dove era arrivato." "$V"
+		stato "Controllo la versione %s scaricata." "$V"
 		if [ "$(zstd -dc "$C/sistema.img.zst.parziale" 2>/dev/null | sha256sum | cut -d' ' -f1)" != "$IMPRONTA" ]; then
 			rm -f "$C/sistema.img.zst.parziale"
-			fermo 1 "La versione $V è arrivata rovinata: la scarico di nuovo tra un'ora."
+			fermo 1 "La versione %s è arrivata rovinata: la scarico di nuovo tra un'ora." "$V"
 		fi
 		mv "$C/sistema.img.zst.parziale" "$C/sistema.img.zst"
 	fi
 	# se l'installazione non riesce si riprova domani, non ogni ora: ogni prova riscrive tutto il sistema libero
 	touch "$ULTIMO"
 
-	stato "Installo la versione $V nel sistema che non è in uso."
+	stato "Installo la versione %s nel sistema che non è in uso." "$V"
 	if USCITA=$(resurgo-aggiorna "$C" 2>&1); then
 		rm -rf "$C"
-		fermo 0 "La versione $V è pronta: parte al prossimo riavvio."
+		fermo 0 "La versione %s è pronta: parte al prossimo riavvio." "$V"
 	fi
 	# il file resta: al controllo di domani (o col pulsante) si riprova senza riscaricarlo
-	fermo 1 "Non sono riuscito a installare la versione $V: $(echo "$USCITA" | tail -n 1 | sed 's/^resurgo-aggiorna: //; s/^ERRORE: //')"
+	fermo 1 "Non sono riuscito a installare la versione %s: %s" "$V" "$(echo "$USCITA" | tail -n 1 | sed 's/^resurgo-aggiorna: //; s/^ERRORE: //')"
 }
 
 [ "$(id -u)" = 0 ] || { echo "serve l'amministratore" >&2; exit 1; }

@@ -20,7 +20,9 @@ AGGIUNTA=$CASA/aggiunta
 RUN=/run/resurgo-stampanti
 REGISTRO=/var/log/resurgo-stampanti.log
 
-errore() { echo "ERRORE $*"; exit 1; }
+# le frasi nella lingua scelta (resurgo-testo, nella shell): la frase coi %s, poi gli argomenti
+t() { resurgo-testo "$@"; }
+errore() { echo "ERRORE $(t "$@")"; exit 1; }
 
 accendi() {
 	[ "$(id -u)" = 0 ] || errore "Serve l'amministratore."
@@ -119,7 +121,7 @@ aggiungi() {
 	# la prima stampante diventa quella di sempre
 	LC_ALL=C lpstat -d 2>/dev/null | grep -q '^system default destination: ' || lpadmin -d "$coda" >> "$REGISTRO" 2>&1
 	touch "$AGGIUNTA"
-	echo "FATTO $nome è pronta."
+	echo "FATTO $(t "%s è pronta." "$nome")"
 }
 
 spegni() {

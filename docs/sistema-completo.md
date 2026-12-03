@@ -43,7 +43,7 @@ Dopo la potatura la costruzione controlla che ogni libreria chiesta da un progra
 
 - **File**: pcmanfm, 2 MB. Nel menu si chiama "File", e i suoi doppioni (preferenze, la voce col suo nome) sono nascosti. Sta anche nel menu del tasto destro sul desktop.
 - **Sfondo**: un colore pieno, `#5A6B70`, con swaybg. Niente immagine da caricare.
-- **Italiano**: i programmi nostri erano già in italiano, quelli degli altri (GTK, pcmanfm, i menu di WebKit) no. Ora c'è `LANG=it_IT.UTF-8` e ci sono le loro traduzioni. Tengo solo l'italiano: tutte le lingue sono 40 MB, l'italiano mezzo MB.
+- **Italiano**: i programmi nostri erano già in italiano, quelli degli altri (GTK, pcmanfm, i menu di WebKit) no. Ora c'è `LANG=it_IT.UTF-8` e ci sono le loro traduzioni. Tengo solo l'italiano: tutte le lingue sono 40 MB, l'italiano mezzo MB. (Ora anche le altre lingue che si possono scegliere: vedi [Le lingue](#le-lingue).)
 
 ## I dati prendono tutto il disco
 
@@ -254,12 +254,41 @@ Nell'immagine: `resurgo-sospendi` (4 KB), `resurgo-luce` (1 KB), due script di a
 
 Non provato: niente su un portatile vero, quindi né un coperchio vero, né il tasto di accensione che arriva a labwc come `XF86PowerOff` (e che acpid lo veda insieme a labwc), né il risveglio da S3 di wi-fi, audio e schermo. La pagina Batteria e coperchio non l'ho vista a schermo (nel container non c'è batteria, quindi non compare). acpid di BusyBox apre i `/dev/input/event*` solo quando parte e si ferma al primo numero che manca: una tastiera USB attaccata dopo non la guarda, ma coperchio e tasto di accensione ci sono già all'avvio. Su qualche portatile il kernel cambia la luce da solo col tasto (acpi_video), e allora `resurgo-luce` la sposta di due passi. La rete via cavo non si rifà al risveglio. Il pannello sospende anche mentre si guarda un video muto o si legge, se nessuno tocca niente per i minuti scelti e il programma non chiede di restare sveglio.
 
+## Le lingue
+
+Resurgo parla italiano, inglese, francese, spagnolo, tedesco e portoghese (del Portogallo). Il codice resta in italiano: le altre lingue sono traduzioni.
+
+**Dove si sceglie.** Nel benvenuto, per prima cosa, una tendina con i nomi delle lingue scritti nella loro lingua (Italiano, English, Français, Español, Deutsch, Português): la finestra si rifà subito nella lingua scelta, e con Inizia il desktop riparte (labwc esce, tty1 rientra da solo) e arriva tutto in quella lingua; una riga lo dice prima. Nelle Impostazioni, pagina Aspetto, in cima, la stessa tendina: vale dal prossimo avvio, e la frase che lo dice è nella lingua scelta. Nell'installatore la tendina sta in basso a sinistra finché non si comincia a scrivere sul disco: la finestra riparte subito in quella lingua.
+
+**Come funziona.** La scelta è una riga in `~/.config/resurgo/lingua` (`it`, `en`, `fr`, `es`, `de`, `pt`). Senza scelta vale `/etc/resurgo/lingua`, che `costruisci.sh` scrive da `LINGUA=` (di partenza `it`): così si può fare una chiavetta già in un'altra lingua. `/etc/profile.d/resurgo.sh` la legge all'accesso e mette `LANG` (`en_US.UTF-8`, `fr_FR.UTF-8`, ...) e la tastiera di labwc (`XKB_DEFAULT_LAYOUT`: it, us, fr, es, de, pt); prima stavano fissi in `labwc/environment`, che vinceva. Dal vivo la casa sta in memoria, e l'installatore la copia sul disco con tutto `/var`: la lingua scelta sulla chiavetta resta sul sistema installato.
+
+- **Le finestre** (pannello, impostazioni, benvenuto, installatore, `resurgo-apri`, Favilla): gettext con `glib/gi18n-lib.h`, dominio `resurgo` (`shell/po`) e `favilla` (`favilla/po`). Niente `textdomain()`: senza un `.mo` italiano GLib smetterebbe di tradurre anche le parole di GTK. I `.po` diventano `.mo` con `msgfmt` quando si compila il pacchetto (gettext solo in makedepends).
+- **Gli script del sistema** (`resurgo-programmi`, `resurgo-installa-disco`, `resurgo-scarica-aggiornamento`, `resurgo-stampanti`, `resurgo-condividi`, l'avviso di `resurgo-avvio`): BusyBox non ha gettext e il pacchetto gettext pesa 15 MB, quindi c'è `resurgo-testo` (66 KB, in `shell/testo.c`): prende la frase italiana con i `%s` e gli argomenti, e la scrive nella lingua scelta. Le regole di doas lasciano passare `LANG` (`setenv { LANG }`), così lo script risponde nella lingua della finestra; i servizi che partono senza `LANG` (all'avvio, come root) prendono la lingua dell'utente del desktop (uid 1000).
+- **Il catalogo dei programmi**: nomi e descrizioni restano in `programmi-catalogo` in italiano e sono frasi del dominio `resurgo`: le Impostazioni e `resurgo-apri` li traducono quando li mostrano, gli script quando dicono "KeePassXC e LibreOffice sono installati".
+- **I `.desktop`** di `shell/applicazioni`: `msgfmt --desktop` ci mette `Name[en]=` e `Comment[en]=` dai `.po` quando si compila. Le app web di Favilla hanno i nomi tradotti scritti nell'APKBUILD.
+- **Il menu del tasto destro sul desktop** (labwc): `resurgo.sh` rifà `~/.config/labwc/menu.xml` a ogni accesso con le parole tradotte, solo se è suo (riga `resurgo-lingua`).
+- **Favilla**: chiede ai siti la lingua scelta e poi l'inglese (`Accept-Language`, `webkit_web_context_set_preferred_languages`); a DuckDuckGo passa `kl=` (it-it, us-en, fr-fr...) e a SearXNG `language=`; Mwmbl non ha la lingua. La nuova scheda (`nuova.html`) resta in italiano nel file: Favilla mette le frasi tradotte quando la serve. Il controllo dell'ortografia in Favilla non c'è, quindi niente da cambiare.
+- **Le traduzioni di GTK, GLib, WebKit, pcmanfm**: prima tenevo solo l'italiano, ora anche francese, spagnolo, tedesco e portoghese (l'inglese è già nei programmi). E `musl-locales`, per i nomi dei giorni e dei mesi nelle date di GTK e pcmanfm.
+- **Rifare le traduzioni**: `build/lingue.sh` (in un container Alpine) rifà `resurgo.pot` e `favilla.pot` dal codice, dagli script, dal catalogo e dai `.desktop`, li fonde nei `.po` e dice quante frasi mancano.
+
+Le traduzioni le ho scritte io, frase per frase, con le parole che usano i sistemi in quella lingua (Settings, Paramètres, Configuración, Einstellungen, Definições). Nell'immagine: circa 2,3 MB di traduzioni di GTK e degli altri (0,9 MB compressi in erofs), 0,26 MB di `musl-locales`, 0,37 MB di `.mo` nostri (0,09 compressi), 66 KB di `resurgo-testo`: in tutto circa 3 MB, 1,3 MB compressi. Il pacchetto `resurgo-shell` passa da 267 a 379 KB, `favilla` cresce di 10 KB. Memoria: niente che resti acceso; un `.mo` si legge solo nella lingua in uso.
+
+### Come l'ho provato
+
+- `resurgo-shell` (r35) e `favilla` (r19) si compilano per aarch64 senza avvisi nuovi; i `.mo` delle cinque lingue sono dentro i due pacchetti (`usr/share/locale/*/LC_MESSAGES/resurgo.mo` e `favilla.mo`), e i `.desktop` hanno `Name[en]=` e gli altri.
+- `msgfmt -c` su tutti i `.po`: 505 frasi del dominio `resurgo` e 59 di `favilla` tradotte in ogni lingua, con gli stessi `%s` e `%d` dell'italiano.
+- In un container Alpine 3.24 aarch64 coi file dei pacchetti: `resurgo-testo Impostazioni` con `LANG=en_US.UTF-8` scrive "Settings", e così nelle altre lingue; una frase con due `%s` li mette al posto giusto; senza `LANG` prende la lingua da `~/.config/resurgo/lingua` dell'uid 1000, se no da `/etc/resurgo/lingua`.
+- Un programmino con la stessa via delle finestre (setlocale, bindtextdomain, `_()` di gi18n-lib) e i `.mo` installati: in inglese "Settings" e "This computer is suited to light programs.", "New tab" da Favilla, in tedesco "Einstellungen"; e GTK resta tradotto anche in italiano ("A_nnulla"), cosa che con `textdomain()` si perdeva.
+- `nomi()`, `finale` e `gb()` di `resurgo-programmi` e `resurgo-installa-disco` con `resurgo-testo`: "KeePassXC and LibreOffice are installed.", "KeePassXC und LibreOffice", "4.2 GB" in inglese e "4,2 GB" nelle altre.
+
+Non provato: niente a schermo, né in labwc né nella macchina virtuale. Non ho visto la tendina del benvenuto, delle impostazioni e dell'installatore, il desktop che riparte con Inizia, la tastiera che cambia, il menu del tasto destro rifatto, le frasi lunghe tedesche e francesi nei pulsanti e nelle pagine a 1024x600, e Favilla che manda `Accept-Language`. Restano in italiano: le cartelle della casa (Documenti, Immagini, Scaricati... e "Da Windows", che le traduzioni chiamano col loro nome), le righe di mantice nella pagina Questo computer, la frase di GRUB quando un altro PC parte dalla rete, gli errori di `resurgo-aggiorna` dentro l'avviso di un aggiornamento fallito, i siti delle app web (ilmeteo.it, liberliber.it, it.wiktionary.org). Il portoghese è quello del Portogallo, non c'è il brasiliano. La tastiera segue la lingua, non si sceglie a parte (svizzera, belga, inglese UK).
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
 - ~~Gli aggiornamenti da internet~~: fatto il 03/12/2026, vedi sopra. Manca la prova dentro Resurgo con un rilascio vero su GitHub, e non si riconoscono le reti a consumo.
 - Un controllo della partizione AVVIO (FAT) all'avvio, per il caso raro della corrente che manca durante un aggiornamento.
-- Le altre lingue, quando si potrà scegliere.
+- ~~Le altre lingue~~: fatto il 03/12/2026, vedi sopra. Manca la prova a schermo (benvenuto, impostazioni, installatore, desktop che riparte, tastiera); restano in italiano le cartelle della casa, le righe di mantice e i siti delle app web; la tastiera non si sceglie a parte dalla lingua.
 - ~~La sospensione sui portatili~~: fatto il 03/12/2026, vedi sopra. Manca la prova con `PROVA=sospensione` e su un portatile vero (coperchio, tasto di accensione, risveglio di wi-fi, audio e schermo); niente blocco dello schermo al risveglio.
 - ~~I video senza WebKit~~: fatto il 03/12/2026, Favilla li apre in mpv (programma Video dai siti), vedi [modalita-web.md](modalita-web.md). La scheda video decodifica solo sui PC Intel (driver i965 nel programma, sugli x86); su Radeon, NVIDIA e aarch64 decodifica il processore finché il nostro mesa non ha `gallium-va`. Manca la prova dentro Resurgo e su un PC vero.
 - ~~L'ora giusta sui PC con la pila dell'orologio scarica~~: fatto il 03/12/2026, vedi sopra. Manca la prova vera con `PROVA=ora`, e con Windows sullo stesso disco l'orologio del computer resta in UTC.

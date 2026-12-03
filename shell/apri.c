@@ -12,6 +12,7 @@
 #include <gtk/gtk.h>
 #include <gio/gdesktopappinfo.h>
 #include <string.h>
+#include "lingua.h"
 
 /* il programma per questo tipo che non sia resurgo-apri: prima il predefinito (mimeapps.list), poi gli altri */
 static GAppInfo *programma_per(const char *tipo) {
@@ -61,7 +62,7 @@ static gboolean dal_catalogo(const char *id, char **nome, char **mb) {
 	for (int k = 0; righe[k] && !trovato; k++) {
 		char **c = g_strsplit(righe[k], "\t", -1);
 		if (g_strv_length(c) == 8 && !strcmp(c[0], "PROGRAMMA") && !strcmp(c[1], id)) {
-			*nome = g_strdup(c[2]);
+			*nome = g_strdup(_(c[2]));
 			*mb = g_strdup(c[4]);
 			trovato = TRUE;
 		}
@@ -81,6 +82,7 @@ static void apri_cartella(GFile *f) {
 }
 
 int main(int argc, char **argv) {
+	lingua_inizia();
 	gtk_init(&argc, &argv);
 	if (argc < 2) return 2;
 	GFile *f = g_file_new_for_commandline_arg(argv[1]);
@@ -119,18 +121,18 @@ int main(int argc, char **argv) {
 	char *nome = NULL, *mb = NULL, *file = g_file_get_basename(f);
 	gboolean noto = id && dal_catalogo(id, &nome, &mb);
 	GtkWidget *d = gtk_message_dialog_new(NULL, 0, GTK_MESSAGE_OTHER, GTK_BUTTONS_NONE,
-		"Per aprire %s ci vuole un programma che qui non c'è.", file);
-	gtk_window_set_title(GTK_WINDOW(d), "Apri");
+		_("Per aprire %s ci vuole un programma che qui non c'è."), file);
+	gtk_window_set_title(GTK_WINDOW(d), _("Apri"));
 	if (noto) {
 		gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-			"Puoi installare %s da Programmi, circa %s MB. Il file resta su questo computer.", nome, mb);
-		gtk_dialog_add_buttons(GTK_DIALOG(d), "Annulla", GTK_RESPONSE_CANCEL, "Installa", GTK_RESPONSE_OK, NULL);
+			_("Puoi installare %s da Programmi, circa %s MB. Il file resta su questo computer."), nome, mb);
+		gtk_dialog_add_buttons(GTK_DIALOG(d), _("Annulla"), GTK_RESPONSE_CANCEL, _("Installa"), GTK_RESPONSE_OK, NULL);
 		gtk_style_context_add_class(gtk_widget_get_style_context(
 			gtk_dialog_get_widget_for_response(GTK_DIALOG(d), GTK_RESPONSE_OK)), "suggested-action");
 		gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_OK);
 	} else {
-		gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "Il file resta dov'è, nella cartella.");
-		gtk_dialog_add_buttons(GTK_DIALOG(d), "Mostra nella cartella", GTK_RESPONSE_APPLY, "Chiudi", GTK_RESPONSE_CANCEL, NULL);
+		gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), _("Il file resta dov'è, nella cartella."));
+		gtk_dialog_add_buttons(GTK_DIALOG(d), _("Mostra nella cartella"), GTK_RESPONSE_APPLY, _("Chiudi"), GTK_RESPONSE_CANCEL, NULL);
 	}
 	int r = gtk_dialog_run(GTK_DIALOG(d));
 	gtk_widget_destroy(d);
