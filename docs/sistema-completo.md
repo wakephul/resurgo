@@ -93,7 +93,7 @@ Il problema dell'uovo e della gallina: con l'ora sbagliata il DNS cifrato non ri
 
 L'ora resta anche senza rete: lo script tocca un file, `/var/lib/resurgo/ora`, ogni 11 minuti e allo spegnimento. All'avvio, se l'orologio è più indietro della data di quel file, si riparte da quella. Un PC senza rete resta indietro solo del tempo in cui è stato spento. Quando l'ora arriva da internet la scrive anche nell'orologio del computer (`hwclock -w -u`).
 
-In Impostazioni, Questo computer, la riga Ora dice se l'ora è stata presa da internet (`/run/resurgo-ora`).
+In Impostazioni, Questo computer, la riga Ora dice se l'ora è stata presa da internet (`/run/resurgo-ora`). Se dopo averla presa `ntpd` resta senza server (il portatile si stacca dal Wi-Fi) lo stato diventa `persa` e la riga dice "presa da internet, ora il computer non è collegato" invece di "non ancora presa". Provato lanciando lo script in un contenitore alpine:3.24 arm64 con la sequenza di eventi di `ntpd` (unsync, periodic con strato 16 e con strato buono); non provato con un vero `ntpd` che perde la rete.
 
 Provato in un container Alpine aarch64: `ntpd` raggiunge i server per indirizzo e per nome, e uno che non si risolve non ferma gli altri; lo script con ogni evento di `ntpd` (stato giusto, file salvato, segnale a `resurgo-dns`), e il ritorno all'ora salvata (in un container non si può cambiare l'ora, quindi solo fino a `date -s`). `build/prova/ora.start` (`PROVA=ora`) porta l'orologio al 2015, prima con l'ora salvata e poi senza, e dice sulla seriale se l'ora torna giusta e se i nomi si risolvono.
 

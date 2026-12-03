@@ -130,6 +130,7 @@ static GtkWidget *computer(void) {
 	/* l'ora la prende da internet resurgo-ora (ntpd): su un pc con la pila scarica finche' non la prende e' indietro */
 	char *ora = leggi("/run/resurgo-ora");
 	riga(g, "Ora", !ora ? NULL : !strcmp(ora, "presa") ? "giusta, presa da internet"
+		: !strcmp(ora, "persa") ? "presa da internet, ora il computer non è collegato"
 		: "non ancora presa da internet: finché il computer non si collega, data e ora possono essere indietro");
 	g_free(ora);
 	/* la fascia la scrive mantice all'avvio; la usera' anche la pagina dei programmi */
