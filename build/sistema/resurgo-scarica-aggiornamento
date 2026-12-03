@@ -1,0 +1,136 @@
+#!/bin/sh
+# gli aggiornamenti da internet: cerca la versione nuova, la scarica in /var e la passa a resurgo-aggiorna, che
+# la mette nel sistema non in uso. parte al prossimo riavvio, in prova come sempre.
+#   resurgo-scarica-aggiornamento cerca         una volta, adesso (il pulsante delle impostazioni, via doas)
+#   resurgo-scarica-aggiornamento ogni-giorno   (dal servizio) cerca una volta al giorno, quando c'e' la rete
+#
+# da dove: la base in /etc/resurgo/aggiornamenti. sotto la base
+#   aggiornamenti/manifesto-<arch> e .firma                  l'ultima versione per l'architettura, firmata
+#   aggiornamento-<arch>-<versione>/sistema.img.zst          il sistema (vedi build/prepara-rilascio.sh)
+# l'indice e' il manifesto stesso, con la sua firma: si controlla con la chiave del sistema prima di leggerne
+# una riga. poi arch, versione piu' nuova, versioni che non partivano, spazio libero; il file scaricato si
+# ricontrolla con lo sha256 del manifesto prima di passarlo. resurgo-aggiorna rifa' tutti i suoi controlli.
+# cosa sta succedendo, in una frase per le impostazioni: /run/resurgo-aggiornamenti
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+CHIAVE=/usr/share/resurgo/chiave-aggiornamenti.pub
+CONFIG=/etc/resurgo/aggiornamenti
+AMBIENTE=/avvio/grub/grubenv
+FALLITE=/var/lib/resurgo/fallite
+SCARICATI=/var/lib/resurgo/scaricati
+ULTIMO=/var/lib/resurgo/ultimo-controllo
+STATO=/run/resurgo-aggiornamenti
+ARCH=$(cat /etc/apk/arch)
+ATTUALE=$(cat /etc/resurgo-versione)
+
+stato() { echo "$*" > "$STATO"; chmod 644 "$STATO"; }
+registra() { logger -t resurgo "aggiornamenti: $*" 2>/dev/null || true; }
+fermo() { stato "$2"; registra "$2"; exit "$1"; }
+# ponytail: wget gira come root. lo protegge la firma (niente di scaricato si usa prima del controllo),
+# ma un wget con un utente suo sarebbe meglio
+scarica() { wget -q -T 30 "$@"; }
+
+cerca() {
+	grep -q resurgo.slot= /proc/cmdline \
+		|| fermo 1 "Resurgo non è installato su questo computer: gli aggiornamenti arrivano solo su quello installato."
+	# un aggiornamento gia' pronto, o in prova: il sistema libero tiene la versione a cui tornare, non si tocca
+	if [ -f "$AMBIENTE" ] && [ "$(grub-editenv "$AMBIENTE" list | sed -n 's/^prova=//p')" = 1 ]; then
+		v=$(grub-editenv "$AMBIENTE" list | sed -n 's/^versione_prova=//p')
+		if [ "$v" = "$ATTUALE" ]; then fermo 0 "La versione $v è in prova: la confermo appena parte il desktop."; fi
+		fermo 0 "La versione $v è pronta: parte al prossimo riavvio."
+	fi
+	BASE=$(sed -n 's/^base=//p' "$CONFIG" 2>/dev/null)
+	[ -n "$BASE" ] || fermo 1 "Manca l'indirizzo degli aggiornamenti ($CONFIG)."
+	# ponytail: qualunque rete, anche il telefono usato da modem; le reti a consumo non si riconoscono ancora
+	ip route 2>/dev/null | grep -q '^default' || fermo 1 "Non c'è la rete: riprovo più tardi."
+
+	stato "Cerco."
+	mkdir -p "$SCARICATI"
+	T=$(mktemp -d) || exit 1
+	trap 'rm -rf "$T"' EXIT
+	if ! scarica -O "$T/manifesto" "$BASE/aggiornamenti/manifesto-$ARCH" \
+		|| ! scarica -O "$T/manifesto.firma" "$BASE/aggiornamenti/manifesto-$ARCH.firma"; then
+		fermo 1 "Non riesco a raggiungere il server degli aggiornamenti: riprovo più tardi."
+	fi
+	# prima la firma: fino a qui il manifesto e' solo un file arrivato da internet. ponytail: un indice vecchio
+	# ma firmato passa la firma; non fa danni (la versione deve essere piu' nuova) ma puo' nascondere quella nuova
+	openssl dgst -sha256 -verify "$CHIAVE" -signature "$T/manifesto.firma" "$T/manifesto" >/dev/null 2>&1 \
+		|| fermo 1 "L'elenco degli aggiornamenti non ha una firma valida: l'ho scartato."
+	touch "$ULTIMO"
+	valore() { sed -n "s/^$1=//p" "$T/manifesto"; }
+	V=$(valore versione); BYTE=$(valore byte); IMPRONTA=$(valore sha256); COMPRESSO=$(valore compresso)
+	for n in "$V" "$BYTE" "${COMPRESSO:-0}"; do
+		case $n in ""|*[!0-9]*) fermo 1 "L'elenco degli aggiornamenti non si legge." ;; esac
+	done
+	[ "$(valore arch)" = "$ARCH" ] || fermo 1 "L'elenco degli aggiornamenti è per un altro tipo di computer."
+	if [ "$V" -le "$ATTUALE" ]; then
+		rm -rf "$SCARICATI"/*
+		fermo 0 "Hai già la versione più nuova."
+	fi
+	if grep -qx "$V" "$FALLITE" 2>/dev/null; then fermo 0 "La versione $V non partiva già una volta: la salto."; fi
+
+	# una cartella per versione: le altre (vecchie, o con un manifesto diverso) vanno via
+	C=$SCARICATI/$V
+	cmp -s "$T/manifesto" "$C/manifesto" 2>/dev/null || rm -rf "$C"
+	for d in "$SCARICATI"/*; do [ "$d" = "$C" ] || rm -rf "$d"; done
+	mkdir -p "$C"
+	cp "$T/manifesto" "$T/manifesto.firma" "$C/"
+	if [ ! -f "$C/sistema.img.zst" ]; then
+		# lo spazio: il file compresso (senza "compresso" nel manifesto, quello intero, che e' di piu'),
+		# meno quello gia' scaricato, piu' 100 MB per chi usa il computer
+		SERVE=$(( ${COMPRESSO:-$BYTE} / 1048576 + 100 ))
+		GIA=$(( $(stat -c %s "$C/sistema.img.zst.parziale" 2>/dev/null || echo 0) / 1048576 ))
+		LIBERI=$(( $(df -Pk "$SCARICATI" | awk 'NR == 2 {print $4}') / 1024 ))
+		[ $((SERVE - GIA)) -le "$LIBERI" ] \
+			|| fermo 1 "Per la versione $V servono $((SERVE - GIA)) MB liberi, ce ne sono $LIBERI. Libera spazio e riprova."
+		TOT=${COMPRESSO:+ di $((COMPRESSO / 1048576))}
+		# -c riprende da dove si era fermato (rete caduta, computer spento)
+		scarica -c -O "$C/sistema.img.zst.parziale" "$BASE/aggiornamento-$ARCH-$V/sistema.img.zst" &
+		W=$!
+		while kill -0 "$W" 2>/dev/null; do
+			stato "Scarico la versione $V: $(( $(stat -c %s "$C/sistema.img.zst.parziale" 2>/dev/null || echo 0) / 1048576 ))$TOT MB."
+			sleep 2
+		done
+		# finito ma non rinominato (computer spento proprio li'): il server risponde che non c'e' piu' niente da dare
+		wait "$W" || [ "$(stat -c %s "$C/sistema.img.zst.parziale")" = "${COMPRESSO:-?}" ] \
+			|| fermo 1 "Lo scaricamento della versione $V si è interrotto: riprendo più tardi da dove era arrivato."
+		stato "Controllo la versione $V scaricata."
+		if [ "$(zstd -dc "$C/sistema.img.zst.parziale" 2>/dev/null | sha256sum | cut -d' ' -f1)" != "$IMPRONTA" ]; then
+			rm -f "$C/sistema.img.zst.parziale"
+			fermo 1 "La versione $V è arrivata rovinata: la scarico di nuovo al prossimo controllo."
+		fi
+		mv "$C/sistema.img.zst.parziale" "$C/sistema.img.zst"
+	fi
+
+	stato "Installo la versione $V nel sistema che non è in uso."
+	if USCITA=$(resurgo-aggiorna "$C" 2>&1); then
+		rm -rf "$C"
+		fermo 0 "La versione $V è pronta: parte al prossimo riavvio."
+	fi
+	# il file resta: al prossimo controllo si riprova senza riscaricarlo
+	fermo 1 "Non sono riuscito a installare la versione $V: $(echo "$USCITA" | tail -n 1 | sed 's/^resurgo-aggiorna: //; s/^ERRORE: //')"
+}
+
+[ "$(id -u)" = 0 ] || { echo "serve l'amministratore" >&2; exit 1; }
+# piano: chi usa il computer non deve accorgersene (vale anche per wget e zstd, che partono da qui)
+renice -n 19 -p $$ >/dev/null 2>&1
+ionice -c 3 -p $$ >/dev/null 2>&1
+case ${1:-} in
+cerca)
+	# uno alla volta: il pulsante mentre il servizio sta gia' scaricando non fa niente
+	exec 9>/run/resurgo-aggiornamenti.blocco
+	flock -n 9 || exit 0
+	cerca ;;
+ogni-giorno)
+	sleep 300
+	while :; do
+		# una volta al giorno, contando da quando l'elenco e' arrivato: un computer acceso un'ora al giorno lo fa
+		# lo stesso. senza rete o col server che non risponde si riprova l'ora dopo. un controllo "nel futuro"
+		# (l'ora era sbagliata) non conta
+		ora=$(date +%s); ultimo=$(stat -c %Y "$ULTIMO" 2>/dev/null || echo 0)
+		if [ $((ora - ultimo)) -ge 86400 ] || [ "$ultimo" -gt "$ora" ]; then "$0" cerca; fi
+		sleep 3600
+	done ;;
+*) echo "uso: resurgo-scarica-aggiornamento cerca|ogni-giorno" >&2; exit 1 ;;
+esac

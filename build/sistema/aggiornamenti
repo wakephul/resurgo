@@ -1,0 +1,6 @@
+# da dove arrivano gli aggiornamenti (resurgo-scarica-aggiornamento). sotto la base:
+#   aggiornamenti/manifesto-<arch> e manifesto-<arch>.firma     l'ultima versione, firmata
+#   aggiornamento-<arch>-<versione>/sistema.img.zst              il sistema
+# sono i rilasci del progetto su github (build/prepara-rilascio.sh). le firme si controllano con la chiave
+# del sistema, da qualunque base arrivino
+base=https://github.com/wakephul/resurgo/releases/download

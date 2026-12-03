@@ -13,6 +13,7 @@
 # esce con:
 #   /out/resurgo-<arch>[-prova][-nome].img          disco completo
 #   /out/aggiornamento-<arch>-<versione>/           sistema.img.zst, manifesto, manifesto.firma
+#                                                   (da pubblicare con build/prepara-rilascio.sh)
 #
 # variabili: RESURGO_VERSIONE (numero, default 1), MANTICE=0, PROVA=nome, DNS=ricorsivo, SPAZIO_MB,
 #            ROTTA=1 (versione volutamente guasta, senza desktop: serve a provare il ritorno indietro)
@@ -187,7 +188,7 @@ servizio() { mkdir -p "$R/etc/runlevels/$1"; ln -sf "/etc/init.d/$2" "$R/etc/run
 for s in devfs dmesg udev udev-trigger udev-settle resurgo-dischi; do servizio sysinit $s; done
 for s in root localmount modules sysctl hostname bootmisc syslog networking resurgo-programmi; do servizio boot $s; done
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
-for s in dbus iwd seatd resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto; do servizio default $s; done
+for s in dbus iwd seatd resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti; do servizio default $s; done
 for s in mount-ro killprocs; do servizio shutdown $s; done
 
 echo resurgo > "$R/etc/hostname"
@@ -244,6 +245,12 @@ install -Dm755 "$QUI/sistema/resurgo-spazio.initd" "$R/etc/init.d/resurgo-spazio
 install -Dm755 "$QUI/sistema/resurgo-rapporto" "$R/usr/sbin/resurgo-rapporto"
 install -Dm755 "$QUI/sistema/resurgo-rapporto.initd" "$R/etc/init.d/resurgo-rapporto"
 install -Dm644 /chiavi/resurgo.rsa.pub "$R/usr/share/resurgo/chiave-aggiornamenti.pub"
+# e da internet: una volta al giorno il servizio, quando si vuole il pulsante delle impostazioni (via doas)
+install -Dm755 "$QUI/sistema/resurgo-scarica-aggiornamento" "$R/usr/sbin/resurgo-scarica-aggiornamento"
+install -Dm755 "$QUI/sistema/resurgo-aggiornamenti.initd" "$R/etc/init.d/resurgo-aggiornamenti"
+install -Dm644 "$QUI/sistema/aggiornamenti" "$R/etc/resurgo/aggiornamenti"
+printf '# le impostazioni cercano gli aggiornamenti adesso\npermit nopass :resurgo cmd /usr/sbin/resurgo-scarica-aggiornamento args cerca\n' > "$LAVORO/doas-aggiornamenti"
+install -Dm400 "$LAVORO/doas-aggiornamenti" "$R/etc/doas.d/resurgo-aggiornamenti.conf"
 # condividere il sistema in rete, per installarlo su altri pc (resurgo-condividi). grub per l'avvio da rete
 # lo fa lui quando parte, coi moduli di grub del sistema e l'indirizzo di questo pc dentro
 install -Dm755 "$QUI/sistema/resurgo-condividi" "$R/usr/sbin/resurgo-condividi"
@@ -444,6 +451,8 @@ zstd -q -19 -T0 "$LAVORO/sistema.img" -o "$AGG/sistema.img.zst"
 	echo "arch=$ARCH"
 	echo "byte=$(stat -c %s "$LAVORO/sistema.img")"
 	echo "sha256=$(sha256sum "$LAVORO/sistema.img" | cut -d' ' -f1)"
+	# quanto si scarica: per lo spazio e l'avanzamento di resurgo-scarica-aggiornamento
+	echo "compresso=$(stat -c %s "$AGG/sistema.img.zst")"
 } > "$AGG/manifesto"
 openssl dgst -sha256 -sign /chiavi/resurgo.rsa -out "$AGG/manifesto.firma" "$AGG/manifesto"
 

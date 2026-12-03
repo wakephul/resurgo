@@ -99,9 +99,52 @@ Provato in un container Alpine aarch64: `ntpd` raggiunge i server per indirizzo 
 
 Non provato: lo spostamento vero di anni (si vedrà con `PROVA=ora` nella macchina virtuale), un PC vero con la pila scarica, una rete che chiude la porta 123. Con Windows sullo stesso disco l'orologio del computer resta in UTC, come lo legge il kernel: Windows lo legge come ora locale e sbaglia di un'ora o due finché non prende l'ora da internet anche lui. NTP non è firmato: chi sta sulla stessa rete può spostare l'ora (NTS lo eviterebbe, ma vuole chrony).
 
+## Aggiornamenti da internet
+
+Finora `resurgo-aggiorna` installava un aggiornamento solo da una cartella (`sistema.img.zst`, `manifesto`, `manifesto.firma`). Ora `resurgo-scarica-aggiornamento` (`build/sistema/`) lo prende da internet e poi passa la cartella a `resurgo-aggiorna`, che rifà tutti i suoi controlli. Pesa 0 MB: uno script di 6 KB con `wget` di BusyBox, `openssl` e `zstd`, che nel sistema c'erano già.
+
+Da dove: una base in `/etc/resurgo/aggiornamenti`, di serie i rilasci di GitHub del progetto (`https://github.com/wakephul/resurgo/releases/download`). Sotto la base:
+
+- `aggiornamenti/manifesto-<arch>` e `manifesto-<arch>.firma`: l'indice, cioè il manifesto dell'ultima versione per quell'architettura, con la sua firma. Sta sempre nello stesso rilascio, `aggiornamenti`.
+- `aggiornamento-<arch>-<versione>/sistema.img.zst`: il sistema, in un rilascio per versione e architettura, con accanto il manifesto e la firma.
+
+L'ordine dei controlli:
+
+1. Solo sul sistema installato (non da un file o dalla rete), e solo se non c'è già una versione pronta o in prova (`prova=1` in grubenv). Durante la prova il sistema libero tiene la versione a cui tornare: non va toccato.
+2. Scarica l'indice (pochi byte) e controlla la firma con la chiave del sistema prima di leggerne una riga.
+3. Architettura giusta, versione più nuova di quella in uso, versione non tra quelle che non partivano (`/var/lib/resurgo/fallite`): se no, non scarica niente.
+4. Spazio libero in `/var`: quanto pesa il file compresso (la riga nuova `compresso=` del manifesto) più 100 MB.
+5. Scarica in `/var/lib/resurgo/scaricati/<versione>/`, con `wget -c`: se la rete cade o il computer si spegne, riprende da dove era arrivato.
+6. Scompatta e confronta lo sha256 con quello del manifesto firmato. Se non torna, cancella il file e lo riscarica al controllo dopo.
+7. Passa la cartella a `resurgo-aggiorna`, che la scrive nel sistema non in uso e prepara grubenv: la versione nuova parte al prossimo riavvio, in prova con tre tentativi come sempre. Poi il file scaricato va via.
+
+Il servizio `resurgo-aggiornamenti` lo fa una volta al giorno: cinque minuti dopo l'avvio, poi ogni ora guarda se l'ultimo indice arrivato ha più di un giorno. Un computer acceso un'ora al giorno controlla lo stesso. Senza rete o col server che non risponde riprova l'ora dopo. Gira con `nice 19` e `ionice` al minimo. In Impostazioni, Aggiornamenti, ci sono cosa sta facendo (`/run/resurgo-aggiornamenti`, con i MB scaricati), quando ha controllato l'ultima volta e il pulsante "Cerca aggiornamenti", che lo fa partire subito con `doas` e una regola per il comando esatto. Se il servizio sta già scaricando, il pulsante non fa partire un secondo scaricamento.
+
+### Pubblicare una versione
+
+Dopo `costruisci.sh`, `build/prepara-rilascio.sh out/aggiornamento-<arch>-<versione>` ricontrolla la firma con la chiave pubblica, prepara i file in `out/rilascio/` e scrive i comandi `gh` da dare. Prima va pubblicato il rilascio `aggiornamento-<arch>-<versione>` con i tre file, poi si sostituiscono `manifesto-<arch>` e `.firma` nel rilascio `aggiornamenti`: l'indice non deve mai indicare un file che non c'è. Non ho pubblicato niente.
+
+### Come l'ho provato
+
+Con `build/prova/scarica-aggiornamento.sh`, in un container Alpine 3.24 aarch64, con una chiave usa e getta (mai quella vera, di cui ho letto solo la pubblica per provare `prepara-rilascio.sh`), un sistema finto da 40 MB e `httpd` di BusyBox come server:
+
+- indice firmato con un'altra chiave: scartato, il sistema non viene nemmeno chiesto;
+- versione non più nuova, indice per un'altra architettura, versione che non partiva, aggiornamento già pronto o in prova: non scarica;
+- file rovinato sul server: scaricato, sha256 diverso, cancellato;
+- metà file già scaricata: il resto arriva con una richiesta parziale (risposta 206) e la cartella passa a `resurgo-aggiorna`;
+- file scaricato tutto ma non ancora rinominato: va avanti senza riscaricare;
+- poco spazio, server spento, due ricerche insieme: messaggi giusti, niente a metà;
+- con il `resurgo-aggiorna` vero firma, architettura e versione passano, e si ferma alla partizione libera, che nel container non c'è;
+- il giro di ogni giorno: un controllo solo, un altro quando l'ultimo è vecchio di più di un giorno o "nel futuro", a priorità 19.
+
+Il pacchetto `resurgo-shell` si compila per aarch64.
+
+Non provato: dentro Resurgo, cioè la scrittura vera nel sistema libero dopo lo scaricamento, il servizio sotto OpenRC e la pagina delle impostazioni a schermo; HTTPS verso GitHub con i suoi rinvii (`wget` di BusyBox li segue, ma non l'ho provato con un rilascio vero perché non ce ne sono); una rete a consumo, come il telefono usato da modem: Resurgo non la riconosce e scarica lo stesso.
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
+- ~~Gli aggiornamenti da internet~~: fatto il 03/12/2026, vedi sopra. Manca la prova dentro Resurgo con un rilascio vero su GitHub, e non si riconoscono le reti a consumo.
 - Un controllo della partizione AVVIO (FAT) all'avvio, per il caso raro della corrente che manca durante un aggiornamento.
 - Le altre lingue, quando si potrà scegliere.
 - ~~I video senza WebKit~~: fatto il 03/12/2026, Favilla li apre in mpv (programma Video dai siti), vedi [modalita-web.md](modalita-web.md). Manca la prova dentro Resurgo e su un PC vero, con la decodifica della scheda video.

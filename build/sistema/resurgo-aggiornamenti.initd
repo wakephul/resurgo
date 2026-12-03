@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+# gli aggiornamenti da internet, una volta al giorno (resurgo-scarica-aggiornamento): scarica piano, in
+# sottofondo, e lascia la versione nuova pronta per il prossimo riavvio
+
+description="cerca e scarica gli aggiornamenti di resurgo"
+command=/usr/sbin/resurgo-scarica-aggiornamento
+command_args=ogni-giorno
+command_background=yes
+pidfile=/run/resurgo-aggiornamenti.pid
+
+depend() {
+	need localmount
+	use net
+	after resurgo-avvio resurgo-ora
+}

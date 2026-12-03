@@ -10,6 +10,7 @@
  *   resurgo-impostazioni programmi ID (da resurgo-apri) apre questa pagina e installa subito quel programma.
  */
 #include <gtk/gtk.h>
+#include <glib/gstdio.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <arpa/inet.h>
@@ -767,6 +768,39 @@ static GtkWidget *privacy(void) {
 	return p;
 }
 
+/* da internet: resurgo-scarica-aggiornamento (il servizio una volta al giorno, o il pulsante via doas, con la
+ * regola del comando esatto) scrive cosa sta facendo in una frase. la si rilegge ogni due secondi */
+#define AGG_STATO "/run/resurgo-aggiornamenti"
+#define AGG_ULTIMO "/var/lib/resurgo/ultimo-controllo"
+static GtkWidget *agg_stato, *agg_ultimo;
+
+static gboolean agg_mostra(gpointer dati) {
+	(void)dati;
+	char *t = leggi(AGG_STATO);
+	gtk_label_set_text(GTK_LABEL(agg_stato), t && *t ? t : "Non ho ancora cercato da quando il computer è acceso.");
+	g_free(t);
+	GStatBuf st;
+	if (g_stat(AGG_ULTIMO, &st) == 0) {
+		GDateTime *d = g_date_time_new_from_unix_local(st.st_mtime);
+		char *u = g_date_time_format(d, "%d/%m/%Y alle %H:%M");
+		gtk_label_set_text(GTK_LABEL(agg_ultimo), u);
+		g_free(u); g_date_time_unref(d);
+	} else {
+		gtk_label_set_text(GTK_LABEL(agg_ultimo), "mai");
+	}
+	return G_SOURCE_CONTINUE;
+}
+
+static void agg_cerca(GtkButton *b, gpointer dati) {
+	(void)b; (void)dati;
+	char *argv[] = {"doas", "-n", "/usr/sbin/resurgo-scarica-aggiornamento", "cerca", NULL};
+	if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+		NULL, NULL, NULL, NULL))
+		gtk_label_set_text(GTK_LABEL(agg_stato), "Non riesco a far partire la ricerca.");
+	else
+		gtk_label_set_text(GTK_LABEL(agg_stato), "Cerco.");
+}
+
 static GtkWidget *aggiornamenti(void) {
 	GtkWidget *g, *p = nuova_pagina("Aggiornamenti", &g);
 	char *versione = leggi("/etc/resurgo-versione");
@@ -779,8 +813,20 @@ static GtkWidget *aggiornamenti(void) {
 	g_free(s); g_free(cmd);
 	char *avviso = leggi("/var/lib/resurgo/avviso");
 	if (avviso) { riga(g, "Ultimo aggiornamento", avviso); g_free(avviso); }
-	testo(p, "Gli aggiornamenti arrivano firmati e si installano nel sistema che non è in uso. "
-		"Se la versione nuova non parte, dopo tre tentativi torna da sola quella di prima.");
+	/* le due righe che cambiano: le etichette dei valori le tiene agg_mostra */
+	riga(g, "Da internet", "");
+	agg_stato = gtk_grid_get_child_at(GTK_GRID(g), 1, GPOINTER_TO_INT(g_object_get_data(G_OBJECT(g), "righe")) - 1);
+	riga(g, "Ultimo controllo", "");
+	agg_ultimo = gtk_grid_get_child_at(GTK_GRID(g), 1, GPOINTER_TO_INT(g_object_get_data(G_OBJECT(g), "righe")) - 1);
+	agg_mostra(NULL);
+	g_timeout_add_seconds(2, agg_mostra, NULL);
+	GtkWidget *cerca = gtk_button_new_with_label("Cerca aggiornamenti");
+	gtk_widget_set_halign(cerca, GTK_ALIGN_START);
+	g_signal_connect(cerca, "clicked", G_CALLBACK(agg_cerca), NULL);
+	gtk_box_pack_start(GTK_BOX(g_object_get_data(G_OBJECT(p), "scatola")), cerca, FALSE, FALSE, 0);
+	testo(p, "Una volta al giorno Resurgo cerca da solo la versione nuova e la scarica piano, senza rallentarti. "
+		"Gli aggiornamenti arrivano firmati e si installano nel sistema che non è in uso: la versione nuova parte "
+		"al prossimo riavvio. Se non parte, dopo tre tentativi torna da sola quella di prima.");
 	return p;
 }
 
