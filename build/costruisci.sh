@@ -187,7 +187,7 @@ servizio() { mkdir -p "$R/etc/runlevels/$1"; ln -sf "/etc/init.d/$2" "$R/etc/run
 for s in devfs dmesg udev udev-trigger udev-settle resurgo-dischi; do servizio sysinit $s; done
 for s in root localmount modules sysctl hostname bootmisc syslog networking resurgo-programmi; do servizio boot $s; done
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
-for s in dbus iwd seatd unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto; do servizio default $s; done
+for s in dbus iwd seatd resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto; do servizio default $s; done
 for s in mount-ro killprocs; do servizio shutdown $s; done
 
 echo resurgo > "$R/etc/hostname"
@@ -222,6 +222,9 @@ printf 'server:\n\ttls-cert-bundle: /etc/ssl/certs/ca-certificates.crt\nforward-
 install -Dm755 "$QUI/sistema/resurgo-dns" "$R/usr/sbin/resurgo-dns"
 install -Dm755 "$QUI/sistema/resurgo-dns.initd" "$R/etc/init.d/resurgo-dns"
 install -Dm755 "$QUI/sistema/resolvconf" "$R/sbin/resolvconf"
+# l'ora da internet (ntpd di busybox) e salvata tra un avvio e l'altro: sui pc con la pila scarica
+install -Dm755 "$QUI/sistema/resurgo-ora" "$R/usr/sbin/resurgo-ora"
+install -Dm755 "$QUI/sistema/resurgo-ora.initd" "$R/etc/init.d/resurgo-ora"
 
 # rete via cavo con dhcp
 mkdir -p "$R/etc/network"

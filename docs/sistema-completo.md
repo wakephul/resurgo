@@ -83,9 +83,26 @@ Il problema era nel mio programmino per il Mac. Con la cache del disco lasciata 
 
 ![Resurgo nella finestra sul Mac: Favilla su Wikipedia e i file, in italiano, con 5,5 GB liberi](foto/sul-mac.png)
 
+## L'ora da internet
+
+Sui PC vecchi la pila dell'orologio è spesso scarica: all'accensione la data è indietro di anni. Con la data sbagliata ogni sito HTTPS dice "Collegamento non sicuro", e si ferma anche il DNS cifrato, perché il certificato di Quad9 risulta non ancora valido.
+
+Ora il servizio `resurgo-ora` (`build/sistema/resurgo-ora.initd`) fa girare `ntpd` di BusyBox, che c'era già nel sistema: 0 MB in più (openntpd sarebbe 130 KB, chrony 400 KB più le librerie). Prende l'ora da internet e la sposta di colpo anche di anni (chrony lo fa solo se glielo si dice, openntpd con `-s` solo all'avvio).
+
+Il problema dell'uovo e della gallina: con l'ora sbagliata il DNS cifrato non risolve il nome del server dell'ora. Per questo i server sono quattro: `pool.ntp.org` per nome e tre per indirizzo, che non hanno bisogno del DNS (Cloudflare, `162.159.200.1` e `162.159.200.123`, e l'istituto italiano del tempo, `193.204.114.232`). In più `resurgo-dns`, che vede il cifrato non andare, passa intanto al DNS della rete, e anche così `pool.ntp.org` si risolve. Quando l'ora si sposta, `build/sistema/resurgo-ora` (lo script che `ntpd` chiama a ogni cambio e ogni 11 minuti) dice a unbound di riprovare subito Quad9 e a `resurgo-dns` di ricontrollare il cifrato al giro dopo, senza aspettare i suoi 5 minuti. Non ho toccato i controlli dei certificati di unbound: spegnerli avrebbe tolto il senso al DNS cifrato.
+
+L'ora resta anche senza rete: lo script tocca un file, `/var/lib/resurgo/ora`, ogni 11 minuti e allo spegnimento. All'avvio, se l'orologio è più indietro della data di quel file, si riparte da quella. Un PC senza rete resta indietro solo del tempo in cui è stato spento. Quando l'ora arriva da internet la scrive anche nell'orologio del computer (`hwclock -w -u`).
+
+In Impostazioni, Questo computer, la riga Ora dice se l'ora è stata presa da internet (`/run/resurgo-ora`).
+
+Provato in un container Alpine aarch64: `ntpd` raggiunge i server per indirizzo e per nome, e uno che non si risolve non ferma gli altri; lo script con ogni evento di `ntpd` (stato giusto, file salvato, segnale a `resurgo-dns`), e il ritorno all'ora salvata (in un container non si può cambiare l'ora, quindi solo fino a `date -s`). `build/prova/ora.start` (`PROVA=ora`) porta l'orologio al 2015, prima con l'ora salvata e poi senza, e dice sulla seriale se l'ora torna giusta e se i nomi si risolvono.
+
+Non provato: lo spostamento vero di anni (si vedrà con `PROVA=ora` nella macchina virtuale), un PC vero con la pila scarica, una rete che chiude la porta 123. Con Windows sullo stesso disco l'orologio del computer resta in UTC, come lo legge il kernel: Windows lo legge come ora locale e sbaglia di un'ora o due finché non prende l'ora da internet anche lui. NTP non è firmato: chi sta sulla stessa rete può spostare l'ora (NTS lo eviterebbe, ma vuole chrony).
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
 - Un controllo della partizione AVVIO (FAT) all'avvio, per il caso raro della corrente che manca durante un aggiornamento.
 - Le altre lingue, quando si potrà scegliere.
+- ~~L'ora giusta sui PC con la pila dell'orologio scarica~~: fatto il 03/12/2026, vedi sopra. Manca la prova vera con `PROVA=ora`, e con Windows sullo stesso disco l'orologio del computer resta in UTC.
 - Gli scatti nella finestra del Mac non li ho misurati da fuori: dentro Resurgo il processore è quasi fermo.

@@ -25,6 +25,9 @@ dns_rete() { awk '/^nameserver/ && $2 !~ /^127\./ {printf "%s ", $2}' "$RETE" 2>
 modo=cifrato
 usati=
 giri=0
+# resurgo-ora manda USR1 quando prende l'ora da internet: con l'ora sbagliata il cifrato non andava, si riprova
+# al prossimo giro
+trap 'giri=10' USR1
 echo cifrato > "$STATO"
 while :; do
 	attesa=30

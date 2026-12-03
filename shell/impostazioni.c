@@ -1,6 +1,6 @@
 /*
  * resurgo-impostazioni: prima versione, solo da leggere.
- * pagine: questo computer (versione e regolazioni di mantice), aspetto, rete, privacy, aggiornamenti, schermo,
+ * pagine: questo computer (versione, ora, regolazioni di mantice), aspetto, rete, privacy, aggiornamenti, schermo,
  * altri computer (condividere resurgo in rete per installarlo), informazioni.
  * le cose da cambiare arriveranno pagina per pagina, ognuna con il suo controllo dei permessi.
  * la prima e' il wi-fi, nella pagina rete: parla con iwd sul bus di sistema (l'utente e' nel gruppo netdev).
@@ -123,6 +123,11 @@ static GtkWidget *computer(void) {
 	char *v = g_strdup_printf("Resurgo %s", versione ? versione : "?");
 	riga(g, "Sistema", v);
 	g_free(v); g_free(versione);
+	/* l'ora la prende da internet resurgo-ora (ntpd): su un pc con la pila scarica finche' non la prende e' indietro */
+	char *ora = leggi("/run/resurgo-ora");
+	riga(g, "Ora", !ora ? NULL : !strcmp(ora, "presa") ? "giusta, presa da internet"
+		: "non ancora presa da internet: finché il computer non si collega, data e ora possono essere indietro");
+	g_free(ora);
 	/* la fascia la scrive mantice all'avvio; la usera' anche la pagina dei programmi */
 	char *fascia = leggi("/run/mantice/fascia");
 	const char *adatto = NULL;

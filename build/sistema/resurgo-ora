@@ -1,0 +1,42 @@
+#!/bin/sh
+# l'ora giusta. sui pc vecchi la pila dell'orologio e' spesso scarica: all'avvio la data e' indietro di anni, ogni
+# sito https dice "collegamento non sicuro" e si ferma anche il dns cifrato (il certificato di quad9 non e' ancora
+# valido). ntpd di busybox (gia' nel sistema) prende l'ora da internet e la sposta di colpo, anche di anni.
+# questo script e' il suo -S: ntpd lo chiama quando sposta l'ora (step), quando cambia lo strato (stratum) e ogni
+# 11 minuti (periodic), anche senza rete. in piu':
+#   resurgo-ora riprendi   all'avvio: se l'orologio e' piu' indietro dell'ultima ora salvata, riparte da quella
+#   resurgo-ora salva      allo spegnimento
+# l'ora salvata e' la data di un file in /var. in /run/resurgo-ora "presa" o "no", per le impostazioni
+SALVATA=/var/lib/resurgo/ora
+STATO=/run/resurgo-ora
+
+salva() { mkdir -p "${SALVATA%/*}" && touch "$SALVATA"; }
+
+case $1 in
+riprendi)
+	[ -f "$SALVATA" ] || exit 0
+	ultima=$(date -r "$SALVATA" +%s)
+	[ "$(date +%s)" -lt "$ultima" ] || exit 0
+	# date di busybox esce con 0 anche quando non riesce: si ricontrolla
+	date -s "@$ultima" >/dev/null 2>&1
+	[ "$(date +%s)" -ge "$ultima" ] && logger -t resurgo-ora "orologio indietro: riparto dall'ultima ora salvata" ;;
+salva) salva ;;
+unsync) echo no > "$STATO" ;;
+step|stratum|periodic)
+	salva
+	# strato 16 = nessun server buono: l'ora non e' presa (lo step invece arriva solo da un server buono)
+	if [ "$1" != step ] && [ "${stratum:-16}" -ge 16 ]; then echo no > "$STATO"; exit 0; fi
+	echo presa > "$STATO"
+	# nell'orologio del computer in utc, come fa il kernel. ponytail: con windows sullo stesso disco windows lo
+	# legge come ora locale e resta indietro o avanti di un'ora o due finche' non la prende da internet anche lui
+	hwclock -w -u 2>/dev/null
+	if [ "$1" = step ]; then
+		# l'ora e' cambiata di colpo: unbound riprova subito quad9 (dopo gli errori di certificato lo teneva da
+		# parte) e resurgo-dns ricontrolla il cifrato senza aspettare i suoi 5 minuti
+		unbound-control -q flush_infra all 2>/dev/null
+		unbound-control -q flush_zone . 2>/dev/null
+		kill -USR1 "$(cat /run/resurgo-dns.pid 2>/dev/null)" 2>/dev/null
+		logger -t resurgo-ora "ora presa da internet, spostata di ${offset:-?} s"
+	fi ;;
+esac
+exit 0

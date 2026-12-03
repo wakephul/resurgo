@@ -1,0 +1,28 @@
+#!/sbin/openrc-run
+# l'ora da internet con ntpd di busybox (resurgo-ora). all'avvio si riparte dall'ultima ora salvata, se l'orologio
+# e' piu' indietro; allo spegnimento si salva. i server: pool.ntp.org per nome e tre per indirizzo, che non hanno
+# bisogno del dns: con l'ora sbagliata di anni il dns cifrato non va, e la rete potrebbe non dare un suo dns.
+# cloudflare (time.cloudflare.com) e l'istituto italiano del tempo (ntp1.inrim.it).
+# ponytail: indirizzi fissi, se cambiano resta pool.ntp.org; e ntp non e' firmato, chi sta sulla rete puo'
+# spostare l'ora (nts lo eviterebbe, ma vuole chrony)
+
+description="ora giusta da internet, salvata per il prossimo avvio"
+command=/usr/sbin/ntpd
+command_args="-n -S /usr/sbin/resurgo-ora -p pool.ntp.org -p 162.159.200.1 -p 162.159.200.123 -p 193.204.114.232"
+command_background=yes
+pidfile=/run/resurgo-ora.pid
+
+depend() {
+	need localmount
+	use net
+	before unbound
+}
+
+start_pre() {
+	/usr/sbin/resurgo-ora riprendi
+	echo no > /run/resurgo-ora
+}
+
+stop_post() {
+	/usr/sbin/resurgo-ora salva
+}
