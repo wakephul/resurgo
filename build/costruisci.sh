@@ -202,7 +202,7 @@ servizio() { mkdir -p "$R/etc/runlevels/$1"; ln -sf "/etc/init.d/$2" "$R/etc/run
 for s in devfs dmesg udev udev-trigger udev-settle resurgo-dischi; do servizio sysinit $s; done
 for s in root localmount modules sysctl hostname bootmisc syslog networking resurgo-programmi; do servizio boot $s; done
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
-for s in dbus iwd seatd resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti; do servizio default $s; done
+for s in dbus iwd seatd resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti resurgo-stampanti; do servizio default $s; done
 for s in mount-ro killprocs; do servizio shutdown $s; done
 # bluetooth: in nessun runlevel. parte solo quando compare un adattatore: lo dice udev a openrc (hotplug);
 # se succede all'inizio dell'avvio openrc lo rimanda al runlevel dopo. senza adattatore niente bluetoothd
@@ -312,6 +312,15 @@ fi
 	done
 } > "$LAVORO/doas-programmi"
 install -Dm400 "$LAVORO/doas-programmi" "$R/etc/doas.d/resurgo-programmi.conf"
+# le stampanti: cups e avahi arrivano dal catalogo (stampanti), lo script li accende quando servono e il servizio
+# all'avvio solo se e' stata aggiunta una stampante. le impostazioni lo chiamano con doas, una regola per comando
+install -Dm755 "$QUI/sistema/resurgo-stampanti" "$R/usr/sbin/resurgo-stampanti"
+install -Dm755 "$QUI/sistema/resurgo-stampanti.initd" "$R/etc/init.d/resurgo-stampanti"
+{
+	echo "# le impostazioni cercano e aggiungono le stampanti"
+	for c in trova aggiungi spegni; do echo "permit nopass :resurgo cmd /usr/sbin/resurgo-stampanti args $c"; done
+} > "$LAVORO/doas-stampanti"
+install -Dm400 "$LAVORO/doas-stampanti" "$R/etc/doas.d/resurgo-stampanti.conf"
 
 # configurazione di grub, uguale per tutte le architetture e per i dischi installati (l'installatore la prende
 # da /usr/share/resurgo). grubenv dice quale sistema avviare. un sistema nuovo parte "in prova" con tre tentativi:

@@ -1,0 +1,139 @@
+#!/bin/sh
+# le stampanti, per la pagina Stampanti delle impostazioni. cups, i suoi filtri e avahi (che trova le stampanti in
+# rete) non sono nell'immagine, sono 85 MB: arrivano dal catalogo dei programmi (stampanti). cups e avahi partono solo
+# quando servono: quando si cercano le stampanti, e all'avvio (servizio resurgo-stampanti) solo se ne e' stata
+# aggiunta una. finche' non parte cups la finestra di stampa di gtk non vede stampanti.
+#   resurgo-stampanti trova      accende cups e avahi, poi una riga per ogni stampante vista e non ancora aggiunta:
+#                                TROVATA<tab>indirizzo<tab>nome
+#   resurgo-stampanti aggiungi   l'indirizzo arriva sullo standard input e deve essere tra quelli trovati: FATTO o ERRORE
+#   resurgo-stampanti spegni     spegne cups e avahi, se non e' mai stata aggiunta una stampante
+#   resurgo-stampanti avvio      (dal servizio) li accende, se e' stata aggiunta una stampante
+# le impostazioni lo chiamano con doas, una regola per ogni comando esatto. l'elenco delle stampanti aggiunte e la
+# pagina di prova (lpstat, lp) vanno senza amministratore.
+# /etc e' in sola lettura: la configurazione di cups sta in /var/lib/resurgo/stampanti/cups, montata su /etc/cups
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 022
+
+CASA=/var/lib/resurgo/stampanti
+AGGIUNTA=$CASA/aggiunta
+RUN=/run/resurgo-stampanti
+REGISTRO=/var/log/resurgo-stampanti.log
+
+errore() { echo "ERRORE $*"; exit 1; }
+
+accendi() {
+	[ "$(id -u)" = 0 ] || errore "Serve l'amministratore."
+	[ -x /usr/sbin/cupsd ] || errore "Prima installa Stampanti, nella pagina Programmi."
+	# la prima volta la configurazione com'e' nel pacchetto. il segno dice che /etc/cups e' quella giusta: un
+	# programma installato dopo rimonta /etc e la nasconde, e allora si rimonta
+	if [ ! -e "$CASA/cups/.resurgo" ]; then
+		# alpine lascia amministrare cups solo al gruppo lpadmin, e root non c'e' (non puo' entrarci: /etc/group e'
+		# in sola lettura): senza, lpinfo e lpadmin rispondono Forbidden anche a root
+		mkdir -p "$CASA/cups" && cp -a /etc/cups/. "$CASA/cups/" \
+			&& sed -i 's/^SystemGroup .*/& root/' "$CASA/cups/cups-files.conf" && touch "$CASA/cups/.resurgo" \
+			|| errore "Non riesco a preparare le stampanti."
+	fi
+	[ -e /etc/cups/.resurgo ] || mount --bind "$CASA/cups" /etc/cups || errore "Non riesco a preparare le stampanti."
+	# il /var dello strato dei programmi non arriva (resurgo-programmi lo toglie): le cartelle di cups si fanno qui
+	mkdir -p /var/log/cups /var/spool/cups/tmp
+	chown root:lp /var/spool/cups /var/spool/cups/tmp && chmod 710 /var/spool/cups && chmod 1770 /var/spool/cups/tmp
+	{ rc-service avahi-daemon start && rc-service cupsd start; } >> "$REGISTRO" 2>&1 \
+		|| errore "Il servizio delle stampanti non parte."
+}
+
+# musl non sa risolvere i nomi .local (niente nss-mdns): le stampanti in rete si aggiungono con l'indirizzo ip che
+# avahi ha visto, non con il loro nome. se il router da' un altro indirizzo alla stampante, Cerca la ritrova con
+# quello nuovo e Aggiungi la aggiorna (stesso nome, stessa coda)
+trova() {
+	accendi
+	mkdir -p "$RUN" && chmod 700 "$RUN"
+	gia=$(LC_ALL=C lpstat -v 2>/dev/null | sed -n 's/^device for [^:]*: //p')
+	{
+		# in rete: le stampanti ipp, cioe' quelle che vanno senza driver (ipp everywhere, airprint). avahi ha appena
+		# cominciato a guardare: si ascolta per 8 secondi. righe =;scheda;IPv4;nome;tipo;dominio;host;ip;porta;"txt"...
+		# ponytail: solo ipv4, e niente stampanti di rete senza ipp (socket, lpd): quelle vecchie in rete non si trovano
+		timeout 8 avahi-browse -rp _ipp._tcp 2>> "$REGISTRO" | awk -F';' '
+			$1 == "=" && $3 == "IPv4" {
+				n = $4; s = ""
+				# avahi scrive i caratteri speciali del nome come \032 (decimale) e \. 
+				while (match(n, /\\[0-9][0-9][0-9]/)) { s = s substr(n, 1, RSTART - 1) sprintf("%c", substr(n, RSTART + 1, 3) + 0); n = substr(n, RSTART + 4) }
+				n = s n; gsub(/\\/, "", n)
+				rp = "ipp/print"
+				if (match($0, /"rp=[^"]*"/)) rp = substr($0, RSTART + 4, RLENGTH - 5)
+				print "ipp://" $8 ":" $9 "/" rp "\t" n "\t"
+			}'
+		# con il cavo: quelle usb, con il loro identificativo per cercare il driver (hp: c'e' con hplip)
+		LC_ALL=C lpinfo --include-schemes usb,hp -l -v 2>> "$REGISTRO" | awk '
+			function scrivi() { if (u ~ /:\/\// && n != "") print u "\t" n "\t" id }
+			function valore() { sub(/^[ \t]*[a-z-]+ = /, ""); return $0 }
+			/^Device: uri = / {scrivi(); u = substr($0, 15); n = ""; id = ""; next}
+			/^[ \t]+info = / {n = valore()}
+			/^[ \t]+device-id = / {id = valore()}
+			END {scrivi()}'
+	# una riga per nome; se uno dei suoi indirizzi e' gia' aggiunto la stampante non si mostra (avahi puo' vederla da
+	# due schede, o con due indirizzi)
+	} | tr -d '\001-\010\013-\037\177' | awk -F'\t' -v gia="
+$gia
+" '
+		index(gia, "\n" $1 "\n") {fatta[$2] = 1; next}
+		!($2 in riga) {riga[$2] = $0; ordine[++k] = $2}
+		END {for (i = 1; i <= k; i++) if (!(ordine[i] in fatta)) print riga[ordine[i]]}' > "$RUN/trovate"
+	awk -F'\t' '{print "TROVATA\t" $1 "\t" $2}' "$RUN/trovate"
+}
+
+aggiungi() {
+	IFS= read -r uri || uri=""
+	# l'indirizzo arriva dall'utente e va a lpadmin come root: solo uno di quelli trovati qui
+	riga=$(awk -F'\t' -v u="$uri" 'u != "" && $1 == u' "$RUN/trovate" 2>/dev/null | head -n 1)
+	[ -n "$riga" ] || errore "Non trovo più questa stampante: cercala di nuovo."
+	accendi
+	nome=$(printf '%s' "$riga" | cut -f2)
+	id=$(printf '%s' "$riga" | cut -f3)
+	# il nome della coda: lettere, cifre e trattini bassi.
+	# ponytail: due stampanti con lo stesso nome finiscono nella stessa coda, la seconda prende il posto della prima
+	coda=$(printf '%s' "$nome" | tr -c 'A-Za-z0-9_-' '_' | cut -c1-60)
+	[ -n "$coda" ] || coda=Stampante
+	echo "$(date '+%F %T') aggiungo $coda $uri" >> "$REGISTRO"
+	case $uri in
+		# in rete: ipp everywhere; se la stampante non lo fa tutto (airprint vecchie), il driver generico di cups-filters
+		ipp:*)
+			lpadmin -p "$coda" -E -v "$uri" -m everywhere -o printer-is-shared=false >> "$REGISTRO" 2>&1 \
+				|| lpadmin -p "$coda" -E -v "$uri" -m "driverless:$uri" -o printer-is-shared=false >> "$REGISTRO" 2>&1 \
+				|| errore "Non sono riuscito ad aggiungerla." ;;
+		# con il cavo: il driver per quel modello (ipp everywhere via usb vorrebbe ipp-usb, che alpine non ha).
+		# ponytail: si prende il primo driver che dice di andare bene per il modello, senza scegliere; i driver
+		# senza l'identificativo usb (splix per le samsung) non si trovano
+		*)
+			driver=""
+			[ -n "$id" ] && driver=$(lpinfo --device-id "$id" -m 2>> "$REGISTRO" | cut -d' ' -f1 \
+				| grep -v -x -e everywhere -e 'driverless:.*' | head -n 1)
+			if [ -z "$driver" ]; then
+				grep -qx stampanti-vecchie /var/lib/resurgo/programmi/scelti 2>/dev/null \
+					&& errore "Non ho un driver per questa stampante."
+				errore "Per questa stampante serve un driver: installa Driver per stampanti vecchie, nella pagina Programmi, poi riprova."
+			fi
+			lpadmin -p "$coda" -E -v "$uri" -m "$driver" -o printer-is-shared=false >> "$REGISTRO" 2>&1 \
+				|| errore "Non sono riuscito ad aggiungerla." ;;
+	esac
+	# la prima stampante diventa quella di sempre
+	LC_ALL=C lpstat -d 2>/dev/null | grep -q '^system default destination: ' || lpadmin -d "$coda" >> "$REGISTRO" 2>&1
+	touch "$AGGIUNTA"
+	echo "FATTO $nome è pronta."
+}
+
+spegni() {
+	[ "$(id -u)" = 0 ] || errore "Serve l'amministratore."
+	[ -e "$AGGIUNTA" ] && return 0
+	rc-service -q cupsd stop > /dev/null 2>&1
+	rc-service -q avahi-daemon stop > /dev/null 2>&1
+	return 0
+}
+
+case ${1:-} in
+	trova) trova ;;
+	aggiungi) aggiungi ;;
+	spegni) spegni ;;
+	avvio) [ -e "$AGGIUNTA" ] && [ -x /usr/sbin/cupsd ] || exit 0; accendi ;;
+	*) echo "uso: resurgo-stampanti trova | aggiungi | spegni | avvio" >&2; exit 1 ;;
+esac

@@ -7,6 +7,7 @@
  * aspetto: stile (windows o mac) e modo (completo o solo internet), si applicano subito (aspetto.h).
  * questo computer: le regolazioni di mantice, area per area, con un interruttore per spegnerle (via doas).
  * bluetooth: i dispositivi vicini e quelli accoppiati, con bluetoothctl.
+ * stampanti: quelle aggiunte con la pagina di prova, e cerca e aggiungi (resurgo-stampanti, via doas).
  * programmi: quelli in piu' da installare (resurgo-programmi, via doas), con l'avanzamento nella pagina.
  *   resurgo-impostazioni programmi ID (da resurgo-apri) apre questa pagina e installa subito quel programma.
  */
@@ -1338,6 +1339,220 @@ static GtkWidget *programmi(void) {
 	return p;
 }
 
+/* ---- stampanti ----
+ * cups, i filtri e avahi arrivano dal catalogo dei programmi (stampanti): senza, la pagina offre di installarli.
+ * cercare e aggiungere passano da resurgo-stampanti via doas, con una regola per ogni comando esatto: l'indirizzo
+ * scelto va sullo standard input, e lo script lo accetta solo se l'ha trovato lui. l'elenco delle stampanti
+ * aggiunte (lpstat) e la pagina di prova (lp) vanno come utente. cups parte solo quando si preme Cerca; se alla
+ * chiusura non e' stata aggiunta nessuna stampante si spegne di nuovo.
+ * ponytail: non si toglie una stampante dalla pagina, per ora solo con lpadmin -x dal terminale */
+#define STAMPANTI "/usr/sbin/resurgo-stampanti"
+static GtkWidget *st_stato, *st_avviso, *st_aggiunte, *st_trovate, *st_cerca, *st_installa;
+static gboolean st_al_lavoro, st_cercato;
+
+static void st_dici(const char *t) {
+	gtk_label_set_text(GTK_LABEL(st_avviso), t ? t : "");
+	gtk_widget_set_visible(st_avviso, t != NULL);
+}
+
+static void st_lavoro(gboolean si) {
+	st_al_lavoro = si;
+	for (GtkWidget **w = (GtkWidget *[]){st_aggiunte, st_trovate, st_cerca, NULL}; *w; w++) gtk_widget_set_sensitive(*w, !si);
+}
+
+/* una riga dell'elenco: il nome, sotto una nota, a destra il pulsante */
+static GtkWidget *st_riga(GtkWidget *elenco, const char *nome, const char *nota, GtkWidget *pulsante) {
+	GtkWidget *r = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12), *testi = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+	gtk_container_set_border_width(GTK_CONTAINER(r), 6);
+	gtk_box_pack_start(GTK_BOX(testi), prog_etichetta(nome, NULL), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(testi), prog_etichetta(nota, "nota"), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(r), testi, TRUE, TRUE, 0);
+	gtk_widget_set_valign(pulsante, GTK_ALIGN_CENTER);
+	gtk_box_pack_end(GTK_BOX(r), pulsante, FALSE, FALSE, 0);
+	gtk_list_box_insert(GTK_LIST_BOX(elenco), r, -1);
+	return r;
+}
+
+static void st_prova_fatta(GObject *o, GAsyncResult *r, gpointer nome) {
+	gboolean ok = g_subprocess_wait_check_finish(G_SUBPROCESS(o), r, NULL);
+	g_object_unref(o);
+	char *t = ok ? g_strdup_printf("Ho mandato la pagina di prova a %s.", (char *)nome)
+		: g_strdup_printf("La pagina di prova per %s non è partita.", (char *)nome);
+	st_dici(t);
+	g_free(t); g_free(nome);
+}
+
+static void st_prova(GtkButton *b, gpointer dati) {
+	(void)dati;
+	const char *coda = g_object_get_data(G_OBJECT(b), "coda");
+	const char *argv[] = {"lp", "-d", coda, "/usr/share/cups/data/testprint", NULL};
+	GSubprocess *p = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
+	if (!p) { st_dici("La pagina di prova non è partita."); return; }
+	g_subprocess_wait_check_async(p, NULL, st_prova_fatta, g_strdup(g_object_get_data(G_OBJECT(b), "nome")));
+}
+
+/* le stampanti aggiunte, dalle righe "device for CODA: indirizzo" di lpstat. senza cups acceso nessuna */
+static void st_aggiorna(void) {
+	GList *figli = gtk_container_get_children(GTK_CONTAINER(st_aggiunte));
+	for (GList *f = figli; f; f = f->next) gtk_widget_destroy(f->data);
+	g_list_free(figli);
+	gboolean installato = g_file_test("/usr/sbin/cupsd", G_FILE_TEST_IS_EXECUTABLE);
+	gtk_widget_set_visible(st_installa, !installato);
+	gtk_widget_set_visible(st_cerca, installato);
+	if (!installato) {
+		gtk_label_set_text(GTK_LABEL(st_stato), "Per stampare serve il programma Stampanti, circa 85 MB da scaricare. "
+			"Le stampanti in rete di questi anni vanno senza driver; per quelle più vecchie, di solito con il cavo USB, "
+			"c'è anche Driver per stampanti vecchie, nella pagina Programmi.");
+		gtk_widget_hide(st_aggiunte);
+		gtk_widget_hide(st_trovate);
+		return;
+	}
+	char *uscita = esegui("env LC_ALL=C lpstat -v");
+	char **righe = g_strsplit(uscita ? uscita : "", "\n", -1);
+	for (char **r = righe; *r; r++) {
+		char *due = strstr(*r, ": ");
+		if (!g_str_has_prefix(*r, "device for ") || !due) continue;
+		char *coda = g_strndup(*r + 11, due - (*r + 11)), *nome = g_strdelimit(g_strdup(coda), "_", ' ');
+		GtkWidget *b = gtk_button_new_with_label("Stampa una pagina di prova");
+		g_object_set_data_full(G_OBJECT(b), "coda", coda, g_free);
+		g_object_set_data_full(G_OBJECT(b), "nome", nome, g_free);
+		g_signal_connect(b, "clicked", G_CALLBACK(st_prova), NULL);
+		st_riga(st_aggiunte, nome, g_str_has_prefix(due + 2, "usb:") || g_str_has_prefix(due + 2, "hp:/usb") ?
+			"con il cavo USB" : "in rete", b);
+	}
+	gboolean ce = gtk_list_box_get_row_at_index(GTK_LIST_BOX(st_aggiunte), 0) != NULL;
+	gtk_label_set_text(GTK_LABEL(st_stato), ce ? "Le stampanti di questo computer. Si vedono anche quando stampi da "
+		"Favilla e dagli altri programmi." : "Non hai ancora aggiunto una stampante. Accendila, collegala alla stessa rete "
+		"di questo computer o con il cavo USB, poi premi Cerca stampanti.");
+	gtk_widget_set_visible(st_aggiunte, ce);
+	gtk_widget_show_all(st_aggiunte);
+	g_strfreev(righe);
+	g_free(uscita);
+}
+
+/* doas resurgo-stampanti COMANDO, con ingresso sullo standard input; l'uscita va a fatto */
+static gboolean st_esegui(const char *comando, const char *ingresso, GAsyncReadyCallback fatto, gpointer dati) {
+	const char *argv[] = {"doas", "-n", STAMPANTI, comando, NULL};
+	GSubprocess *p = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE
+		| (ingresso ? G_SUBPROCESS_FLAGS_STDIN_PIPE : 0), NULL);
+	if (!p) return FALSE;
+	st_lavoro(TRUE);
+	g_subprocess_communicate_utf8_async(p, ingresso, NULL, fatto, dati);
+	return TRUE;
+}
+
+/* la riga ERRORE o FATTO dell'uscita, senza la parola davanti */
+static const char *st_esito(char **righe, const char *chi) {
+	for (char **r = righe; *r; r++) if (g_str_has_prefix(*r, chi)) return *r + strlen(chi);
+	return NULL;
+}
+
+static void st_aggiunta(GObject *o, GAsyncResult *r, gpointer riga) {
+	char *uscita = NULL;
+	g_subprocess_communicate_utf8_finish(G_SUBPROCESS(o), r, &uscita, NULL, NULL);
+	g_object_unref(o);
+	st_lavoro(FALSE);
+	char **righe = g_strsplit(uscita ? uscita : "", "\n", -1);
+	const char *ok = st_esito(righe, "FATTO "), *no = st_esito(righe, "ERRORE ");
+	st_dici(ok ? ok : no ? no : "Non sono riuscito ad aggiungerla.");
+	/* aggiunta: passa dall'elenco delle trovate a quello di sopra */
+	if (ok) gtk_widget_destroy(gtk_widget_get_parent(riga));
+	gtk_widget_set_visible(st_trovate, gtk_list_box_get_row_at_index(GTK_LIST_BOX(st_trovate), 0) != NULL);
+	st_aggiorna();
+	g_strfreev(righe);
+	g_free(uscita);
+}
+
+static void st_aggiungi(GtkButton *b, gpointer riga) {
+	if (st_al_lavoro) return;
+	char *uri = g_strconcat(g_object_get_data(G_OBJECT(b), "uri"), "\n", NULL);
+	if (st_esegui("aggiungi", uri, st_aggiunta, riga)) st_dici("La aggiungo.");
+	g_free(uri);
+}
+
+static void st_trovato(GObject *o, GAsyncResult *r, gpointer dati) {
+	(void)dati;
+	char *uscita = NULL;
+	g_subprocess_communicate_utf8_finish(G_SUBPROCESS(o), r, &uscita, NULL, NULL);
+	g_object_unref(o);
+	st_lavoro(FALSE);
+	char **righe = g_strsplit(uscita ? uscita : "", "\n", -1);
+	for (char **l = righe; *l; l++) {
+		/* TROVATA indirizzo nome */
+		char **c = g_strsplit(*l, "\t", 3);
+		if (g_strv_length(c) == 3 && !strcmp(c[0], "TROVATA")) {
+			GtkWidget *b = gtk_button_new_with_label("Aggiungi");
+			g_object_set_data_full(G_OBJECT(b), "uri", g_strdup(c[1]), g_free);
+			char *nome = pulito(c[2]);
+			GtkWidget *riga = st_riga(st_trovate, nome, g_str_has_prefix(c[1], "usb:") || g_str_has_prefix(c[1], "hp:/usb")
+				? "con il cavo USB" : "in rete", b);
+			g_signal_connect(b, "clicked", G_CALLBACK(st_aggiungi), riga);
+			g_free(nome);
+		}
+		g_strfreev(c);
+	}
+	gboolean ce = gtk_list_box_get_row_at_index(GTK_LIST_BOX(st_trovate), 0) != NULL;
+	const char *no = st_esito(righe, "ERRORE ");
+	st_dici(no ? no : ce ? NULL : "Non ho trovato stampanti da aggiungere. Controlla che sia accesa e collegata alla stessa "
+		"rete di questo computer, o con il cavo USB, poi riprova.");
+	gtk_widget_set_visible(st_trovate, ce);
+	gtk_widget_show_all(st_trovate);
+	st_aggiorna();
+	g_strfreev(righe);
+	g_free(uscita);
+}
+
+static void st_trova(void) {
+	if (st_al_lavoro) return;
+	GList *figli = gtk_container_get_children(GTK_CONTAINER(st_trovate));
+	for (GList *f = figli; f; f = f->next) gtk_widget_destroy(f->data);
+	g_list_free(figli);
+	gtk_widget_hide(st_trovate);
+	if (!st_esegui("trova", NULL, st_trovato, NULL)) { st_dici("Non riesco a cercare le stampanti."); return; }
+	st_cercato = TRUE;
+	st_dici("Cerco le stampanti, ci vogliono una decina di secondi.");
+}
+
+/* si installa dalla pagina Programmi, che mostra l'avanzamento */
+static void st_installa_clic(GtkButton *b, gpointer dati) {
+	(void)dati;
+	gtk_stack_set_visible_child_name(GTK_STACK(gtk_widget_get_ancestor(GTK_WIDGET(b), GTK_TYPE_STACK)), "programmi");
+	prog_esegui("installa", "stampanti");
+}
+
+/* alla chiusura: se si e' cercato ma non aggiunto niente, cups e avahi si spengono (lo script controlla) */
+static void st_chiudi(void) {
+	if (!st_cercato) return;
+	char *argv[] = {"doas", "-n", STAMPANTI, "spegni", NULL};
+	g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+		NULL, NULL, NULL, NULL);
+}
+
+static GtkWidget *stampanti(void) {
+	GtkWidget *g, *p = nuova_pagina("Stampanti", &g);
+	GtkWidget *scatola = g_object_get_data(G_OBJECT(p), "scatola");
+	st_stato = prog_etichetta("", NULL);
+	st_avviso = prog_etichetta("", NULL);
+	st_installa = gtk_button_new_with_label("Installa Stampanti");
+	st_cerca = gtk_button_new_with_label("Cerca stampanti");
+	g_signal_connect(st_installa, "clicked", G_CALLBACK(st_installa_clic), NULL);
+	g_signal_connect_swapped(st_cerca, "clicked", G_CALLBACK(st_trova), NULL);
+	GtkWidget *pulsanti = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+	gtk_box_pack_start(GTK_BOX(pulsanti), st_installa, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(pulsanti), st_cerca, FALSE, FALSE, 0);
+	st_aggiunte = gtk_list_box_new();
+	st_trovate = gtk_list_box_new();
+	for (GtkWidget **l = (GtkWidget *[]){st_aggiunte, st_trovate, NULL}; *l; l++)
+		gtk_list_box_set_selection_mode(GTK_LIST_BOX(*l), GTK_SELECTION_NONE);
+	for (GtkWidget **w = (GtkWidget *[]){st_stato, st_aggiunte, pulsanti, st_avviso, st_trovate, NULL}; *w; w++)
+		gtk_box_pack_start(GTK_BOX(scatola), *w, FALSE, FALSE, 0);
+	for (GtkWidget **w = (GtkWidget *[]){st_avviso, st_installa, st_cerca, st_aggiunte, st_trovate, NULL}; *w; w++)
+		gtk_widget_set_no_show_all(*w, TRUE);
+	/* lpstat solo quando la pagina si vede; dopo un'installazione dalla pagina Programmi si rilegge tornando qui */
+	g_signal_connect_swapped(scatola, "map", G_CALLBACK(st_aggiorna), NULL);
+	return p;
+}
+
 static GtkWidget *informazioni(void) {
 	GtkWidget *g, *p = nuova_pagina("Informazioni", &g);
 	testo(p, "Resurgo è un sistema operativo libero per far tornare utilizzabili i computer vecchi. "
@@ -1353,6 +1568,7 @@ int main(int argc, char **argv) {
 	gtk_window_set_title(GTK_WINDOW(finestra), "Impostazioni");
 	/* entra in uno schermo da 1024x600 con il pannello */
 	gtk_window_set_default_size(GTK_WINDOW(finestra), 820, 500);
+	g_signal_connect(finestra, "destroy", G_CALLBACK(st_chiudi), NULL);
 	g_signal_connect(finestra, "destroy", G_CALLBACK(gtk_main_quit), NULL);
 
 	GtkWidget *pile = gtk_stack_new();
@@ -1361,6 +1577,7 @@ int main(int argc, char **argv) {
 	gtk_stack_add_titled(GTK_STACK(pile), aspetto(), "aspetto", "Aspetto");
 	gtk_stack_add_titled(GTK_STACK(pile), rete(), "rete", "Rete");
 	gtk_stack_add_titled(GTK_STACK(pile), bluetooth(), "bluetooth", "Bluetooth");
+	gtk_stack_add_titled(GTK_STACK(pile), stampanti(), "stampanti", "Stampanti");
 	gtk_stack_add_titled(GTK_STACK(pile), privacy(), "privacy", "Privacy");
 	gtk_stack_add_titled(GTK_STACK(pile), programmi(), "programmi", "Programmi");
 	gtk_stack_add_titled(GTK_STACK(pile), aggiornamenti(), "aggiornamenti", "Aggiornamenti");

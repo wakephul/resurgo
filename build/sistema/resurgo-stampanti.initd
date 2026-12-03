@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+# le stampanti: cups e avahi partono all'avvio solo se e' stata aggiunta una stampante (resurgo-stampanti).
+# altrimenti non partono, e non tengono memoria
+description="stampanti, solo se ne e' stata aggiunta una"
+
+depend() {
+	need localmount dbus
+	after resurgo-programmi
+}
+
+start() {
+	ebegin "Stampanti"
+	/usr/sbin/resurgo-stampanti avvio > /dev/null
+	eend $?
+}

@@ -170,6 +170,35 @@ Pesa circa 27 MB nella radice prima della compressione (misurati in un container
 
 Non provato: il suono vero su una scheda audio (HDA o le altre), su un PC o nella macchina virtuale; la pagina Bluetooth con un adattatore vero (elenco, accoppiamento, cuffie che diventano l'uscita del suono); la regola di udev su un computer vero; il suono in Favilla dentro Resurgo; l'immagine intera non l'ho costruita, quindi i MB sono misurati in un container e non sull'immagine. L'agente di `bluetoothctl` è NoInputNoOutput: cuffie, casse e mouse vanno, le tastiere che chiedono di scrivere un codice no. I firmware bluetooth di Realtek e Broadcom non ci sono. La finestrella del volume non si chiude cliccando altrove se il puntatore non ci è mai entrato.
 
+## Stampanti
+
+Per stampare servono CUPS, i suoi filtri, Ghostscript e Avahi, che trova le stampanti in rete. Misurati con `apk add --simulate` in un container Alpine 3.24 sopra GTK e WebKit: 82 MB su x86_64, 87 su aarch64. Troppi per l'immagine, che è già il doppio dei 300 MB voluti, quindi stanno nel catalogo dei programmi:
+
+- **Stampanti** (`cups cups-client cups-filters ghostscript avahi avahi-tools`, circa 85 MB): le stampanti in rete di questi anni, che vanno senza driver (IPP Everywhere, AirPrint).
+- **Driver per stampanti vecchie** (in più `gutenprint-cups hplip splix brlaser`, circa 205 MB in tutto): Gutenprint da solo sono 70 MB e HPLIP 49, perché si porta dietro Python. foo2zjs in Alpine non c'è.
+
+Nell'immagine c'è solo `resurgo-stampanti` (8 KB), il servizio che lo chiama all'avvio e le regole di doas. Il pezzo di GTK che fa vedere le stampanti di CUPS nella finestra di stampa (`libprintbackend-cups.so`) c'era già, dentro `gtk+3.0`, con `cups-libs`: Favilla e gli altri programmi GTK vedono le stampanti appena CUPS gira.
+
+**La pagina Stampanti** nelle Impostazioni. Senza il programma dice cosa serve e ha "Installa Stampanti", che apre la pagina Programmi e lo installa lì, con la barra. Poi mostra le stampanti aggiunte, ognuna con "Stampa una pagina di prova" (`lp` come utente, con la pagina di prova di CUPS), e "Cerca stampanti": le trovate hanno "Aggiungi". Cerca e Aggiungi passano da `doas` con una regola per ogni comando esatto (`trova`, `aggiungi`, `spegni`); l'indirizzo scelto arriva allo script sullo standard input, e lo script lo accetta solo se è tra quelli che ha appena trovato lui.
+
+**Come le trova e le aggiunge** (`build/sistema/resurgo-stampanti`):
+- In rete: `avahi-browse` per 8 secondi sulle stampanti IPP. musl non sa risolvere i nomi `.local` (non c'è nss-mdns), e con l'indirizzo che dava CUPS (`ipps://Nome._ipps._tcp.local/`) la stampa restava ferma su "Unable to locate printer". Per questo si aggiungono con l'indirizzo IP visto da Avahi (`ipp://192.168.1.20:631/ipp/print`), con `lpadmin -m everywhere`, e se non va col driver generico di cups-filters (`driverless:`). Se il router dà un altro indirizzo alla stampante, Cerca la ritrova e Aggiungi aggiorna la stessa coda.
+- Con il cavo USB: `lpinfo` e il driver per quel modello (`lpinfo --device-id`, il primo che va bene). Se non c'è, la pagina dice di installare Driver per stampanti vecchie.
+- La prima stampante aggiunta diventa quella predefinita. Le stampanti non si condividono in rete (`printer-is-shared=false`).
+
+**Memoria.** CUPS e Avahi non sono in nessun runlevel. Partono quando si preme Cerca stampanti; se alla chiusura delle Impostazioni non è stata aggiunta nessuna stampante, si spengono di nuovo. Dopo la prima stampante aggiunta partono a ogni avvio (servizio `resurgo-stampanti`). In un container aarch64: cupsd 4,9 MB, avahi-daemon 2,5 MB (RSS).
+
+**Dove sta la configurazione.** `/etc` è in sola lettura: la prima volta lo script copia `/etc/cups` del pacchetto in `/var/lib/resurgo/stampanti/cups` e la monta sopra `/etc/cups`. Un file `.resurgo` dice se il montaggio si vede ancora: un programma installato dopo rimonta `/etc` e lo nasconde, e allora lo script rimonta. Alpine lascia amministrare CUPS solo al gruppo `lpadmin`, dove root non è (e `/etc/group` non si cambia): senza, `lpinfo` e `lpadmin` rispondevano Forbidden anche a root, quindi nella copia `SystemGroup` ha anche `root`. Le cartelle di CUPS in `/var` le crea lo script, perché `resurgo-programmi` toglie `/var` dallo strato.
+
+### Come l'ho provato
+
+- In un container Alpine 3.24 aarch64 con OpenRC, `/etc/cups` in sola lettura e una stampante finta IPP Everywhere (`ippeveprinter`, annunciata con Avahi, col nome "Prova Ufficio"): `trova` senza stampanti non trova niente; con la stampante la trova in 9 secondi, col nome giusto e l'indirizzo IP; `aggiungi` con un indirizzo inventato o vuoto rifiuta; con quello trovato aggiunge la coda `Prova_Ufficio` con IPP Everywhere e la fa predefinita; `lp` come utente qualsiasi manda la pagina di prova, e il lavoro finisce tra i completati; dopo, `trova` non la mostra più. `spegni` lascia accesi CUPS e Avahi se c'è una stampante, e li spegne se non c'è; `avvio` non accende niente senza stampanti, e con una stampante rimonta la configurazione e accende tutto.
+- `doas` con le regole dei comandi esatti, come utente del gruppo `resurgo`: `aggiungi` con l'indirizzo sullo standard input passa, `avvio` e `aggiungi` con un argomento in più no.
+- `lpinfo --device-id` coi driver installati trova Brother HL-2030 (brlaser) ed Epson Stylus Photo R220 (Gutenprint); senza driver non trova niente; la Samsung ML-1610 non la trova nemmeno con splix.
+- `resurgo-shell` (pagina Stampanti) si compila per aarch64 senza avvisi.
+
+Non provato: la pagina Stampanti a schermo (né in labwc né nella macchina virtuale); una stampante vera, in rete o USB; la finestra di stampa di Favilla con CUPS acceso; l'installazione dal catalogo dentro Resurgo (lo strato dei programmi con cups, il gruppo `lpadmin` creato nello strato, gli script di OpenRC di cups e avahi); x86 e x86_64 (solo la simulazione di apk). Le stampanti di rete senza IPP (JetDirect, LPD), cioè quelle vecchie in rete, non si trovano; le USB che vanno solo con IPP Everywhere vorrebbero ipp-usb, che Alpine non ha; non si toglie una stampante dalla pagina (solo con `lpadmin -x` dal terminale).
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
@@ -179,4 +208,5 @@ Non provato: il suono vero su una scheda audio (HDA o le altre), su un PC o nell
 - ~~I video senza WebKit~~: fatto il 03/12/2026, Favilla li apre in mpv (programma Video dai siti), vedi [modalita-web.md](modalita-web.md). Manca la prova dentro Resurgo e su un PC vero, con la decodifica della scheda video.
 - ~~L'ora giusta sui PC con la pila dell'orologio scarica~~: fatto il 03/12/2026, vedi sopra. Manca la prova vera con `PROVA=ora`, e con Windows sullo stesso disco l'orologio del computer resta in UTC.
 - ~~Audio e Bluetooth~~: fatto il 03/12/2026, vedi sopra. Manca la prova su un PC vero (suono, cuffie bluetooth), le tastiere bluetooth che chiedono un codice e i firmware bluetooth Realtek e Broadcom.
+- ~~Stampare~~: fatto il 03/12/2026, vedi sopra. Manca la prova con una stampante vera e la pagina a schermo; le stampanti vecchie in rete (senza IPP) non si trovano e una stampante non si toglie dalla pagina.
 - Gli scatti nella finestra del Mac non li ho misurati da fuori: dentro Resurgo il processore è quasi fermo.

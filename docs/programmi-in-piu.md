@@ -193,6 +193,8 @@ Le librerie video che l'immagine cancella (x265 e le altre, vedi sopra) restano 
 | Celluloid | celluloid, celluloid-lang | tutte | tutte | 100 |
 | Simple Scan | simple-scan, simple-scan-lang | tutte | tutte | 30 |
 | OCRmyPDF | ocrmypdf, tesseract-ocr-data-ita | completo | x86_64, aarch64 | 210 |
+| Stampanti | cups, cups-client, cups-filters, ghostscript, avahi, avahi-tools | tutte | tutte | 85 |
+| Driver per stampanti vecchie | quelli di Stampanti, gutenprint-cups, hplip, splix, brlaser | tutte | tutte | 205 |
 
 LibreOffice di Alpine si porta dietro Python e Qt 6: per questo pesa 570 MB. Firefox ESR prende `/usr/share/resurgo/programmi/firefox-policies.json`, copiato nella sua cartella `distribution` (che `resurgo-programmi` crea, se il pacchetto non ce l'ha): ricerca Mwmbl (quella del sistema) e via Google, niente posizione, telemetria, studi e Pocket. Spegne e blocca anche Safe Browsing, la protezione da siti di truffa e virus, perché chiede le liste a Google: è una scelta, come in Favilla, e chi usa Firefox ESR la perde. Non l'ho visto applicato: Firefox ESR non l'ho mai installato davvero. Di Firefox ESR in Alpine non c'è l'italiano (`firefox-esr-intl` porta solo icu), e nemmeno di Thunderbird.
 
