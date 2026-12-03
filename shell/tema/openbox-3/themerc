@@ -1,7 +1,6 @@
 # tema di resurgo per labwc: bordo sottile, barra del titolo a contrasto, niente ombre ne' angoli arrotondati
 border.width: 1
-padding.width: 10
-padding.height: 5
+window.titlebar.padding.width: 10
 window.active.border.color: #DCDCDC
 window.inactive.border.color: #DCDCDC
 window.active.title.bg.color: #F3F3F3
