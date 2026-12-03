@@ -1033,6 +1033,8 @@ static void bt_aggiorna(void) {
 			if (posto == 0) bt_pulsante(r, BT_SCOLLEGA, mac);
 			if (posto == 1) { bt_pulsante(r, BT_DIMENTICA, mac); bt_pulsante(r, BT_COLLEGA, mac); }
 			if (posto == 2) bt_pulsante(r, BT_ACCOPPIA, mac);
+			/* bt_elenco ha no_show_all: show_all su di lui non scende nelle righe */
+			gtk_widget_show_all(r);
 			gtk_list_box_insert(GTK_LIST_BOX(bt_elenco), r, -1);
 			g_free(nome);
 		}
@@ -1046,7 +1048,6 @@ static void bt_aggiorna(void) {
 		gtk_label_set_text(GTK_LABEL(bt_stato), "Il Bluetooth è acceso. Per aggiungere delle cuffie o un mouse: mettili in modo "
 			"accoppiamento e premi Cerca dispositivi.");
 	gtk_widget_set_visible(bt_elenco, righe);
-	gtk_widget_show_all(bt_elenco);
 	/* mentre bluetoothctl lavora niente altri clic */
 	for (GtkWidget **w = (GtkWidget *[]){bt_elenco, bt_cerca, bt_accendi, NULL}; *w; w++) gtk_widget_set_sensitive(*w, !bt_al_lavoro);
 }
@@ -1423,6 +1424,8 @@ static GtkWidget *st_riga(GtkWidget *elenco, const char *nome, const char *nota,
 	gtk_box_pack_start(GTK_BOX(r), testi, TRUE, TRUE, 0);
 	gtk_widget_set_valign(pulsante, GTK_ALIGN_CENTER);
 	gtk_box_pack_end(GTK_BOX(r), pulsante, FALSE, FALSE, 0);
+	/* l'elenco ha no_show_all: show_all su di lui non scende nelle righe */
+	gtk_widget_show_all(r);
 	gtk_list_box_insert(GTK_LIST_BOX(elenco), r, -1);
 	return r;
 }
@@ -1479,7 +1482,6 @@ static void st_aggiorna(void) {
 		"Favilla e dagli altri programmi." : "Non hai ancora aggiunto una stampante. Accendila, collegala alla stessa rete "
 		"di questo computer o con il cavo USB, poi premi Cerca stampanti.");
 	gtk_widget_set_visible(st_aggiunte, ce);
-	gtk_widget_show_all(st_aggiunte);
 	g_strfreev(righe);
 	g_free(uscita);
 }
@@ -1550,7 +1552,6 @@ static void st_trovato(GObject *o, GAsyncResult *r, gpointer dati) {
 	st_dici(no ? no : ce ? NULL : "Non ho trovato stampanti da aggiungere. Controlla che sia accesa e collegata alla stessa "
 		"rete di questo computer, o con il cavo USB, poi riprova.");
 	gtk_widget_set_visible(st_trovate, ce);
-	gtk_widget_show_all(st_trovate);
 	st_aggiorna();
 	g_strfreev(righe);
 	g_free(uscita);

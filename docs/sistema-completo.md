@@ -198,6 +198,8 @@ Nell'immagine c'è solo `resurgo-stampanti` (8 KB), il servizio che lo chiama al
 - `lpinfo --device-id` coi driver installati trova Brother HL-2030 (brlaser) ed Epson Stylus Photo R220 (Gutenprint); senza driver non trova niente; la Samsung ML-1610 non la trova nemmeno con splix.
 - `resurgo-shell` (pagina Stampanti) si compila per aarch64 senza avvisi.
 
+Le righe degli elenchi Stampanti e Bluetooth restavano vuote (niente nome né pulsanti): gli elenchi hanno no_show_all e `gtk_widget_show_all` su di loro non scende nelle righe; ora ogni riga si mostra prima di entrare nell'elenco. Solo compilato: la prova in Xvfb non è arrivata in fondo (il container si è fermato installando gtk).
+
 Non provato: la pagina Stampanti a schermo (né in labwc né nella macchina virtuale); una stampante vera, in rete o USB; la finestra di stampa di Favilla con CUPS acceso; l'installazione dal catalogo dentro Resurgo (lo strato dei programmi con cups, il gruppo `lpadmin` creato nello strato, gli script di OpenRC di cups e avahi); x86 e x86_64 (solo la simulazione di apk). Le stampanti di rete senza IPP (JetDirect, LPD), cioè quelle vecchie in rete, non si trovano; le USB che vanno solo con IPP Everywhere vorrebbero ipp-usb, che Alpine non ha; non si toglie una stampante dalla pagina (solo con `lpadmin -x` dal terminale).
 
 ## Testo grande e contrasto alto
