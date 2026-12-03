@@ -1425,7 +1425,7 @@ static void aggiungi_app(void) {
 
 /* ---- i preferiti: ~/.local/share/favilla/preferiti, una riga l'uno con gruppo, titolo e indirizzo separati da tab.
  * il gruppo e' vuoto per quelli messi dal menu, e' il browser (Chrome, Firefox...) per quelli che l'installatore ha
- * preso da windows. si vedono nella nuova scheda, che li toglie con favilla:togli?indirizzo. niente cartelle */
+ * preso da windows. si vedono nella nuova scheda, che li toglie con favilla:togli?gruppo%09indirizzo. niente cartelle */
 static char *file_preferiti(void) {
 	return g_build_filename(g_get_user_data_dir(), "favilla", "preferiti", NULL);
 }
@@ -1439,13 +1439,15 @@ static char **preferiti_righe(void) {
 	return r;
 }
 
-/* riscrive il file senza le righe di quell'indirizzo, e con la riga nuova in fondo se c'e': cosi' non ci sono doppioni */
-static gboolean preferiti_scrivi(const char *togli, const char *riga) {
+/* riscrive il file senza le righe di quell'indirizzo, e con la riga nuova in fondo se c'e': cosi' non ci sono doppioni.
+ * con un gruppo toglie solo la riga di quel gruppo: lo stesso sito puo' stare sotto Da Chrome e Da Firefox */
+static gboolean preferiti_scrivi(const char *gruppo, const char *togli, const char *riga) {
 	char **r = preferiti_righe();
 	GString *s = g_string_new(NULL);
 	for (char **l = r; *l; l++) {
 		char **c = g_strsplit(*l, "\t", 3);
-		if (g_strv_length(c) == 3 && g_strcmp0(c[2], togli)) g_string_append_printf(s, "%s\n", *l);
+		if (g_strv_length(c) == 3 && (g_strcmp0(c[2], togli) || (gruppo && g_strcmp0(c[0], gruppo))))
+			g_string_append_printf(s, "%s\n", *l);
 		g_strfreev(c);
 	}
 	if (riga) g_string_append(s, riga);
@@ -1468,7 +1470,8 @@ static char *preferiti_html(void) {
 		char **c = g_strsplit(*l, "\t", 3), *o = g_strv_length(c) == 3 ? origine_di(c[2]) : NULL;
 		if (o) {
 			char *t = g_markup_escape_text(*c[1] ? c[1] : c[2], -1), *u = g_markup_escape_text(c[2], -1);
-			char *togli = g_uri_escape_string(c[2], NULL, FALSE);
+			char *chi = g_strdup_printf("%s\t%s", c[0], c[2]), *togli = g_uri_escape_string(chi, NULL, FALSE);
+			g_free(chi);
 			if (*c[0] && g_strcmp0(c[0], gruppo)) {
 				char *g = g_markup_escape_text(c[0], -1);
 				g_string_append_printf(presi, "%s\t\t<details><summary>Da %s</summary><ul>\n", gruppo ? "\t\t</ul></details>\n" : "", g);
@@ -1502,7 +1505,7 @@ static void menu_preferito(Finestra *f) {
 	char *o = origine_di(uri);
 	if (!o) { barra_avviso(f, "Tra i preferiti si possono mettere solo i siti web."); return; }
 	char *titolo = g_strdup(t && *t ? t : uri), *riga = g_strdup_printf("\t%s\t%s\n", g_strdelimit(titolo, "\t\r\n", ' '), uri);
-	barra_avviso(f, preferiti_scrivi(uri, riga) ? "Fatto: la pagina è tra i preferiti, li trovi nella nuova scheda."
+	barra_avviso(f, preferiti_scrivi(NULL, uri, riga) ? "Fatto: la pagina è tra i preferiti, li trovi nella nuova scheda."
 		: "Non sono riuscito a salvare il preferito.");
 	g_free(riga);
 	g_free(titolo);
@@ -2033,8 +2036,8 @@ static gboolean decidi(WebKitWebView *v, WebKitPolicyDecision *d, WebKitPolicyDe
 	}
 	if (togli) {
 		/* la riga nella pagina la toglie nuova.html: niente ricarica, i gruppi aperti restano aperti */
-		char *u = g_uri_unescape_string(uri + strlen("favilla:togli?"), NULL);
-		if (u && *u) preferiti_scrivi(u, NULL);
+		char *u = g_uri_unescape_string(uri + strlen("favilla:togli?"), NULL), *tab = u ? strchr(u, '\t') : NULL;
+		if (tab) { *tab = 0; if (tab[1]) preferiti_scrivi(u, tab + 1, NULL); }
 		g_free(u);
 		return TRUE;
 	}

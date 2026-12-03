@@ -396,7 +396,7 @@ copia_documenti() { # cartella windows montata, destinazione (la cartella Da Win
 			# un file che non si legge non ferma il resto
 			cp -a "$d/$c" "$2/$nome/" 2>/dev/null || true
 		done
-		preferiti_di "$d" >> "$LAVORO/preferiti"
+		preferiti_di "$d" "$2" >> "$LAVORO/preferiti"
 	done
 	scrivi_preferiti "$LAVORO/preferiti" "$2"
 }
@@ -411,7 +411,7 @@ dentro() {
 # i preferiti dei browser di un utente di windows, una riga l'uno: browser, titolo, indirizzo separati da tab.
 # chrome ed edge dal json Bookmarks di ogni profilo, firefox da places.sqlite, internet explorer dai file .url.
 # su xp le cartelle hanno altri nomi, e nell'xp italiano sono tradotte (Impostazioni locali, Dati applicazioni)
-preferiti_di() { # cartella dell'utente
+preferiti_di() { # cartella dell'utente, cartella Da Windows (per la copia di places.sqlite)
 	for cart in "Chrome|AppData/Local/Google/Chrome/User Data" "Chrome|Local Settings/Application Data/Google/Chrome/User Data" \
 		"Chrome|Impostazioni locali/Dati applicazioni/Google/Chrome/User Data" "Edge|AppData/Local/Microsoft/Edge/User Data"; do
 		browser=${cart%%|*}
@@ -427,15 +427,18 @@ preferiti_di() { # cartella dell'utente
 		cart=$(dentro "$1" "$cart") || continue
 		for f in "$cart"/*/places.sqlite; do
 			[ -f "$f" ] || continue
-			# su una copia: windows e' montato in sola lettura, e quello che firefox non ha ancora riversato sta nel -wal
-			rm -f "$LAVORO"/places.sqlite*
-			cp "$f" "$LAVORO/places.sqlite" 2>/dev/null || continue
-			[ -f "$f-wal" ] && cp "$f-wal" "$LAVORO/places.sqlite-wal" 2>/dev/null
-			favilla-sql "$LAVORO/places.sqlite" "select 'Firefox', coalesce(nullif(b.title, ''), p.title, p.url), p.url
+			# su una copia: windows e' montato in sola lettura, e quello che firefox non ha ancora riversato sta nel -wal.
+			# la copia va sul disco di arrivo, non in /run: places.sqlite tiene anche la cronologia (decine di MB)
+			# e /run e' in ram, un quinto della memoria.
+			# ponytail: serve spazio libero quanto places.sqlite sulla destinazione, se manca quel profilo si salta
+			rm -f "$2"/.places.sqlite*
+			cp "$f" "$2/.places.sqlite" 2>/dev/null || continue
+			[ -f "$f-wal" ] && cp "$f-wal" "$2/.places.sqlite-wal" 2>/dev/null
+			favilla-sql "$2/.places.sqlite" "select 'Firefox', coalesce(nullif(b.title, ''), p.title, p.url), p.url
 				from moz_bookmarks b join moz_places p on p.id = b.fk where b.type = 1 order by b.parent, b.position" 2>/dev/null
 		done
 	done
-	rm -f "$LAVORO"/places.sqlite*
+	rm -f "$2"/.places.sqlite*
 	# ponytail: i preferiti del vecchio edge (prima del 2020) stanno in un database ESE, non si leggono
 	for cart in Favorites Preferiti; do
 		cart=$(dentro "$1" "$cart") || continue

@@ -46,7 +46,7 @@
 <script>
 	// dal pannello, "Aggiungi un sito": come si fa
 	if (location.search === '?aggiungi') document.getElementById('aggiungi').hidden = false;
-	// Togli: favilla toglie il preferito dal file (favilla:togli?indirizzo), qui sparisce la riga.
+	// Togli: favilla toglie il preferito dal file (favilla:togli?gruppo%09indirizzo), qui sparisce la riga.
 	// prima si va al link e poi si toglie la riga: un link staccato dalla pagina non si apre piu'
 	document.addEventListener('click', function (e) {
 		if (!e.target.classList || !e.target.classList.contains('togli')) return;
