@@ -284,6 +284,8 @@ attiva() {
 		fi
 		mount -t overlay "programmi-$d" -o "ro,lowerdir=$STRATO/$d:$PURO/$d" "/$d" || ok=1
 	done
+	# le regole di udev dei programmi (i telefoni di Telefoni, 69-libmtp.rules)
+	udevadm control --reload 2>/dev/null
 	return $ok
 }
 

@@ -225,6 +225,16 @@ echo 'rc_hotplug="bluetooth"' >> "$R/etc/rc.conf"
 mkdir -p "$R/etc/udev/rules.d"
 echo 'ACTION=="add", SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="host", ENV{IN_HOTPLUG}="1", RUN+="/etc/init.d/bluetooth --quiet start"' \
 	> "$R/etc/udev/rules.d/90-resurgo-bluetooth.rules"
+# chiavette, dischi esterni e schede sd: resurgo-dispositivi li monta in /run/media e il pannello li mostra.
+# staccato da udev (setsid, in fondo): ntfs-3g resta acceso finche' il disco e' montato. e i telefoni (mtp,
+# programma Telefoni del catalogo): 69-libmtp.rules li riconosce, qui diventano dell'utente (seatd non lo fa)
+printf '%s\n' \
+	'ACTION=="add|remove", SUBSYSTEM=="block", RUN+="/bin/sh -c '"'"'setsid /usr/sbin/resurgo-dispositivi udev </dev/null >/dev/null 2>&1 &'"'"'"' \
+	'ACTION=="add|bind", SUBSYSTEM=="usb", ENV{ID_MTP_DEVICE}=="1", GROUP="'"$UTENTE"'", MODE="0660"' \
+	> "$R/etc/udev/rules.d/90-resurgo-dispositivi.rules"
+install -Dm755 "$QUI/sistema/resurgo-dispositivi" "$R/usr/sbin/resurgo-dispositivi"
+printf '# il pannello toglie in sicurezza un disco (resurgo-dispositivi controlla il nome)\npermit nopass :resurgo cmd /usr/sbin/resurgo-dispositivi\n' > "$LAVORO/doas-dispositivi"
+install -Dm400 "$LAVORO/doas-dispositivi" "$R/etc/doas.d/resurgo-dispositivi.conf"
 
 echo resurgo > "$R/etc/hostname"
 printf '127.0.0.1\tresurgo localhost\n::1\t\tresurgo localhost\n' > "$R/etc/hosts"

@@ -1,0 +1,86 @@
+#!/bin/sh
+# chiavette, dischi esterni e schede sd: si montano da soli in /run/media/<nome>, per l'utente, e si tolgono in
+# sicurezza dal pannello. senza udisks e gvfs: udev chiama questo script, busybox mount fa il resto.
+#   resurgo-dispositivi udev          da udev (90-resurgo-dispositivi.rules), con ACTION e DEVNAME
+#   resurgo-dispositivi togli NOME    dal pannello via doas: sync e smonta /run/media/NOME. esce con 2 se e' in uso
+# /run/resurgo-dispositivi: una riga per disco montato, "dispositivo|cartella", la legge il pannello.
+# il disco di resurgo stesso (AVVIO, dati, sistema*) e quelli gia' montati non si toccano.
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+ELENCO=/run/resurgo-dispositivi
+BASE=/run/media
+UTENTE=1000
+
+exec 9> /run/resurgo-dispositivi.blocco
+flock 9
+
+# le righe di un dispositivo (campo 1) o di una cartella (campo 2), senza espressioni regolari
+riga() { awk -F'|' -v f="$1" -v v="$2" '$f == v' "$ELENCO" 2>/dev/null; }
+togli_riga() { awk -F'|' -v v="$1" '$1 != v' "$ELENCO" > "$ELENCO.nuovo" 2>/dev/null; mv -f "$ELENCO.nuovo" "$ELENCO"; }
+
+# il disco intero in /sys (di una partizione: la cartella sopra)
+disco() { d=$(readlink -f "/sys/class/block/${1##*/}"); [ -e "$d/partition" ] && d=${d%/*}; echo "$d"; }
+
+# usb, o una scheda sd nel lettore del portatile (mmc di tipo SD: l'emmc interna resta fuori)
+esterno() {
+	d=$(disco "$1")
+	case $d in */usb[0-9]*) return 0 ;; esac
+	[ "$(cat "$d/device/type" 2>/dev/null)" = SD ] || [ "$(cat "$d/removable" 2>/dev/null)" = 1 ]
+}
+
+aggiungi() {
+	dev=$1
+	grep -q "^$dev " /proc/mounts && return 0
+	tipo=$(blkid -s TYPE -o value "$dev" 2>/dev/null) nome=$(blkid -s LABEL -o value "$dev" 2>/dev/null)
+	case $nome in AVVIO|dati|sistema|sistemaA|sistemaB) return 0 ;; esac
+	case $tipo in vfat|exfat|ntfs|ext2|ext3|ext4) ;; *) return 0 ;; esac
+	[ -n "$nome" ] || nome=$(cat "$(disco "$dev")/device/model" 2>/dev/null)
+	# niente barre, a capo o | nel nome della cartella; niente nomi che cominciano col punto
+	nome=$(printf '%s' "$nome" | tr -d '/|\n\r' | sed 's/^[. ]*//; s/ *$//')
+	[ -n "$nome" ] || nome=${dev##*/}
+	c=$BASE/$nome n=2
+	while [ -e "$c" ]; do c="$BASE/$nome $n"; n=$((n + 1)); done
+	mkdir -p "$c"
+	o=nosuid,nodev,noatime
+	case $tipo in
+		vfat) mount -t vfat -o "$o,uid=$UTENTE,gid=$UTENTE,fmask=0133,dmask=0022,utf8,shortname=mixed,flush" "$dev" "$c" ;;
+		exfat) mount -t exfat -o "$o,uid=$UTENTE,gid=$UTENTE,fmask=0133,dmask=0022" "$dev" "$c" ;;
+		# windows ibernato o spento a meta': ntfs-3g non lo apre in scrittura, allora in sola lettura
+		# (senza il blocco: ntfs-3g resta acceso e lo terrebbe per sempre)
+		ntfs) ntfs-3g -o "$o,uid=$UTENTE,gid=$UTENTE,umask=0022" "$dev" "$c" 2>/dev/null 9>&- \
+			|| ntfs-3g -o "$o,ro,uid=$UTENTE,gid=$UTENTE,umask=0022" "$dev" "$c" 9>&- ;;
+		*) mount -t "$tipo" -o "$o" "$dev" "$c" ;;
+	esac || { rmdir "$c"; logger -t resurgo "dispositivi: $dev ($tipo) non montato"; return 1; }
+	echo "$dev|$c" >> "$ELENCO"
+	logger -t resurgo "dispositivi: $dev ($tipo) in $c"
+}
+
+# staccato senza toglierlo: si smonta lo stesso, quello che non era scritto e' perso
+via() {
+	c=$(riga 1 "$1" | cut -d'|' -f2-)
+	[ -n "$c" ] || return 0
+	umount -l "$c" 2>/dev/null; rmdir "$c" 2>/dev/null
+	togli_riga "$1"
+}
+
+case ${1:-} in
+	udev)
+		dev=${DEVNAME:-}
+		[ -b "$dev" ] || [ "${ACTION:-}" = remove ] || exit 0
+		case ${ACTION:-} in
+			add) esterno "$dev" && aggiungi "$dev" ;;
+			remove) via "$dev" ;;
+		esac ;;
+	togli)
+		# solo una cartella che sta nell'elenco
+		c=$BASE/${2:-}
+		case ${2:-} in ""|*/*|.*) exit 1 ;; esac
+		dev=$(riga 2 "$c" | cut -d'|' -f1)
+		[ -n "$dev" ] || exit 1
+		sync
+		umount "$c" 2>/dev/null || exit 2
+		rmdir "$c" 2>/dev/null
+		togli_riga "$dev" ;;
+	*) echo "uso: resurgo-dispositivi udev | togli NOME" >&2; exit 1 ;;
+esac
+exit 0

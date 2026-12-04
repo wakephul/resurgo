@@ -20,6 +20,9 @@ video|Video dai siti|Guarda in una finestra a parte i video di YouTube, PeerTube
 video|Video dai siti|Guarda in una finestra a parte i video di YouTube, PeerTube e altri siti, con meno fatica per il computer. Lo usa Favilla.|mpv yt-dlp-core yt-dlp-ejs yt-dlp-ejs-rt-quickjs|leggero|aarch64|130
 stampanti|Stampanti|Serve per stampare. Le stampanti in rete di questi anni le trova da sola, senza driver. Poi si aggiungono da Impostazioni, Stampanti.|cups cups-client cups-filters ghostscript avahi avahi-tools|leggero|x86 x86_64 aarch64|85
 stampanti-vecchie|Driver per stampanti vecchie|I driver per le stampanti che non vanno da sole, di solito quelle con il cavo USB: Epson, Canon, HP, Samsung, Brother e altre. Porta con sé anche Stampanti.|cups cups-client cups-filters ghostscript avahi avahi-tools gutenprint-cups hplip splix brlaser|leggero|x86 x86_64 aarch64|205
+# i telefoni android col cavo (mtp): gvfs si porta dietro gnome-online-accounts con gtk4 (41 MB), per questo non sta
+# nell'immagine. il pannello, quando riparte dopo l'installazione, fa rileggere i servizi al bus della sessione
+telefoni|Telefoni|Mostra in File le foto e i file del telefono attaccato col cavo. Sul telefono scegli Trasferimento file.|gvfs gvfs-mtp libmtp-udev|leggero|x86 x86_64 aarch64|41
 simple-scan|Simple Scan|Fa le scansioni con lo scanner e le salva in PDF.|simple-scan simple-scan-lang|leggero|x86 x86_64 aarch64|30
 searxng|SearXNG|Il motore di ricerca che gira sul tuo computer, senza Google e senza Bing. Lo usa Favilla.|searxng|completo|x86_64 aarch64|145
 ocrmypdf|OCRmyPDF|Rende cercabile il testo dei PDF scansionati. Si usa dal terminale.|ocrmypdf tesseract-ocr-data-ita|completo|x86_64 aarch64|210

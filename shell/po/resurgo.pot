@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: resurgo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 12:00+0000\n"
+"POT-Creation-Date: 2026-12-04 12:20+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -248,7 +248,7 @@ msgstr ""
 msgid "Quando chiudi il coperchio"
 msgstr ""
 
-#: shell/impostazioni.c:373 shell/pannello.c:1195
+#: shell/impostazioni.c:373 shell/pannello.c:1291
 msgid "Sospendi"
 msgstr ""
 
@@ -256,7 +256,7 @@ msgstr ""
 msgid "Riapri e sei dove eri"
 msgstr ""
 
-#: shell/impostazioni.c:374 shell/pannello.c:1190
+#: shell/impostazioni.c:374 shell/pannello.c:1286
 msgid "Spegni"
 msgstr ""
 
@@ -952,7 +952,7 @@ msgstr ""
 msgid "Progetto"
 msgstr ""
 
-#: shell/impostazioni.c:1732 shell/pannello.c:1189
+#: shell/impostazioni.c:1732 shell/pannello.c:1285
 msgid "Impostazioni"
 msgstr ""
 
@@ -1277,98 +1277,127 @@ msgstr ""
 msgid "In_dietro"
 msgstr ""
 
-#: shell/pannello.c:276
+#: shell/pannello.c:279
 msgid "Fissa nella barra"
 msgstr ""
 
-#: shell/pannello.c:276
+#: shell/pannello.c:279
 msgid "Togli dalla barra"
 msgstr ""
 
-#: shell/pannello.c:277
+#: shell/pannello.c:280
 msgid "Rimuovi app"
 msgstr ""
 
-#: shell/pannello.c:571
+#: shell/pannello.c:574
 msgid "Volume: muto"
 msgstr ""
 
-#: shell/pannello.c:571
+#: shell/pannello.c:574
 #, c-format
 msgid "Volume: %d%%"
 msgstr ""
 
-#: shell/pannello.c:658
+#: shell/pannello.c:661
 msgid "Volume"
 msgstr ""
 
-#: shell/pannello.c:664
+#: shell/pannello.c:667
 msgid "Muto"
 msgstr ""
 
+#: shell/pannello.c:729
+#, c-format
+msgid "Puoi staccare %s."
+msgstr ""
+
+#: shell/pannello.c:730
+#, c-format
+msgid "%s è ancora in uso. Chiudi i file aperti da lì e riprova."
+msgstr ""
+
+#: shell/pannello.c:731
+#, c-format
+msgid "Non sono riuscito a togliere %s. Riprova."
+msgstr ""
+
+#: shell/pannello.c:733 shell/pannello.c:1358
+msgid "Chiavette e dischi"
+msgstr ""
+
+#: shell/pannello.c:759
+#, c-format
+msgid "Apri %s"
+msgstr ""
+
+#: shell/pannello.c:765
+#, c-format
+msgid "Togli %s in sicurezza"
+msgstr ""
+
 #. traduttori: i sette giorni corti, da lunedi', separati da uno spazio
-#: shell/pannello.c:688
+#: shell/pannello.c:783
 msgid "lun mar mer gio ven sab dom"
 msgstr ""
 
 #. traduttori: i dodici mesi corti, separati da uno spazio
-#: shell/pannello.c:690
+#: shell/pannello.c:785
 msgid "gen feb mar apr mag giu lug ago set ott nov dic"
 msgstr ""
 
-#: shell/pannello.c:700
+#: shell/pannello.c:795
 msgid ""
 "%H:%M\n"
 "%d/%m/%Y"
 msgstr ""
 
-#: shell/pannello.c:723
+#: shell/pannello.c:818
 #, c-format
 msgid "Rete collegata (%s)"
 msgstr ""
 
-#: shell/pannello.c:723
+#: shell/pannello.c:818
 msgid "Nessuna rete"
 msgstr ""
 
-#: shell/pannello.c:960
+#: shell/pannello.c:1056
 msgid "Aggiungi un sito"
 msgstr ""
 
-#: shell/pannello.c:1053
+#: shell/pannello.c:1149
 msgid "Casa"
 msgstr ""
 
-#: shell/pannello.c:1058
+#: shell/pannello.c:1154
 #, c-format
 msgid "Cerca sul web: %s"
 msgstr ""
 
-#: shell/pannello.c:1097
+#: shell/pannello.c:1193
 msgid "Cerca tra le app, i file o sul web"
 msgstr ""
 
-#: shell/pannello.c:1158
+#: shell/pannello.c:1254
 msgid "Cerca un programma"
 msgstr ""
 
-#: shell/pannello.c:1191
+#: shell/pannello.c:1287
 msgid "Riavvia"
 msgstr ""
 
-#: shell/pannello.c:1221
+#: shell/pannello.c:1317
 msgid "Programmi (tasto Super)"
 msgstr ""
 
-#: shell/pannello.c:1256
+#: shell/pannello.c:1352
 msgid "Accedi alla rete"
 msgstr ""
 
-#: shell/pannello.c:1257
+#: shell/pannello.c:1353
 msgid "Questa rete chiede di entrare da una sua pagina prima di usare internet"
 msgstr ""
 
-#: shell/pannello.c:1281
+#: shell/pannello.c:1382
 msgid "Cerca"
 msgstr ""
 
@@ -1517,57 +1546,67 @@ msgid ""
 msgstr ""
 
 #: catalogo.c:41
-msgid "Simple Scan"
+msgid "Telefoni"
 msgstr ""
 
 #: catalogo.c:42
-msgid "Fa le scansioni con lo scanner e le salva in PDF."
+msgid ""
+"Mostra in File le foto e i file del telefono attaccato col cavo. Sul "
+"telefono scegli Trasferimento file."
 msgstr ""
 
 #: catalogo.c:44
-msgid "SearXNG"
+msgid "Simple Scan"
 msgstr ""
 
 #: catalogo.c:45
+msgid "Fa le scansioni con lo scanner e le salva in PDF."
+msgstr ""
+
+#: catalogo.c:47
+msgid "SearXNG"
+msgstr ""
+
+#: catalogo.c:48
 msgid ""
 "Il motore di ricerca che gira sul tuo computer, senza Google e senza Bing. "
 "Lo usa Favilla."
 msgstr ""
 
-#: catalogo.c:47
+#: catalogo.c:50
 msgid "OCRmyPDF"
 msgstr ""
 
-#: catalogo.c:48
+#: catalogo.c:51
 msgid "Rende cercabile il testo dei PDF scansionati. Si usa dal terminale."
 msgstr ""
 
-#: catalogo.c:50
+#: catalogo.c:53
 msgid "Flatpak"
 msgstr ""
 
-#: catalogo.c:51
+#: catalogo.c:54
 msgid ""
 "Serve per i programmi di Flathub qui sotto, solo quelli liberi. Ognuno gira "
 "chiuso nella sua gabbia."
 msgstr ""
 
-#: catalogo.c:53
+#: catalogo.c:56
 msgid "ONLYOFFICE"
 msgstr ""
 
-#: catalogo.c:54
+#: catalogo.c:57
 msgid ""
 "Testi, fogli di calcolo e presentazioni, apre bene i file di Word, Excel e "
 "PowerPoint. Arriva da Flathub: il primo programma di Flathub scarica anche "
 "una base comune, da 700 MB a 1 GB."
 msgstr ""
 
-#: catalogo.c:56
+#: catalogo.c:59
 msgid "Ungoogled Chromium"
 msgstr ""
 
-#: catalogo.c:57
+#: catalogo.c:60
 msgid ""
 "Chromium senza Google, per i siti che vanno solo con Chrome. Arriva da "
 "Flathub: il primo programma di Flathub scarica anche una base comune, da 700 "
@@ -2012,155 +2051,155 @@ msgstr ""
 msgid "Scarico e installo %s da Flathub"
 msgstr ""
 
-#: build/sistema/resurgo-programmi:296 build/sistema/resurgo-stampanti:28
+#: build/sistema/resurgo-programmi:298 build/sistema/resurgo-stampanti:28
 #: build/sistema/resurgo-stampanti:128
 msgid "Serve l'amministratore."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:300
+#: build/sistema/resurgo-programmi:302
 msgid "Sto già installando un altro programma: aspetta che finisca."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:307
+#: build/sistema/resurgo-programmi:309
 msgid "e"
 msgstr ""
 
-#: build/sistema/resurgo-programmi:314
+#: build/sistema/resurgo-programmi:316
 msgid ""
 "Resurgo non è installato su questo computer: quando lo spegni, i programmi "
 "aggiunti spariscono."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:326 build/sistema/resurgo-programmi:400
+#: build/sistema/resurgo-programmi:328 build/sistema/resurgo-programmi:402
 msgid "Questo programma non c'è."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:328
+#: build/sistema/resurgo-programmi:330
 msgid "Questo computer non basta per i programmi di Flathub."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:333
+#: build/sistema/resurgo-programmi:335
 msgid "È già installato."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:348
+#: build/sistema/resurgo-programmi:350
 #, sh-printf-format
 msgid "Non c'è abbastanza spazio: servono circa %s MB liberi."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:353 build/sistema/resurgo-programmi:467
+#: build/sistema/resurgo-programmi:355 build/sistema/resurgo-programmi:469
 msgid "Cerco i programmi in rete"
 msgstr ""
 
-#: build/sistema/resurgo-programmi:356 build/sistema/resurgo-programmi:470
+#: build/sistema/resurgo-programmi:358 build/sistema/resurgo-programmi:472
 msgid ""
 "Non riesco a raggiungere i programmi in rete. Controlla di essere collegato."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:357
+#: build/sistema/resurgo-programmi:359
 #, sh-printf-format
 msgid "Scarico e installo %s"
 msgstr ""
 
-#: build/sistema/resurgo-programmi:365 build/sistema/resurgo-programmi:385
+#: build/sistema/resurgo-programmi:367 build/sistema/resurgo-programmi:387
 msgid "Non sono riuscito a installarlo. Riprova più tardi."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:368
+#: build/sistema/resurgo-programmi:370
 msgid "Lo metto nel menu"
 msgstr ""
 
-#: build/sistema/resurgo-programmi:395
+#: build/sistema/resurgo-programmi:397
 #, sh-printf-format
 msgid "%s sono installati. Li trovi nel menu."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:395
+#: build/sistema/resurgo-programmi:397
 #, sh-printf-format
 msgid "%s è installato. Lo trovi nel menu."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:401
+#: build/sistema/resurgo-programmi:403
 msgid "Non era installato."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:407
+#: build/sistema/resurgo-programmi:409
 msgid "Aspetta che i programmi in più siano di nuovo pronti, poi riprova."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:409 build/sistema/resurgo-programmi:429
+#: build/sistema/resurgo-programmi:411 build/sistema/resurgo-programmi:431
 #, sh-printf-format
 msgid "Tolgo %s"
 msgstr ""
 
-#: build/sistema/resurgo-programmi:410 build/sistema/resurgo-programmi:435
+#: build/sistema/resurgo-programmi:412 build/sistema/resurgo-programmi:437
 msgid "Non sono riuscito a toglierlo."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:417 build/sistema/resurgo-programmi:450
+#: build/sistema/resurgo-programmi:419 build/sistema/resurgo-programmi:452
 #, sh-printf-format
 msgid "%s è stato tolto."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:422
+#: build/sistema/resurgo-programmi:424
 #, sh-printf-format
 msgid "Prima togli %s."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:438
+#: build/sistema/resurgo-programmi:440
 msgid "Rifaccio il menu"
 msgstr ""
 
-#: build/sistema/resurgo-programmi:450
+#: build/sistema/resurgo-programmi:452
 #, sh-printf-format
 msgid "%s sono stati tolti."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:457
+#: build/sistema/resurgo-programmi:459
 msgid ""
 "Resurgo non è installato su questo computer: non c'è niente da riparare."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:471
+#: build/sistema/resurgo-programmi:473
 msgid "Rimetto i programmi in più"
 msgstr ""
 
-#: build/sistema/resurgo-programmi:477
+#: build/sistema/resurgo-programmi:479
 msgid "Non sono riuscito a rimettere i programmi. Riprova più tardi."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:480
+#: build/sistema/resurgo-programmi:482
 msgid "Li metto nel menu"
 msgstr ""
 
-#: build/sistema/resurgo-programmi:495
+#: build/sistema/resurgo-programmi:497
 msgid ""
 "Non sono riuscito a rimettere i programmi di Flathub. Riprova più tardi."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:500
+#: build/sistema/resurgo-programmi:502
 msgid "I programmi in più sono di nuovo a posto."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:523
+#: build/sistema/resurgo-programmi:525
 msgid "Sto rimettendo i programmi in più per la nuova versione di Resurgo."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:533
+#: build/sistema/resurgo-programmi:535
 msgid "I programmi in più sono di nuovo pronti."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:534
+#: build/sistema/resurgo-programmi:536
 msgid ""
 "Non sono riuscito a rimettere i programmi in più. Riprova da Impostazioni, "
 "Programmi."
 msgstr ""
 
-#: build/sistema/resurgo-programmi:544
+#: build/sistema/resurgo-programmi:546
 msgid "uso: resurgo-programmi installa ID"
 msgstr ""
 
-#: build/sistema/resurgo-programmi:546
+#: build/sistema/resurgo-programmi:548
 msgid "uso: resurgo-programmi togli ID"
 msgstr ""
 

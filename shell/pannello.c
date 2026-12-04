@@ -13,6 +13,8 @@
  * da capo (lo manda resurgo-aspetto quando cambia lo stile).
  * il volume e' quello dell'uscita in uso di pipewire, con wpctl; SIGUSR2 lo fa rileggere (i tasti del volume).
  * a batteria, dopo i minuti scelti senza usarlo, sospende (resurgo-sospendi via doas); Sospendi anche nel menu.
+ * chiavette e dischi esterni: li monta resurgo-dispositivi (da udev) e li scrive in /run/resurgo-dispositivi;
+ * qui l'icona del disco con Apri e Togli in sicurezza, e un disco nuovo si apre da solo in File.
  */
 #include <gtk/gtk.h>
 #include <gdk/gdkwayland.h>
@@ -37,6 +39,7 @@ static gboolean mac, web;
 static char **argomenti;
 static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria, *batteria_icona, *batteria_testo, *programmi, *portale;
 static gboolean portale_visto;
+static GtkWidget *dischi;
 /* windows: i fissati e le finestre (fissi, compiti); mac: il dock e il nome del programma attivo.
  * nel modo web anche la barra windows ha un dock, coi puntini */
 static GtkWidget *fissi, *compiti, *dock, *attivo;
@@ -680,6 +683,98 @@ static void apri_portale(void) {
 	g_free(url);
 }
 
+/* ---- chiavette e dischi esterni ---- */
+
+#define DISCHI "/run/resurgo-dispositivi"
+static GPtrArray *cartelle;  /* /run/media/NOME, nell'ordine in cui sono arrivati */
+static GHashTable *visti;    /* quelli gia' visti: si apre da solo solo un disco nuovo */
+
+static void apri_cartella(const char *c) {
+	char *argv[] = {"pcmanfm", (char *)c, NULL};
+	g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+}
+
+static void dischi_leggi(void) {
+	char *testo = leggi(DISCHI);
+	char **righe = g_strsplit(testo ? testo : "", "\n", -1);
+	gboolean primo = !visti;
+	if (!visti) visti = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+	if (cartelle) g_ptr_array_free(cartelle, TRUE);
+	cartelle = g_ptr_array_new_with_free_func(g_free);
+	GHashTable *ora = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+	for (char **r = righe; *r; r++) {
+		char *c = strchr(*r, '|');
+		if (!c || !g_str_has_prefix(c + 1, "/run/media/")) continue;
+		g_ptr_array_add(cartelle, g_strdup(c + 1));
+		g_hash_table_add(ora, g_strdup(c + 1));
+		/* all'avvio del pannello no: quelli gia' attaccati non si aprono da soli a ogni accesso */
+		if (!primo && !g_hash_table_contains(visti, c + 1)) apri_cartella(c + 1);
+	}
+	g_hash_table_destroy(visti);
+	visti = ora;
+	g_strfreev(righe);
+	g_free(testo);
+	gtk_widget_set_visible(dischi, cartelle->len > 0);
+}
+
+static void dischi_cambiati(GFileMonitor *m, GFile *f, GFile *a, GFileMonitorEvent e, gpointer d) {
+	(void)m; (void)f; (void)a; (void)e; (void)d;
+	dischi_leggi();
+}
+
+static void tolto(GObject *o, GAsyncResult *r, gpointer dati) {
+	char *nome = dati;
+	GSubprocess *p = G_SUBPROCESS(o);
+	int stato = g_subprocess_wait_finish(p, r, NULL) && g_subprocess_get_if_exited(p) ? g_subprocess_get_exit_status(p) : 1;
+	char *frase = stato == 0 ? g_strdup_printf(_("Puoi staccare %s."), nome)
+		: stato == 2 ? g_strdup_printf(_("%s è ancora in uso. Chiudi i file aperti da lì e riprova."), nome)
+		: g_strdup_printf(_("Non sono riuscito a togliere %s. Riprova."), nome);
+	GtkWidget *d = gtk_message_dialog_new(NULL, 0, stato == 0 ? GTK_MESSAGE_INFO : GTK_MESSAGE_WARNING, GTK_BUTTONS_OK, "%s", frase);
+	gtk_window_set_title(GTK_WINDOW(d), _("Chiavette e dischi"));
+	g_signal_connect(d, "response", G_CALLBACK(gtk_widget_destroy), NULL);
+	gtk_widget_show(d);
+	g_free(frase); g_free(nome);
+	g_object_unref(p);
+	dischi_leggi();
+}
+
+static void togli_disco(GtkMenuItem *v, gpointer d) {
+	(void)d;
+	const char *nome = g_object_get_data(G_OBJECT(v), "nome");
+	GSubprocess *p = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, NULL, "doas", "-n", "/usr/sbin/resurgo-dispositivi", "togli", nome, NULL);
+	if (p) g_subprocess_wait_async(p, NULL, tolto, g_strdup(nome));
+}
+
+static void apri_disco(GtkMenuItem *v, gpointer d) {
+	(void)d;
+	apri_cartella(g_object_get_data(G_OBJECT(v), "cartella"));
+}
+
+static void menu_dischi(GtkWidget *b, gpointer d) {
+	(void)d;
+	GtkWidget *m = gtk_menu_new();
+	for (guint k = 0; k < cartelle->len; k++) {
+		const char *c = cartelle->pdata[k], *nome = c + strlen("/run/media/");
+		if (k) gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+		char *t = g_strdup_printf(_("Apri %s"), nome);
+		GtkWidget *v = gtk_menu_item_new_with_label(t);
+		g_free(t);
+		g_object_set_data_full(G_OBJECT(v), "cartella", g_strdup(c), g_free);
+		g_signal_connect(v, "activate", G_CALLBACK(apri_disco), NULL);
+		gtk_menu_shell_append(GTK_MENU_SHELL(m), v);
+		t = g_strdup_printf(_("Togli %s in sicurezza"), nome);
+		v = gtk_menu_item_new_with_label(t);
+		g_free(t);
+		g_object_set_data_full(G_OBJECT(v), "nome", g_strdup(nome), g_free);
+		g_signal_connect(v, "activate", G_CALLBACK(togli_disco), NULL);
+		gtk_menu_shell_append(GTK_MENU_SHELL(m), v);
+	}
+	g_signal_connect(m, "deactivate", G_CALLBACK(gtk_widget_destroy), NULL);
+	gtk_widget_show_all(m);
+	gtk_menu_popup_at_widget(GTK_MENU(m), b, mac ? GDK_GRAVITY_SOUTH_WEST : GDK_GRAVITY_NORTH_WEST,
+		mac ? GDK_GRAVITY_NORTH_WEST : GDK_GRAVITY_SOUTH_WEST, NULL);
+}
+
 static gboolean aggiorna(gpointer dati) {
 	(void)dati;
 	GDateTime *ora = g_date_time_new_now_local();
@@ -770,6 +865,7 @@ static gboolean aggiorna(gpointer dati) {
 	if (c && !portale_visto) apri_portale();
 	portale_visto = c;
 	g_free(indirizzo_portale);
+	dischi_leggi();
 	volume_mostra(NULL);
 	inattivo_leggi();
 	return G_SOURCE_CONTINUE;
@@ -1258,6 +1354,11 @@ static void stato(GtkWidget *scatola) {
 	gtk_widget_set_no_show_all(portale, TRUE);
 	g_signal_connect(portale, "clicked", G_CALLBACK(apri_portale), NULL);
 	gtk_box_pack_end(GTK_BOX(scatola), portale, FALSE, FALSE, 4);
+	dischi = gtk_button_new_from_icon_name("drive-removable-media-symbolic", GTK_ICON_SIZE_BUTTON);
+	gtk_widget_set_tooltip_text(dischi, _("Chiavette e dischi"));
+	gtk_widget_set_no_show_all(dischi, TRUE);
+	g_signal_connect(dischi, "clicked", G_CALLBACK(menu_dischi), NULL);
+	gtk_box_pack_end(GTK_BOX(scatola), dischi, FALSE, FALSE, 0);
 }
 
 static void barra_windows(void) {
@@ -1340,6 +1441,15 @@ int main(int argc, char **argv) {
 	ascolta_finestre();
 	aggiorna(NULL);
 	g_timeout_add_seconds(10, aggiorna, NULL);
+	/* un disco attaccato si vede subito, non al giro dopo */
+	GFile *f = g_file_new_for_path(DISCHI);
+	GFileMonitor *mon = g_file_monitor_file(f, G_FILE_MONITOR_NONE, NULL, NULL);
+	if (mon) g_signal_connect(mon, "changed", G_CALLBACK(dischi_cambiati), NULL);
+	g_object_unref(f);
+	/* i servizi di un programma appena installato (gvfs di Telefoni): il pannello riparte dopo ogni installazione */
+	GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+	if (bus) g_dbus_connection_call(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+		"org.freedesktop.DBus", "ReloadConfig", NULL, NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
 	g_unix_signal_add(SIGUSR1, alterna_menu, NULL);
 	g_unix_signal_add(SIGHUP, riparti, NULL);
 	g_unix_signal_add(SIGUSR2, volume_mostra, NULL);
