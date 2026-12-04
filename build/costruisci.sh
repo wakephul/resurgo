@@ -102,9 +102,13 @@ apk --root "$R" --arch "$ARCH" add --initdb --no-cache -q \
 if [ "$KERNEL" = lts ]; then
 	K=$(ls "$R/lib/modules")
 	M="$R/lib/modules/$K/kernel"
-	# infiniband, webcam e tv, macchine virtuali altrui, schede amd dal 2014 (amdgpu) e intel xe, filesystem da server,
+	# infiniband, tv e schede di acquisizione (delle webcam restano solo quelle usb, uvc, per le videochiamate
+	# con firefox o librewolf: circa 0,6 MB), macchine virtuali altrui, schede amd dal 2014 (amdgpu) e intel xe, filesystem da server,
 	# schede di rete e dischi da server (10-100 Gbit, fibre channel, target scsi)
-	rm -rf "$M/drivers/infiniband" "$M/drivers/media" "$M/drivers/xen" "$M/drivers/vfio" "$M/drivers/vdpa" \
+	find "$M/drivers/media" -mindepth 1 -maxdepth 1 ! -name usb ! -name common ! -name v4l2-core ! -name mc -exec rm -rf {} +
+	find "$M/drivers/media/usb" -mindepth 1 -maxdepth 1 ! -name uvc -exec rm -rf {} +
+	find "$M/drivers/media/common" -mindepth 1 -maxdepth 1 ! -name videobuf2 ! -name 'uvc.ko*' -exec rm -rf {} +
+	rm -rf "$M/drivers/infiniband" "$M/drivers/xen" "$M/drivers/vfio" "$M/drivers/vdpa" \
 		"$M/drivers/vhost" "$M/drivers/iio" "$M/drivers/gpu/drm/amd" "$M/drivers/gpu/drm/xe" \
 		"$M/fs/btrfs" "$M/fs/xfs" "$M/fs/ocfs2" "$M/fs/gfs2" "$M/fs/ceph" "$M/fs/jfs" "$M/fs/nilfs2" "$M/fs/orangefs" \
 		"$M/fs/dlm" "$M/fs/bcachefs" "$M/net/ceph" "$M/net/rds" "$M/net/sunrpc/xprtrdma" \
@@ -166,7 +170,7 @@ find "$R/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it ! -name en
 # radio (icy). l'aac lo decodifica faad, che sta in bad. gli altri plugin e le loro librerie vanno via qui sotto
 apk --root "$R" info -L gst-plugins-good | grep 'gstreamer-1.0/.*\.so$' \
 	| grep -v -E 'autodetect|pulseaudio|isomp4|matroska|audioparsers|mpg123|wavparse|id3demux|icydemux' | (cd "$R" && xargs rm -f)
-# pipewire: niente telecamere (libcamera si porta dietro la grafica, e il kernel non ha i driver delle webcam)
+# pipewire: niente telecamere (libcamera si porta dietro la grafica; firefox e librewolf aprono /dev/video* da soli)
 # e niente audio in rete (roc)
 rm -rf "$R/usr/lib/spa-0.2/libcamera" "$R/usr/lib/spa-0.2/v4l2" "$R/usr/lib/libcamera" "$R/usr/libexec/libcamera" \
 	"$R"/usr/lib/pipewire-0.3/libpipewire-module-roc-*.so

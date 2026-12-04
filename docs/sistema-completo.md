@@ -301,6 +301,27 @@ Il pannello rilegge il file ogni 10 secondi (`shell/pannello.c`): finché c'è m
 
 Non provato: un portale vero (albergo, treno), il pulsante visto a schermo, Favilla che apre davvero la pagina. Le reti che chiudono tutto il DNS esterno e non rispondono nemmeno col loro non si riconoscono (resta "nessuna risposta"); con `DNS=ricorsivo` unbound chiede ai server radice, che dietro un portale di solito non rispondono, quindi anche lì il portale si vede solo se la rete risponde lei al DNS. Se il pannello riparte (cambio di stile) mentre la pagina c'è, Favilla si riapre una volta.
 
+## Videochiamate
+
+Meet, Jitsi, Zoom e Teams dal browser vogliono WebRTC. Il WebKitGTK di Alpine 3.24 (2.48.7, aarch64) è compilato senza: l'ho provato in un container, una pagina servita da `localhost` (contesto sicuro) vede `RTCPeerConnection` indefinito e `navigator.mediaDevices` indefinito, anche accendendo `enable-media-stream`. Quindi in Favilla non c'è getUserMedia e nessuna pagina può chiedere webcam o microfono: non c'è nessun permesso da collegare. Ricompilare WebKit con WebRTC vorrebbe gst-plugins-bad con webrtc, libnice e srtp, decine di MB, e una compilazione di WebKit per ogni architettura: non l'ho fatto.
+
+Le chiamate si fanno con Firefox (x86) o LibreWolf (x86_64, aarch64) del catalogo, che hanno WebRTC e chiedono loro il permesso per webcam e microfono.
+
+- **Favilla** (`favilla/favilla.c`, r20): quando una pagina di chiamata arriva nella scheda davanti (meet.google.com, meet.jit.si, 8x8.vc, teams.microsoft.com, teams.live.com, whereby.com, e `/wc/` di zoom.us, cioè la chiamata dal browser), la barra dice "Favilla non sa fare le videochiamate: aprila con LibreWolf" e Apri la passa al browser. Se non è installato, Installa apre le Impostazioni sulla pagina dei programmi (come per Video dai siti). Le frasi sono in gettext nelle cinque lingue.
+- **Webcam**: `costruisci.sh` toglieva tutto `drivers/media`. Ora restano le webcam USB (`media/usb/uvc`, `media/common/uvc.ko`, `media/common/videobuf2`, `media/v4l2-core`, `media/mc`): 20 moduli, 660 KB, il resto (TV, schede di acquisizione) va via come prima. udev li carica quando si attacca una webcam (84 alias USB in `modules.alias`). Firefox e LibreWolf leggono `/dev/video*` da soli, e l'utente è già nel gruppo `video`. Le telecamere di PipeWire (spa v4l2, libcamera) restano fuori: servirebbero solo ai programmi di Flathub che passano dal portale.
+- **Microfono**: c'era già, PipeWire con pipewire-pulse.
+
+In più: 0,66 MB di moduli nell'immagine, circa 1 KB in Favilla. Memoria: niente finché non si attacca una webcam.
+
+### Come l'ho provato
+
+- `favilla` (r20) si compila per aarch64 senza avvisi; `build/lingue.sh` non trova frasi senza traduzione.
+- In un container Alpine 3.24 arm64 con Xvfb, Favilla su una pagina finta servita come `meet.jit.si` (in `/etc/hosts`): la barra compare con Installa e Non ora; con un finto `librewolf` nel PATH compare con Apri, e Apri lo lancia con l'indirizzo della pagina. Su `localhost` la barra non compare.
+- Con `linux-lts` 6.18.66 nel container: la potatura lascia 20 moduli in `drivers/media`, `depmod` va e `modprobe --show-depends uvcvideo` trova tutta la catena (i2c-core, usbcore, mc, videobuf2, videodev, uvc).
+- `build/prova/webcam.start` (`PROVA=webcam`) dice sulla seriale quanti moduli ci sono, se `uvcvideo` si carica, se c'è `/dev/video` e il gruppo `video`. Non l'ho fatta girare: l'immagine la costruisce la tappa finale.
+
+Non provato: una webcam vera, una chiamata vera in Firefox o LibreWolf dentro Resurgo, x86 e x86_64 (i moduli sono gli stessi del kernel lts, la potatura non dipende dall'architettura). LibreWolf nel catalogo è per i computer completi: su un x86_64 normale le Impostazioni lo mostrano come troppo pesante. Il kernel `virt` non ha i driver delle webcam.
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
@@ -316,3 +337,4 @@ Non provato: un portale vero (albergo, treno), il pulsante visto a schermo, Favi
 - Gli scatti nella finestra del Mac non li ho misurati da fuori: dentro Resurgo il processore è quasi fermo.
 - ~~Testo grande e contrasto alto~~: fatto il 03/12/2026, vedi sopra. Manca la prova a schermo (GTK che cambia subito, labwc, lo zoom di Favilla) e i programmi non GTK non li seguono.
 - ~~Wi-Fi con la pagina di accesso (albergo, treno, biblioteca)~~: fatto il 04/12/2026, vedi sopra. Manca la prova con `PROVA=portale` e con un portale vero; non si riconoscono le reti che non lasciano passare nessun DNS.
+- Videochiamate in Favilla: non si possono fare, il WebKitGTK di Alpine è senza WebRTC e senza getUserMedia (provato il 04/12/2026, vedi sopra). Favilla manda le chiamate a Firefox o LibreWolf, e nell'immagine ci sono i driver delle webcam USB. Manca la prova con una webcam vera e con `PROVA=webcam`.

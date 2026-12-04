@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: favilla\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 14:54+0000\n"
+"POT-Creation-Date: 2026-12-04 12:09+0000\n"
 "PO-Revision-Date: 2026-12-03 14:34+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -17,266 +17,305 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: favilla/favilla.c:330
+#: favilla/favilla.c:332
 msgid "Collegamento protetto"
 msgstr "Secure connection"
 
-#: favilla/favilla.c:330
+#: favilla/favilla.c:332
 msgid "Collegamento non protetto"
 msgstr "Insecure connection"
 
-#: favilla/favilla.c:397 favilla/favilla.c:1550 favilla/favilla.c:1926
+#: favilla/favilla.c:404 favilla/favilla.c:1641 favilla/favilla.c:2018
 msgid "Nuova scheda"
 msgstr "New tab"
 
-#: favilla/favilla.c:410
+#: favilla/favilla.c:417
 msgid "Non c'è connessione"
 msgstr "No connection"
 
-#: favilla/favilla.c:411
+#: favilla/favilla.c:418
 msgid "Collegamento non sicuro"
 msgstr "Connection not secure"
 
-#: favilla/favilla.c:417
+#: favilla/favilla.c:424
 msgid "Riprova"
 msgstr "Try again"
 
-#: favilla/favilla.c:436
+#: favilla/favilla.c:443
 #, c-format
 msgid "Non riesco a raggiungere %s. Controlla la rete e riprova."
 msgstr "I can't reach %s. Check the network and try again."
 
-#: favilla/favilla.c:448
+#: favilla/favilla.c:455
 #, c-format
 msgid ""
 "Il certificato di %s non è valido: questa rete potrebbe non portarti davvero "
 "a quel sito. Succede con le reti di bar e alberghi che chiedono di entrare "
 "prima, o se qualcuno si mette in mezzo."
-msgstr "The certificate of %s isn't valid: this network might not really be taking you to that site. It happens with café and hotel networks that ask you to sign in first, or when someone gets in the middle."
+msgstr ""
+"The certificate of %s isn't valid: this network might not really be taking "
+"you to that site. It happens with café and hotel networks that ask you to "
+"sign in first, or when someone gets in the middle."
 
-#: favilla/favilla.c:513 favilla/favilla.c:1190 favilla/favilla.c:1407
-#: favilla/favilla.c:1765
+#: favilla/favilla.c:520 favilla/favilla.c:1197 favilla/favilla.c:1498
+#: favilla/favilla.c:1856
 msgid "_Chiudi"
 msgstr "_Close"
 
-#: favilla/favilla.c:564
+#: favilla/favilla.c:571
 msgid "Apri KeePassXC per usare le password salvate."
 msgstr "Open KeePassXC to use your saved passwords."
 
-#: favilla/favilla.c:565
+#: favilla/favilla.c:572
 msgid "_Apri KeePassXC"
 msgstr "_Open KeePassXC"
 
-#: favilla/favilla.c:566 favilla/favilla.c:657 favilla/favilla.c:748
-#: favilla/favilla.c:1206
+#: favilla/favilla.c:573 favilla/favilla.c:664 favilla/favilla.c:755
+#: favilla/favilla.c:1213 favilla/favilla.c:1301
 msgid "_Non ora"
 msgstr "_Not now"
 
-#: favilla/favilla.c:642
+#: favilla/favilla.c:649
 #, c-format
 msgid "Con quale nome vuoi entrare in %s?"
 msgstr "Which username do you want to use for %s?"
 
-#: favilla/favilla.c:648
+#: favilla/favilla.c:655
 msgid "(senza nome)"
 msgstr "(no name)"
 
-#: favilla/favilla.c:708
+#: favilla/favilla.c:715
 msgid "Non sono riuscito a salvare la password."
 msgstr "I couldn't save the password."
 
-#: favilla/favilla.c:740
+#: favilla/favilla.c:747
 #, c-format
 msgid "Salvare la password per %s?"
 msgstr "Save the password for %s?"
 
-#: favilla/favilla.c:747
+#: favilla/favilla.c:754
 msgid "_Salva"
 msgstr "_Save"
 
-#: favilla/favilla.c:749
+#: favilla/favilla.c:756
 msgid "_Mai per questo sito"
 msgstr "Ne_ver for this site"
 
-#: favilla/favilla.c:987
+#: favilla/favilla.c:994
 #, c-format
 msgid "Vuoi %s come app? Si apre nella sua finestra e la trovi nella barra."
-msgstr "Do you want %s as an app? It opens in its own window and you'll find it in the panel."
+msgstr ""
+"Do you want %s as an app? It opens in its own window and you'll find it in "
+"the panel."
 
-#: favilla/favilla.c:992
+#: favilla/favilla.c:999
 msgid "_Aggiungi"
 msgstr "_Add"
 
-#: favilla/favilla.c:993 favilla/favilla.c:1244
+#: favilla/favilla.c:1000 favilla/favilla.c:1335
 msgid "_No"
 msgstr "_No"
 
-#: favilla/favilla.c:1090
+#: favilla/favilla.c:1097
 msgid "Prima la pagina deve caricarsi."
 msgstr "The page has to load first."
 
-#: favilla/favilla.c:1092
+#: favilla/favilla.c:1099
 msgid "Come app si possono aggiungere solo i siti web."
 msgstr "Only websites can be added as apps."
 
-#: favilla/favilla.c:1095
+#: favilla/favilla.c:1102
 #, c-format
 msgid "%s è già tra le app."
 msgstr "%s is already one of your apps."
 
-#: favilla/favilla.c:1168
+#: favilla/favilla.c:1175
 msgid ""
 "Non sono riuscito ad aprire il video. Forse il sito non lo lascia guardare "
 "fuori dalla pagina, o manca la rete."
-msgstr "I couldn't open the video. Maybe the site doesn't allow watching it outside the page, or there's no network."
+msgstr ""
+"I couldn't open the video. Maybe the site doesn't allow watching it outside "
+"the page, or there's no network."
 
-#: favilla/favilla.c:1190
+#: favilla/favilla.c:1197
 msgid ""
 "Lo sto installando nelle Impostazioni. Quando ha finito, premi Guarda il "
 "video."
-msgstr "It's being installed in Settings. When it's done, press Watch the video."
+msgstr ""
+"It's being installed in Settings. When it's done, press Watch the video."
 
-#: favilla/favilla.c:1191
+#: favilla/favilla.c:1198 favilla/favilla.c:1282
 msgid "Non riesco ad aprire le Impostazioni."
 msgstr "I can't open Settings."
 
-#: favilla/favilla.c:1202
+#: favilla/favilla.c:1209
 msgid "Per guardare i video serve il programma Video dai siti, da scaricare."
-msgstr "To watch videos you need the Videos from websites program, to download."
+msgstr ""
+"To watch videos you need the Videos from websites program, to download."
 
-#: favilla/favilla.c:1205
+#: favilla/favilla.c:1212 favilla/favilla.c:1300
 msgid "_Installa"
 msgstr "_Install"
 
-#: favilla/favilla.c:1218
+#: favilla/favilla.c:1225
 msgid "Non riesco a far partire il programma dei video."
 msgstr "I can't start the video program."
 
-#: favilla/favilla.c:1232
+#: favilla/favilla.c:1272
+msgid "Non riesco a far partire il browser."
+msgstr "I can't start the browser."
+
+#: favilla/favilla.c:1281
+msgid ""
+"Lo sto installando nelle Impostazioni. Quando ha finito, ricarica la pagina."
+msgstr "It's being installed in Settings. When it's done, reload the page."
+
+#: favilla/favilla.c:1295
+#, c-format
+msgid "Favilla non sa fare le videochiamate: aprila con %s."
+msgstr "Favilla can't do video calls: open it with %s."
+
+#: favilla/favilla.c:1296
+#, c-format
+msgid ""
+"Favilla non sa fare le videochiamate. %s le sa fare: lo trovi tra i "
+"programmi da scaricare."
+msgstr "Favilla can't do video calls. %s can: you'll find it among the programs to download."
+
+#: favilla/favilla.c:1299 favilla/favilla.c:1497 favilla/favilla.c:1854
+msgid "_Apri"
+msgstr "_Open"
+
+#: favilla/favilla.c:1323
 msgid "_Guarda il video"
 msgstr "_Watch the video"
 
-#: favilla/favilla.c:1243
+#: favilla/favilla.c:1334
 msgid ""
 "Qui c'è un video. In Favilla i video sono spenti, perché pesano: lo puoi "
 "guardare in una finestra a parte, più leggera."
-msgstr "There's a video here. In Favilla videos are off because they're heavy: you can watch it in a separate, lighter window."
+msgstr ""
+"There's a video here. In Favilla videos are off because they're heavy: you "
+"can watch it in a separate, lighter window."
 
-#: favilla/favilla.c:1403
+#: favilla/favilla.c:1494
 #, c-format
 msgid "Fatto: %s è tra le app."
 msgstr "Done: %s is now one of your apps."
 
-#: favilla/favilla.c:1406 favilla/favilla.c:1763
-msgid "_Apri"
-msgstr "_Open"
-
-#: favilla/favilla.c:1414
+#: favilla/favilla.c:1505
 msgid "Non sono riuscito ad aggiungere l'app."
 msgstr "I couldn't add the app."
 
-#: favilla/favilla.c:1494
+#: favilla/favilla.c:1585
 msgid "Togli"
 msgstr "Remove"
 
-#: favilla/favilla.c:1503
+#: favilla/favilla.c:1594
 msgid "Preferiti"
 msgstr "Bookmarks"
 
-#: favilla/favilla.c:1517
+#: favilla/favilla.c:1608
 msgid "Tra i preferiti si possono mettere solo i siti web."
 msgstr "Only websites can be bookmarked."
 
-#: favilla/favilla.c:1519
+#: favilla/favilla.c:1610
 msgid "Fatto: la pagina è tra i preferiti, li trovi nella nuova scheda."
 msgstr "Done: the page is in your bookmarks, you'll find them in a new tab."
 
-#: favilla/favilla.c:1520
+#: favilla/favilla.c:1611
 msgid "Non sono riuscito a salvare il preferito."
 msgstr "I couldn't save the bookmark."
 
-#: favilla/favilla.c:1550 favilla/favilla.c:2293
+#: favilla/favilla.c:1641 favilla/favilla.c:2385
 msgid "Cerca o scrivi un indirizzo"
 msgstr "Search or type an address"
 
-#: favilla/favilla.c:1551
+#: favilla/favilla.c:1642
 msgid ""
 "Apri il sito che vuoi: Favilla ti chiede se lo vuoi come app. Puoi farlo "
 "anche dal menu, con Aggiungi come app."
-msgstr "Open the site you want: Favilla asks whether you want it as an app. You can also do it from the menu, with Add as app."
+msgstr ""
+"Open the site you want: Favilla asks whether you want it as an app. You can "
+"also do it from the menu, with Add as app."
 
-#: favilla/favilla.c:1679
+#: favilla/favilla.c:1770
 msgid "Questa pagina vuole scaricare altri file: li ho fermati."
 msgstr "This page wants to download more files: I stopped them."
 
-#: favilla/favilla.c:1689
+#: favilla/favilla.c:1780
 #, c-format
 msgid "Sto scaricando %s."
 msgstr "Downloading %s."
 
-#: favilla/favilla.c:1708
+#: favilla/favilla.c:1799
 msgid ""
 "Su questo computer non c'è un programma per aprire questo file. Lo trovi "
 "nella cartella Scaricati."
-msgstr "There's no program on this computer to open this file. You'll find it in your downloads folder."
+msgstr ""
+"There's no program on this computer to open this file. You'll find it in "
+"your downloads folder."
 
-#: favilla/favilla.c:1748
+#: favilla/favilla.c:1839
 #, c-format
 msgid "Il disco è quasi pieno: ho fermato %s."
 msgstr "The disk is almost full: I stopped %s."
 
-#: favilla/favilla.c:1749
+#: favilla/favilla.c:1840
 #, c-format
 msgid "Non sono riuscito a scaricare %s."
 msgstr "I couldn't download %s."
 
-#: favilla/favilla.c:1760
+#: favilla/favilla.c:1851
 #, c-format
 msgid "Scaricato: %s"
 msgstr "Downloaded: %s"
 
-#: favilla/favilla.c:1764
+#: favilla/favilla.c:1855
 msgid "_Mostra nella cartella"
 msgstr "_Show in folder"
 
-#: favilla/favilla.c:1856
+#: favilla/favilla.c:1948
 msgid ""
 "Questa app dorme per lasciare memoria alle altre. Clicca qui e si riapre."
-msgstr "This app is asleep to leave memory for the others. Click here and it reopens."
+msgstr ""
+"This app is asleep to leave memory for the others. Click here and it reopens."
 
-#: favilla/favilla.c:1857
+#: favilla/favilla.c:1949
 msgid ""
 "Questa scheda dorme per lasciare memoria alle altre. Torna qui e si riapre."
-msgstr "This tab is asleep to leave memory for the others. Come back here and it reopens."
+msgstr ""
+"This tab is asleep to leave memory for the others. Come back here and it "
+"reopens."
 
-#: favilla/favilla.c:2215
+#: favilla/favilla.c:2307
 msgid "Menu"
 msgstr "Menu"
 
-#: favilla/favilla.c:2263
+#: favilla/favilla.c:2355
 msgid "Indietro"
 msgstr "Back"
 
-#: favilla/favilla.c:2264
+#: favilla/favilla.c:2356
 msgid "Ricarica"
 msgstr "Reload"
 
-#: favilla/favilla.c:2265
+#: favilla/favilla.c:2357
 msgid "Apri in Favilla Browser"
 msgstr "Open in Favilla Browser"
 
-#: favilla/favilla.c:2275
+#: favilla/favilla.c:2367
 msgid "Favilla Browser (blocco della pubblicita' non attivo)"
 msgstr "Favilla Browser (ad blocking off)"
 
-#: favilla/favilla.c:2296
+#: favilla/favilla.c:2388
 msgid "Aggiungi come app"
 msgstr "Add as app"
 
-#: favilla/favilla.c:2297
+#: favilla/favilla.c:2389
 msgid "Aggiungi ai preferiti"
 msgstr "Add to bookmarks"
 
-#: favilla/favilla.c:2322
+#: favilla/favilla.c:2414
 msgid "Nuova scheda (Ctrl+T)"
 msgstr "New tab (Ctrl+T)"
