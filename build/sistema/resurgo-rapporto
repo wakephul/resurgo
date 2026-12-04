@@ -50,6 +50,8 @@ sezione() { printf '\n== %s\n' "$1"; }
 		echo "$n: $(( $(leggi $b/size) / 2048 )) MB, rotazionale=$(leggi $b/queue/rotational), scheduler $(leggi $b/queue/scheduler), $(leggi $b/device/model)"
 	done
 
+	echo "controllo all'avvio:"; dmesg 2>/dev/null | grep -o "resurgo: controllo .*"
+
 	sezione "grafica"
 	for c in /sys/class/drm/card*; do
 		[ -e "$c/device" ] || continue

@@ -436,11 +436,25 @@ Provato in un container alpine:3.24 arm64 (`--privileged`), con lo script vero, 
 
 Non provato: una scheda vera e un cavo vero (alcune schede accendono `carrier` qualche secondo dopo), il servizio OpenRC dentro Resurgo, una sospensione vera con il cavo. Con l'indirizzo, un cavo spostato su un'altra rete aspetta ancora circa 12 secondi (rilanciare `udhcpc` sarebbe più veloce, ma a ogni cavo che balla toglierebbe l'indirizzo e chiuderebbe i collegamenti aperti). Le schede accese a mano senza `udhcpc` (indirizzo fisso) il servizio non le tocca.
 
+## Controllo dei dischi all'avvio
+
+Prima nessuno controllava i dischi: `fstab` ha il passo 2 per `/avvio` e `/var`, ma il servizio `fsck` di OpenRC non è in nessun runlevel. `resurgo-aggiorna` scrive kernel e initramfs con un nome provvisorio e poi rinomina, quindi i file restano interi, ma la corrente che manca a metà può lasciare la FAT di AVVIO sporca (le due copie della tabella diverse, cluster persi) e il kernel la monta lo stesso.
+
+- **`resurgo-dischi`** (sysinit, prima di `localmount`): dopo aver fatto `/dev/resurgo/avvio` e `/dev/resurgo/dati` lancia `fsck.vfat -a -w` su AVVIO ed `e2fsck -p` sui dati. Su un ext4 pulito `e2fsck -p` legge solo il superblocco. Non tocca una partizione già montata (il servizio rilanciato a mano), e come prima non fa niente quando Resurgo parte da un file o dalla rete (`resurgo.vivo=`).
+- **L'esito** va nel registro del kernel, perché a quel punto syslog non è ancora partito (anche il `logger` di "non trovata" che c'era già si perde): "resurgo: controllo avvio: a posto", "corretta" (fsck esce con 1, o 2 per `e2fsck`) o "errori rimasti (codice N)". Il rapporto lo copia nella sezione dei dischi.
+- `build/prova/dischi.start` (`PROVA=dischi`): dice sulla seriale l'esito dell'avvio, smonta `/avvio`, cambia un byte della prima tabella FAT, rilancia il servizio due volte (deve dire "corretta" e poi "a posto") e rimonta `/avvio`.
+
+In più: 0 MB (`dosfstools` ed `e2fsprogs` erano già nell'immagine, il servizio cresce di 1 KB). Memoria: niente che resti acceso. Tempo: 0,01 s per le due partizioni pulite in un container.
+
+Provato in un container alpine:3.24 arm64 (`--privileged`), con la funzione vera del servizio su due file loop (FAT da 128 MB fatta come in `costruisci.sh`, ext4 da 300 MB): pulite dicono "a posto"; con un byte cambiato nella prima tabella FAT dice "corretta" ("FATs differ", cluster recuperati) e al giro dopo "a posto"; montate (`mount` di BusyBox lascia in `/proc/mounts` il nome `/dev/resurgo/...`) le salta.
+
+Non provato: il servizio OpenRC dentro Resurgo e `PROVA=dischi` (l'immagine la costruisce la tappa finale), una corrente tolta davvero durante un aggiornamento, un ext4 con errori veri. Se `e2fsck` trova errori che con `-p` non può correggere lo scrive e basta: il sistema parte, e nessuno lo dice a schermo. Su un disco grande e rovinato il controllo può durare minuti con lo schermo nero.
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
 - ~~Gli aggiornamenti da internet~~: fatto il 03/12/2026, vedi sopra. Manca la prova dentro Resurgo con un rilascio vero su GitHub, e non si riconoscono le reti a consumo.
-- Un controllo della partizione AVVIO (FAT) all'avvio, per il caso raro della corrente che manca durante un aggiornamento.
+- ~~Un controllo della partizione AVVIO (FAT) all'avvio~~: fatto il 04/12/2026, anche per i dati, vedi sopra. Manca la prova con `PROVA=dischi` e con la corrente tolta davvero; gli errori che restano finiscono solo nel registro e nel rapporto, non a schermo.
 - ~~Le altre lingue~~: fatto il 03/12/2026, vedi sopra. Manca la prova a schermo (benvenuto, impostazioni, installatore, desktop che riparte, tastiera); manca il controllo nell'immagine che la cartella `en` abbia i nostri `.mo`; restano in italiano le cartelle della casa, le righe di mantice e i siti delle app web; la tastiera non si sceglie a parte dalla lingua.
 - ~~La sospensione sui portatili~~: fatto il 03/12/2026, vedi sopra. Manca la prova con `PROVA=sospensione` e su un portatile vero (coperchio, tasto di accensione, risveglio di wi-fi, audio e schermo); con le cuffie bluetooth si sospende anche mentre suona.
 - ~~I video senza WebKit~~: fatto il 03/12/2026, Favilla li apre in mpv (programma Video dai siti), vedi [modalita-web.md](modalita-web.md). La scheda video decodifica solo sui PC Intel (driver i965 nel programma, sugli x86); su Radeon, NVIDIA e aarch64 decodifica il processore finché il nostro mesa non ha `gallium-va`. Manca la prova dentro Resurgo e su un PC vero.
