@@ -24,8 +24,11 @@ metti() { { grep -v "^$1=" "$F" 2>/dev/null; echo "$1=$2"; } > "$F.nuovo" && mv 
 dischi() {
 	[ -r "$ELENCO" ] || return 0
 	while IFS='|' read -r dev c; do
+		# un disco formattato intero (senza partizioni) puo' avere una partizione finta con lo stesso uuid
+		# (sda e sda1): udev da' il collegamento all'ultima che vede, quindi vale anche quella
+		p=x; [ -e "/sys/class/block/${dev##*/}/partition" ] || p=$dev
 		for l in "$PERUUID"/*; do
-			[ "$(readlink -f "$l")" = "$dev" ] && { echo "${l##*/}|$c"; break; }
+			case $(readlink -f "$l") in "$dev" | "$p"[0-9]* | "$p"p[0-9]*) echo "${l##*/}|$c"; break ;; esac
 		done
 	done < "$ELENCO"
 }

@@ -17,13 +17,15 @@ dici "con un argomento: $(su resurgo -c 'doas -n /usr/sbin/resurgo-password-uten
 F=/home/resurgo/.config/resurgo/energia
 mkdir -p "${F%/*}" && echo blocca_risveglio=1 > "$F" && chown -R resurgo "${F%/*}"
 dici "sospendi con blocca_risveglio=1: $(RESURGO_PROVA=1 /usr/sbin/resurgo-sospendi 2>&1 | tr '\n' ' ')"
+# swaylock ha un figlio che controlla la password: conto solo i swaylock che non hanno un swaylock come padre
+istanze() { for q in $(pgrep -x swaylock); do [ "$(cat /proc/$(awk '{print $4}' /proc/$q/stat)/comm 2>/dev/null)" = swaylock ] || echo "$q"; done; }
 libera=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
 pkill -RTMIN -f '^resurgo-pannello'
 sleep 3
-p=$(pgrep -x swaylock)
+p=$(istanze)
 dici "blocco: swaylock ${p:-NON partito}, memoria $(awk '/VmRSS/ {print $2}' /proc/$p/status 2>/dev/null) kB, disponibile $(( libera - $(awk '/MemAvailable/ {print $2}' /proc/meminfo) )) kB in meno"
 pkill -RTMIN -f '^resurgo-pannello'; sleep 2
-dici "secondo segnale: $(pgrep -x swaylock | wc -l) swaylock"
+dici "secondo segnale: $(istanze | wc -l) swaylock, $(pgrep -x swaylock | wc -l) processi"
 kill $p 2>/dev/null
 rm -f "$F"
 dici fine ) &

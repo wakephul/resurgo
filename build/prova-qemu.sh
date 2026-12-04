@@ -132,7 +132,7 @@ while [ "$t" -lt "$ATTESA" ]; do
 	n=$(printf '%s\n' "$azioni" | grep -c . || true)
 	while [ "$chiavi" -lt "$n" ]; do chiavi=$((chiavi + 1)); chiavetta "$(printf '%s\n' "$azioni" | sed -n "${chiavi}p")"; done
 	# la prova ha finito prima del tempo
-	if grep -a -q "MISURA fine" /out/avvio-$ARCH$SIGLA.log 2>/dev/null; then break; fi
+	if grep -a -q -E "MISURA ([0-9]+ s: )?fine" /out/avvio-$ARCH$SIGLA.log 2>/dev/null; then break; fi
 done
 echo "screendump /tmp/schermo.ppm" | socat - UNIX-CONNECT:/tmp/monitor >/dev/null
 sleep 2
