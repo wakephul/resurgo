@@ -12,6 +12,8 @@ case $L in
 	pt) export LANG=pt_PT.UTF-8 XKB_DEFAULT_LAYOUT=pt ;;
 	*) export LANG=it_IT.UTF-8 XKB_DEFAULT_LAYOUT=it ;;
 esac
+# e il fuso orario: senza, l'orologio del pannello e dei programmi segna l'ora di greenwich
+export TZ="$(/usr/sbin/resurgo-ora fuso "$L")"
 if [ "$(tty)" = /dev/tty1 ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
 	# i programmi di flathub mettono qui i loro .desktop e le icone: il menu li vede anche appena installati
 	case :${XDG_DATA_DIRS:-}: in *:/var/lib/flatpak/exports/share:*) ;;

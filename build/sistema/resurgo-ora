@@ -6,17 +6,40 @@
 # 11 minuti (periodic), anche senza rete. in piu':
 #   resurgo-ora riprendi   all'avvio: se l'orologio e' piu' indietro dell'ultima ora salvata, riparte da quella
 #   resurgo-ora salva      allo spegnimento
+#   resurgo-ora fuso [it]  il fuso della lingua, per TZ (la sessione, sessione.sh)
 # l'ora salvata e' la data di un file in /var. in /run/resurgo-ora per le impostazioni "presa", "no" (mai presa da
 # quando e' acceso) o "persa" (presa, poi nessun server: di solito il portatile si e' staccato, l'ora resta giusta)
 SALVATA=/var/lib/resurgo/ora
 STATO=/run/resurgo-ora
+
+# il fuso orario dalla lingua (dell'utente del desktop, se no del sistema): una regola posix in TZ, senza tzdata.
+# ponytail: un fuso per lingua (en = londra, pt = lisbona, le altre = europa centrale); una scelta a parte nelle
+# impostazioni quando servira' (canarie, azzorre, chi scrive in inglese fuori dal regno unito)
+fuso() {
+	l=$1
+	[ -n "$l" ] || l=$(cat "$(awk -F: '$3==1000 {print $6}' /etc/passwd)/.config/resurgo/lingua" 2>/dev/null || cat /etc/resurgo/lingua 2>/dev/null)
+	case $l in
+	en) echo GMT0BST,M3.5.0/1,M10.5.0 ;;
+	pt) echo WET0WEST,M3.5.0/1,M10.5.0 ;;
+	*) echo CET-1CEST,M3.5.0,M10.5.0/3 ;;
+	esac
+}
+# l'orologio del computer: in utc, come lo legge il kernel. con windows sullo stesso disco (l'installatore lo
+# scrive in grubenv) in ora locale, come lo tiene windows: se no windows sbaglierebbe di un'ora o due.
+# ponytail: windows su un altro disco non si vede; li' resta utc
+OROLOGIO=-u
+if grep -q '^windows' /avvio/grub/grubenv 2>/dev/null; then OROLOGIO=-l; export TZ="${TZ:-$(fuso)}"; fi
 
 salva() { mkdir -p "${SALVATA%/*}" && touch "$SALVATA"; }
 # si legge prima di scrivere: con > il file si svuoterebbe prima del cat
 senza_server() { case $(cat "$STATO" 2>/dev/null) in presa|persa) echo persa ;; *) echo no ;; esac > "$STATO.n" && mv "$STATO.n" "$STATO"; }
 
 case $1 in
+fuso) fuso "$2" ;;
 riprendi)
+	# il kernel ha letto l'orologio come utc: se e' in ora locale si rilegge. -s dice anche al kernel il fuso
+	# (come il servizio hwclock di openrc), cosi' quando lui scrive l'orologio ogni 11 minuti lo scrive locale
+	[ "$OROLOGIO" = -l ] && hwclock -s -l 2>/dev/null
 	[ -f "$SALVATA" ] || exit 0
 	ultima=$(date -r "$SALVATA" +%s)
 	[ "$(date +%s)" -lt "$ultima" ] || exit 0
@@ -30,9 +53,11 @@ step|stratum|periodic)
 	# strato 16 = nessun server buono: l'ora non e' presa (lo step invece arriva solo da un server buono)
 	if [ "$1" != step ] && [ "${stratum:-16}" -ge 16 ]; then senza_server; exit 0; fi
 	echo presa > "$STATO"
-	# nell'orologio del computer in utc, come fa il kernel. ponytail: con windows sullo stesso disco windows lo
-	# legge come ora locale e resta indietro o avanti di un'ora o due finche' non la prende da internet anche lui
-	hwclock -w -u 2>/dev/null
+	# nell'orologio del computer (vedi OROLOGIO). lo fa anche il kernel ogni 11 minuti, quando ntpd gli dice che
+	# l'ora e' giusta: --systz gli ridice il fuso, che cambia con l'ora legale.
+	# ponytail: dalla chiavetta non si sa se c'e' windows, e il kernel lo scrive in utc
+	[ "$OROLOGIO" = -l ] && hwclock --systz -l 2>/dev/null
+	hwclock -w $OROLOGIO 2>/dev/null
 	if [ "$1" = step ]; then
 		# l'ora e' cambiata di colpo: unbound riprova subito quad9 (dopo gli errori di certificato lo teneva da
 		# parte) e resurgo-dns ricontrolla il cifrato senza aspettare i suoi 5 minuti

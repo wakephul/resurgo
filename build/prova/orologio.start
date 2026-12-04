@@ -1,0 +1,23 @@
+#!/bin/sh
+# prova dell'orologio con windows (PROVA=orologio): finge windows sullo stesso disco (windows_efi in grubenv),
+# riavvia resurgo-ora e dice sulla seriale il fuso, l'ora del sistema e quella dell'orologio del computer letta
+# in utc e in ora locale: con windows l'orologio deve segnare l'ora locale. poi toglie windows_efi e rifa' lo
+# stesso: l'orologio deve tornare in utc. al riavvio del servizio il fuso nel kernel resta quello di prima
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+G=/avvio/grub/grubenv
+orologio() {
+	dici "$1: sistema $(date -u '+%H:%M') utc, $(TZ=$(resurgo-ora fuso) date '+%H:%M %Z'); orologio $(hwclock -r -u 2>&1 | cut -c12-16) letto utc"
+}
+aspetta() { for i in $(seq 1 24); do [ "$(cat /run/resurgo-ora 2>/dev/null)" = presa ] && break; sleep 5; done; sleep 2; }
+sleep 20
+dici "fuso $(resurgo-ora fuso), stato $(cat /run/resurgo-ora)"
+aspetta; orologio "senza windows"
+grub-editenv "$G" set windows_efi=prova
+rc-service resurgo-ora restart >/dev/null 2>&1
+aspetta; orologio "con windows"
+dici "grubenv: $(grep -c '^windows' "$G") righe windows"
+grub-editenv "$G" unset windows_efi
+rc-service resurgo-ora restart >/dev/null 2>&1
+aspetta; orologio "di nuovo senza windows"
+dici fine ) &
