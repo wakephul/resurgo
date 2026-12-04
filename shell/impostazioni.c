@@ -1825,6 +1825,7 @@ static void co_finita(GObject *o, GAsyncResult *r, gpointer d) {
 		: stato == 3 ? _("C'è già una copia in corso.")
 		: stato == 4 ? _("Su questo disco non posso scrivere. Usa un disco in FAT, exFAT o NTFS.")
 		: stato == 6 ? _("Il disco è pieno: la copia non è finita.")
+		: stato == 7 ? _("Windows non è stato spento del tutto: su questo disco posso solo leggere. Spegni Windows del tutto e riprova.")
 		: _("Non sono riuscito a fare la copia."));
 	g_object_unref(p);
 }

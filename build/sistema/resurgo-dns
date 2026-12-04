@@ -81,6 +81,8 @@ while :; do
 	if [ "$attesa" = 30 ]; then
 		rete="$(ip route | awk '/^default/ {print $3, $5}') $(dns_rete)"
 		attese=$((attese + 1))
+		# rete nuova: il pulsante della rete di prima va via anche se la prova non ha risposta
+		[ "$rete" != "$controllata" ] && rm -f "$PORTALE"
 		if [ "$rete" != "$controllata" ] || [ -s "$PORTALE" ] || [ "$attese" -ge 20 ]; then
 			portale && controllata=$rete && attese=0
 		fi

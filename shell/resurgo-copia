@@ -10,7 +10,8 @@
 #   resurgo-copia fai                 la copia adesso, sul disco scelto
 # ~/.config/resurgo/copia: uuid=, nome=, automatica=, ultima= (secondi), saltati= (file non copiati)
 # esce con 0 fatta, 1 sbagliato, 2 disco scelto non attaccato, 3 copia gia' in corso, 4 sul disco non si scrive,
-#   5 fatta ma con file non copiati (nomi che il disco non accetta, file illeggibili), 6 disco pieno
+#   5 fatta ma con file non copiati (nomi che il disco non accetta, file illeggibili), 6 disco pieno,
+#   7 disco ntfs in sola lettura (windows non spento del tutto)
 set -u
 F=${XDG_CONFIG_HOME:-$HOME/.config}/resurgo/copia
 ELENCO=${RESURGO_DISPOSITIVI:-/run/resurgo-dispositivi}
@@ -39,7 +40,12 @@ fai() {
 	exec 9> "$F.blocco"
 	flock -n 9 || return 3
 	dest=$d/Resurgo-copia
-	mkdir -p "$dest" 2>/dev/null && [ -w "$dest" ] || return 4
+	if ! { mkdir -p "$dest" 2>/dev/null && [ -w "$dest" ]; }; then
+		# ntfs aperto in sola lettura da resurgo-dispositivi: windows ibernato o spento a meta'
+		awk -v c="$d" '{ gsub(/\\040/, " ", $2) } $2 == c && $3 == "fuseblk" && $4 ~ /^ro(,|$)/ { t = 1 } END { exit !t }' \
+			/proc/mounts && return 7
+		return 4
+	fi
 	errori=$F.errori
 	: > "$errori"
 	for x in "$HOME"/*; do

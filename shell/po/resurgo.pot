@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: resurgo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 14:35+0100\n"
+"POT-Creation-Date: 2026-12-04 13:47+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -97,7 +97,7 @@ msgstr ""
 msgid "Processore"
 msgstr ""
 
-#: shell/impostazioni.c:91 shell/impostazioni.c:1845
+#: shell/impostazioni.c:91 shell/impostazioni.c:1846
 msgid "Disco"
 msgstr ""
 
@@ -117,7 +117,7 @@ msgstr ""
 msgid "Non sono riuscito a salvare la scelta: resta com'era."
 msgstr ""
 
-#: shell/impostazioni.c:129 shell/impostazioni.c:1996
+#: shell/impostazioni.c:129 shell/impostazioni.c:1997
 msgid "Questo computer"
 msgstr ""
 
@@ -236,11 +236,11 @@ msgid ""
 "vale dalle prossime finestre."
 msgstr ""
 
-#: shell/impostazioni.c:304 shell/impostazioni.c:1997
+#: shell/impostazioni.c:304 shell/impostazioni.c:1998
 msgid "Aspetto"
 msgstr ""
 
-#: shell/impostazioni.c:374 shell/impostazioni.c:2005
+#: shell/impostazioni.c:374 shell/impostazioni.c:2006
 msgid "Batteria e coperchio"
 msgstr ""
 
@@ -276,7 +276,7 @@ msgstr ""
 msgid "Se non lo usi, a batteria"
 msgstr ""
 
-#: shell/impostazioni.c:384 shell/impostazioni.c:1966
+#: shell/impostazioni.c:384 shell/impostazioni.c:1967
 msgid "Dopo 15 minuti"
 msgstr ""
 
@@ -288,7 +288,7 @@ msgstr ""
 msgid "Dopo 30 minuti"
 msgstr ""
 
-#: shell/impostazioni.c:385 shell/impostazioni.c:1965
+#: shell/impostazioni.c:385 shell/impostazioni.c:1966
 msgid "Mai"
 msgstr ""
 
@@ -439,7 +439,7 @@ msgid ""
 "La password del Wi-Fi è lunga da 8 a 63 caratteri, senza lettere accentate."
 msgstr ""
 
-#: shell/impostazioni.c:792 shell/impostazioni.c:1998
+#: shell/impostazioni.c:792 shell/impostazioni.c:1999
 msgid "Rete"
 msgstr ""
 
@@ -493,7 +493,7 @@ msgstr ""
 msgid "Motore di ricerca"
 msgstr ""
 
-#: shell/impostazioni.c:913 shell/impostazioni.c:2001
+#: shell/impostazioni.c:913 shell/impostazioni.c:2002
 msgid "Privacy"
 msgstr ""
 
@@ -552,7 +552,7 @@ msgstr ""
 msgid "Cerco."
 msgstr ""
 
-#: shell/impostazioni.c:974 shell/impostazioni.c:2003
+#: shell/impostazioni.c:974 shell/impostazioni.c:2004
 msgid "Aggiornamenti"
 msgstr ""
 
@@ -593,7 +593,7 @@ msgid ""
 "Se non parte, dopo tre tentativi torna da sola quella di prima."
 msgstr ""
 
-#: shell/impostazioni.c:1003 shell/impostazioni.c:2004
+#: shell/impostazioni.c:1003 shell/impostazioni.c:2005
 msgid "Schermo"
 msgstr ""
 
@@ -710,7 +710,7 @@ msgid ""
 "modo accoppiamento e premi Cerca dispositivi."
 msgstr ""
 
-#: shell/impostazioni.c:1199 shell/impostazioni.c:1999
+#: shell/impostazioni.c:1199 shell/impostazioni.c:2000
 msgid "Bluetooth"
 msgstr ""
 
@@ -844,7 +844,7 @@ msgstr ""
 msgid "Non riesco a leggere l'elenco dei programmi."
 msgstr ""
 
-#: shell/impostazioni.c:1496 shell/impostazioni.c:2002
+#: shell/impostazioni.c:1496 shell/impostazioni.c:2003
 msgid "Programmi"
 msgstr ""
 
@@ -926,7 +926,7 @@ msgstr ""
 msgid "Cerco le stampanti, ci vogliono una decina di secondi."
 msgstr ""
 
-#: shell/impostazioni.c:1702 shell/impostazioni.c:2000
+#: shell/impostazioni.c:1702 shell/impostazioni.c:2001
 msgid "Stampanti"
 msgstr ""
 
@@ -981,39 +981,45 @@ msgstr ""
 msgid "Il disco è pieno: la copia non è finita."
 msgstr ""
 
-#: shell/impostazioni.c:1828 shell/impostazioni.c:1835
+#: shell/impostazioni.c:1828
+msgid ""
+"Windows non è stato spento del tutto: su questo disco posso solo leggere. "
+"Spegni Windows del tutto e riprova."
+msgstr ""
+
+#: shell/impostazioni.c:1829 shell/impostazioni.c:1836
 msgid "Non sono riuscito a fare la copia."
 msgstr ""
 
-#: shell/impostazioni.c:1838
+#: shell/impostazioni.c:1839
 msgid "Copio. La prima volta ci vuole un po': non staccare il disco."
 msgstr ""
 
-#: shell/impostazioni.c:1843 shell/impostazioni.c:2006 shell/pannello.c:762
+#: shell/impostazioni.c:1844 shell/impostazioni.c:2007 shell/pannello.c:762
 msgid "Copia di sicurezza"
 msgstr ""
 
-#: shell/impostazioni.c:1848
+#: shell/impostazioni.c:1849
 msgid "Collega una chiavetta o un disco esterno."
 msgstr ""
 
-#: shell/impostazioni.c:1853
+#: shell/impostazioni.c:1854
 msgid "Ultima copia"
 msgstr ""
 
-#: shell/impostazioni.c:1856
+#: shell/impostazioni.c:1857
 msgid "Quando colleghi questo disco"
 msgstr ""
 
-#: shell/impostazioni.c:1859
+#: shell/impostazioni.c:1860
 msgid "Fai la copia da sola"
 msgstr ""
 
-#: shell/impostazioni.c:1861
+#: shell/impostazioni.c:1862
 msgid "Fai la copia adesso"
 msgstr ""
 
-#: shell/impostazioni.c:1866
+#: shell/impostazioni.c:1867
 msgid ""
 "Copia le cartelle della tua casa (Documenti, Immagini, Musica, Scaricati, "
 "Video e le altre) nella cartella Resurgo-copia del disco. La prima volta ci "
@@ -1021,95 +1027,95 @@ msgid ""
 "dal computer restano sul disco."
 msgstr ""
 
-#: shell/impostazioni.c:1893
+#: shell/impostazioni.c:1894
 msgid "Cambia la password"
 msgstr ""
 
-#: shell/impostazioni.c:1893
+#: shell/impostazioni.c:1894
 msgid "Metti la password"
 msgstr ""
 
-#: shell/impostazioni.c:1905
+#: shell/impostazioni.c:1906
 msgid "Scrivi la password."
 msgstr ""
 
-#: shell/impostazioni.c:1906
+#: shell/impostazioni.c:1907
 msgid "Le due password non sono uguali."
 msgstr ""
 
-#: shell/impostazioni.c:1915
+#: shell/impostazioni.c:1916
 msgid "Password salvata."
 msgstr ""
 
-#: shell/impostazioni.c:1915
+#: shell/impostazioni.c:1916
 msgid "Non sono riuscito a salvare la password."
 msgstr ""
 
-#: shell/impostazioni.c:1937 shell/impostazioni.c:2007
+#: shell/impostazioni.c:1938 shell/impostazioni.c:2008
 msgid "Password e blocco"
 msgstr ""
 
-#: shell/impostazioni.c:1939
+#: shell/impostazioni.c:1940
 msgid "Nuova password"
 msgstr ""
 
-#: shell/impostazioni.c:1940
+#: shell/impostazioni.c:1941
 msgid "Ripeti la password"
 msgstr ""
 
-#: shell/impostazioni.c:1950
+#: shell/impostazioni.c:1951
 msgid ""
 "Il computer si accende ancora senza password: la password serve a sbloccare "
 "lo schermo. Le password salvate da Favilla non cambiano."
 msgstr ""
 
-#: shell/impostazioni.c:1956
+#: shell/impostazioni.c:1957
 msgid "Blocca lo schermo"
 msgstr ""
 
-#: shell/impostazioni.c:1961
+#: shell/impostazioni.c:1962
 msgid "Quando si risveglia dalla sospensione"
 msgstr ""
 
-#: shell/impostazioni.c:1964
+#: shell/impostazioni.c:1965
 msgid "Se non lo usi"
 msgstr ""
 
-#: shell/impostazioni.c:1965
+#: shell/impostazioni.c:1966
 msgid "Lo schermo resta aperto"
 msgstr ""
 
-#: shell/impostazioni.c:1966
+#: shell/impostazioni.c:1967
 msgid "Dopo 5 minuti"
 msgstr ""
 
-#: shell/impostazioni.c:1966
+#: shell/impostazioni.c:1967
 msgid "Si blocca da solo"
 msgstr ""
 
-#: shell/impostazioni.c:1968
+#: shell/impostazioni.c:1969
 msgid "Per sbloccare scrivi la password e premi Invio."
 msgstr ""
 
-#: shell/impostazioni.c:1976 shell/impostazioni.c:2009
+#: shell/impostazioni.c:1977 shell/impostazioni.c:2010
 msgid "Informazioni"
 msgstr ""
 
-#: shell/impostazioni.c:1977
+#: shell/impostazioni.c:1978
 msgid ""
 "Resurgo è un sistema operativo libero per far tornare utilizzabili i "
 "computer vecchi. Il codice è GPL-3.0, logo e documentazione CC BY-SA 4.0."
 msgstr ""
 
-#: shell/impostazioni.c:1979
+#: shell/impostazioni.c:1980
 msgid "Progetto"
 msgstr ""
 
-#: shell/impostazioni.c:1988 shell/pannello.c:1412
+#: shell/impostazioni.c:1989 shell/pannello.c:1412
 msgid "Impostazioni"
 msgstr ""
 
-#: shell/impostazioni.c:2008
+#: shell/impostazioni.c:2009
 msgid "Altri computer"
 msgstr ""
 
@@ -1802,7 +1808,7 @@ msgid ""
 "MB a 1 GB."
 msgstr ""
 
-#: build/sistema/resurgo-avvio.initd:29
+#: build/sistema/resurgo-avvio.initd:31
 #, sh-printf-format
 msgid "La versione %s non partiva: sono tornato alla versione %s."
 msgstr ""

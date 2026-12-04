@@ -1562,6 +1562,11 @@ static void barra_mac(void) {
 }
 
 int main(int argc, char **argv) {
+	/* finche' non ci sono i gestori (sotto, dopo gtk_init; anche dopo riparti) questi segnali chiuderebbero il pannello */
+	signal(SIGRTMIN, SIG_IGN);
+	signal(SIGUSR1, SIG_IGN);
+	signal(SIGUSR2, SIG_IGN);
+	signal(SIGHUP, SIG_IGN);
 	argomenti = argv;
 	lingua_inizia();
 	gtk_init(&argc, &argv);

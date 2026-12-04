@@ -512,6 +512,8 @@ mv "$R/etc/shadow" "$R/var/lib/resurgo/shadow"
 chown 0:"$(awk -F: '$1 == "shadow" { print $3 }' "$R/etc/group")" "$R/var/lib/resurgo/shadow"
 chmod 640 "$R/var/lib/resurgo/shadow"
 ln -s /var/lib/resurgo/shadow "$R/etc/shadow"
+# copia di partenza: chi aggiorna con a/b tiene il suo /var, che non l'ha. resurgo-avvio la mette se manca
+cp -p "$R/var/lib/resurgo/shadow" "$R/usr/share/resurgo/shadow"
 
 # radice in sola lettura: /var e le case stanno nella partizione dati, /tmp in memoria
 mkdir -p "$LAVORO/dati"

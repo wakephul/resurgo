@@ -51,6 +51,8 @@ aggiungi() {
 			|| ntfs-3g -o "$o,ro,uid=$UTENTE,gid=$UTENTE,umask=0022" "$dev" "$c" 9>&- ;;
 		*) mount -t "$tipo" -o "$o" "$dev" "$c" ;;
 	esac || { rmdir "$c"; logger -t resurgo "dispositivi: $dev ($tipo) non montato"; return 1; }
+	# ext nuovo (vuoto, di root): passa all'utente. uno con dentro dei file resta com'e', l'utente lo legge
+	case $tipo in ext*) [ "$(stat -c %u "$c")" = 0 ] && [ -z "$(ls -A "$c" | grep -vx lost+found)" ] && chown "$UTENTE:$UTENTE" "$c" ;; esac
 	echo "$dev|$c" >> "$ELENCO"
 	logger -t resurgo "dispositivi: $dev ($tipo) in $c"
 }
