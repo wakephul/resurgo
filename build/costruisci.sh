@@ -97,6 +97,7 @@ apk --root "$R" --arch "$ARCH" add --initdb --no-cache -q \
 	nbd-client nbd dnsmasq \
 	blkid dosfstools ntfs-3g ntfs-3g-progs efibootmgr \
 	pipewire wireplumber pipewire-pulse pipewire-alsa alsa-ucm-conf bluez pipewire-spa-bluez \
+	usbmuxd usbmuxd-udev \
 	$(cat "$QUI/pacchetti.txt" 2>/dev/null || true)
 # kernel lts: via i moduli che su un pc vecchio non servono, e il firmware solo per le schede di quegli anni
 if [ "$KERNEL" = lts ]; then
@@ -364,6 +365,19 @@ install -Dm400 "$LAVORO/doas-sospendi" "$R/etc/doas.d/resurgo-sospendi.conf"
 install -Dm755 "$QUI/sistema/resurgo-password-utente" "$R/usr/sbin/resurgo-password-utente"
 printf '# le impostazioni cambiano la password che sblocca lo schermo\npermit nopass :resurgo cmd /usr/sbin/resurgo-password-utente args\n' > "$LAVORO/doas-password"
 install -Dm400 "$LAVORO/doas-password" "$R/etc/doas.d/resurgo-password-utente.conf"
+# internet dal telefono col cavo (android e iphone), le schede di rete usb e una seconda scheda col cavo: udev
+# chiama resurgo-rete-cavo, che fa partire udhcpc di busybox quando la scheda compare e lo ferma quando sparisce.
+# niente senza fili (iwd), ponti e schede finte, niente modem wwan (vogliono modemmanager). l'iphone vuole anche
+# usbmuxd (circa 0,7 MB con libimobiledevice), che lo abbina: la regola del pacchetto lo lancia, la nostra
+# (stesso nome, in /etc) aspetta che /var sia montata se l'iphone e' gia' attaccato all'accensione
+install -Dm755 "$QUI/sistema/resurgo-rete-cavo" "$R/usr/sbin/resurgo-rete-cavo"
+printf '%s\n' \
+	'ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="1", ENV{DEVTYPE}!="wlan|wwan|bridge|vlan|bond", DEVPATH!="*/virtual/*", RUN+="/usr/sbin/resurgo-rete-cavo add %k"' \
+	'ACTION=="remove", SUBSYSTEM=="net", RUN+="/usr/sbin/resurgo-rete-cavo remove %k"' \
+	> "$R/etc/udev/rules.d/90-resurgo-rete-cavo.rules"
+sed 's|RUN+="/usr/sbin/usbmuxd --user usbmux --enable-exit"|RUN+="/usr/sbin/resurgo-rete-cavo iphone"|' \
+	"$R/usr/lib/udev/rules.d/39-usbmuxd.rules" > "$R/etc/udev/rules.d/39-usbmuxd.rules"
+grep -q resurgo-rete-cavo "$R/etc/udev/rules.d/39-usbmuxd.rules" || { echo "39-usbmuxd.rules e' cambiata" >&2; exit 1; }
 # la luce dello schermo dai tasti del portatile (resurgo-luce, nella shell): il file del kernel scrivibile dal gruppo video
 echo 'ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"' \
 	> "$R/etc/udev/rules.d/90-resurgo-luce.rules"

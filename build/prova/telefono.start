@@ -1,0 +1,25 @@
+#!/bin/sh
+# prova di internet dal telefono col cavo (PROVA=telefono, con TELEFONO=1 per prova-qemu.sh): qemu attacca un telefono
+# finto (usb-net, rndis e cdc, rete 10.0.9.0/24). dice sulla seriale quale driver lo prende, se resurgo-rete-cavo
+# fa partire udhcpc, l'indirizzo, la strada, i dns della rete, se internet passa da li' e se allo stacco si ferma.
+# il kernel virt (aarch64) non ha i driver usb di rete: la prova vale sui pc (lts)
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+nuova() { for i in /sys/class/net/*; do [ -e "$i/device/driver" ] || continue; case $(readlink "$i/device/driver") in */rndis_host | */cdc_ether | */cdc_ncm | */ipheth) basename "$i" ;; esac; done | head -n 1; }
+sleep 40; dici "inizio: strada [$(ip route | grep default | tr '\n' ' ')]"
+# via la strada del cavo vero (eth0): internet deve passare solo dal telefono
+ip route del default dev eth0 2>/dev/null
+echo "MISURA telefono attacca" > "$SER"
+i=0; while [ -z "$(nuova)" ] && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
+IF=$(nuova)
+dici "scheda ${IF:-nessuna}, driver $(basename "$(readlink /sys/class/net/$IF/device/driver 2>/dev/null)")"
+i=0; while ! ip -4 addr show "$IF" 2>/dev/null | grep -q 'inet ' && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
+dici "udhcpc $(pgrep -f "udhcpc.*-i $IF" | wc -l), indirizzo $(ip -4 addr show "$IF" 2>/dev/null | awk '/inet /{print $2}')"
+dici "strada [$(ip route | grep default | tr '\n' ' ')] dns-rete [$(tr '\n' ' ' < /run/dns-rete 2>/dev/null)]"
+dici "internet dal telefono: $(wget -q -T 10 -O - http://detectportal.firefox.com/success.txt 2>/dev/null | head -c 7)"
+dici "memoria udhcpc $(awk '/VmRSS/ {print $2}' /proc/$(cat /run/udhcpc.$IF.pid 2>/dev/null)/status 2>/dev/null) kB"
+echo "MISURA telefono stacca" > "$SER"; sleep 8
+dici "staccato: udhcpc $(pgrep -f "udhcpc.*-i $IF" | wc -l), strada [$(ip route | grep default | tr '\n' ' ')]"
+echo "MISURA telefono attacca" > "$SER"; sleep 15
+IF=$(nuova); dici "riattaccato: ${IF:-nessuna} $(ip -4 addr show "$IF" 2>/dev/null | awk '/inet /{print $2}')"
+dici fine ) &

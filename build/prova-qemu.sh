@@ -13,6 +13,8 @@
 #   MODELLO_CPU=Nehalem           sui pc, il processore di qemu (senza: qemu64, che e' x86-64-v1)
 #   CHIAVETTA=1                   una chiavetta usb finta (fat, etichetta CHIAVETTA) che la macchina attacca e stacca
 #                                 scrivendo "MISURA chiavetta attacca" o "MISURA chiavetta stacca" sulla seriale
+#   TELEFONO=1                    un telefono finto usato da modem (usb-net di qemu, rndis e cdc, con la rete user):
+#                                 "MISURA telefono attacca" o "MISURA telefono stacca" sulla seriale
 set -eu
 
 ARCH=${1:?"architettura"}
@@ -83,8 +85,8 @@ if [ "${DISCO:-}" = usb ]; then
 	DISCO_QEMU="$DISCO_QEMU -drive file=$PRIMO,format=raw,if=none,id=chiavetta -device usb-storage,drive=chiavetta,bootindex=0"
 fi
 ALTRI=""; k=1
-if [ -n "${CHIAVETTA:-}" ]; then
-	truncate -s 64M /tmp/chiavetta.img && mformat -i /tmp/chiavetta.img -v CHIAVETTA ::
+if [ -n "${CHIAVETTA:-}${TELEFONO:-}" ]; then
+	[ -z "${CHIAVETTA:-}" ] || { truncate -s 64M /tmp/chiavetta.img && mformat -i /tmp/chiavetta.img -v CHIAVETTA ::; }
 	case $ARCH in x86|x86_64) ALTRI="-device qemu-xhci" ;; esac
 fi
 for d in ${DISCHI_IN_PIU:-}; do
@@ -107,8 +109,10 @@ foto() { echo "screendump /tmp/$1.ppm" | socat - UNIX-CONNECT:/tmp/monitor >/dev
 tasti() { for k in $1; do echo "sendkey $k" | socat - UNIX-CONNECT:/tmp/monitor >/dev/null; sleep 0.3; done; }
 chiavetta() {
 	case $1 in
-		attacca) printf 'drive_add 0 if=none,id=chiavetta,format=raw,file=/tmp/chiavetta.img\ndevice_add usb-storage,drive=chiavetta,id=chiavetta\n' ;;
-		stacca) echo "device_del chiavetta" ;;
+		"chiavetta attacca") printf 'drive_add 0 if=none,id=chiavetta,format=raw,file=/tmp/chiavetta.img\ndevice_add usb-storage,drive=chiavetta,id=chiavetta\n' ;;
+		"chiavetta stacca") echo "device_del chiavetta" ;;
+		"telefono attacca") printf 'netdev_add user,id=telefono,net=10.0.9.0/24\ndevice_add usb-net,netdev=telefono,id=telefono\n' ;;
+		"telefono stacca") printf 'device_del telefono\nnetdev_del telefono\n' ;;
 	esac | socat - UNIX-CONNECT:/tmp/monitor >/dev/null
 }
 fatte=0; premuti=0; chiavi=0; t=0
@@ -121,7 +125,7 @@ while [ "$t" -lt "$ATTESA" ]; do
 	richieste=$(grep -a "MISURA scatta " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA scatta //' | tr -dc 'a-z0-9-\n')
 	n=$(printf '%s\n' "$richieste" | grep -c . || true)
 	while [ "$fatte" -lt "$n" ]; do fatte=$((fatte + 1)); foto "$(printf '%s\n' "$richieste" | sed -n "${fatte}p")"; done
-	azioni=$(grep -a "MISURA chiavetta " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA chiavetta //' | tr -dc 'a-z\n')
+	azioni=$(grep -a -E "MISURA (chiavetta|telefono) " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA //' | tr -dc 'a-z \n')
 	n=$(printf '%s\n' "$azioni" | grep -c . || true)
 	while [ "$chiavi" -lt "$n" ]; do chiavi=$((chiavi + 1)); chiavetta "$(printf '%s\n' "$azioni" | sed -n "${chiavi}p")"; done
 	# la prova ha finito prima del tempo

@@ -1,0 +1,31 @@
+#!/bin/sh
+# la rete col cavo che arriva dopo l'avvio: il telefono usato da modem (android: rndis_host, cdc_ether, cdc_ncm;
+# iphone: ipheth), le schede di rete usb, una seconda scheda col cavo. la chiama udev:
+#   resurgo-rete-cavo add|remove NOME   la scheda e' comparsa o sparita: udhcpc di busybox parte o si ferma
+#   resurgo-rete-cavo iphone            un iphone attaccato: usbmuxd, che lo abbina e accende la sua rete
+# udhcpc scrive i dns della rete in /run/dns-rete (/etc/udhcpc/udhcpc.conf), come per eth0, e resurgo-dns li segue
+IF=${2:-}
+PID=/run/udhcpc.$IF.pid
+vivo() { [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }
+
+case $1 in
+add)
+	case $IF in '' | *[!A-Za-z0-9_.-]*) exit 1 ;; esac
+	[ -d "/sys/class/net/$IF/wireless" ] && exit 0
+	vivo && exit 0
+	# le schede di /etc/network/interfaces (eth0) le accende networking all'avvio: qui solo se compaiono dopo
+	if grep -q "^iface $IF " /etc/network/interfaces 2>/dev/null && [ ! -e /run/openrc/started/networking ]; then exit 0; fi
+	ip link set "$IF" up
+	setsid udhcpc -b -R -p "$PID" -i "$IF" </dev/null >/dev/null 2>&1 &
+	;;
+remove)
+	vivo && kill "$(cat "$PID")"
+	rm -f "$PID"
+	;;
+iphone)
+	# usbmuxd apre /var/run/usbmuxd: con l'iphone gia' attaccato all'accensione /var non e' ancora montata
+	setsid sh -c 'n=0; while [ ! -d /var/run ] && [ $n -lt 120 ]; do sleep 1; n=$((n + 1)); done
+		exec /usr/sbin/usbmuxd --user usbmux --enable-exit' </dev/null >/dev/null 2>&1 &
+	;;
+esac
+exit 0
