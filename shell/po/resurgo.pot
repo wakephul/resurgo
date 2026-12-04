@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: resurgo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 14:59+0000\n"
+"POT-Creation-Date: 2026-12-04 12:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -248,7 +248,7 @@ msgstr ""
 msgid "Quando chiudi il coperchio"
 msgstr ""
 
-#: shell/impostazioni.c:373 shell/pannello.c:1175
+#: shell/impostazioni.c:373 shell/pannello.c:1195
 msgid "Sospendi"
 msgstr ""
 
@@ -256,7 +256,7 @@ msgstr ""
 msgid "Riapri e sei dove eri"
 msgstr ""
 
-#: shell/impostazioni.c:374 shell/pannello.c:1170
+#: shell/impostazioni.c:374 shell/pannello.c:1190
 msgid "Spegni"
 msgstr ""
 
@@ -300,8 +300,8 @@ msgstr ""
 msgid ""
 "Con uno schermo esterno collegato, chiudere il coperchio non fa niente. "
 "Mentre suona musica o un video non si sospende da solo, tranne con le cuffie "
-"bluetooth. Alcuni computer "
-"vecchi non si risvegliano bene: se succede, scegli Spegni o Non fare niente."
+"bluetooth. Alcuni computer vecchi non si risvegliano bene: se succede, "
+"scegli Spegni o Non fare niente."
 msgstr ""
 
 #: shell/impostazioni.c:385
@@ -952,7 +952,7 @@ msgstr ""
 msgid "Progetto"
 msgstr ""
 
-#: shell/impostazioni.c:1732 shell/pannello.c:1169
+#: shell/impostazioni.c:1732 shell/pannello.c:1189
 msgid "Impostazioni"
 msgstr ""
 
@@ -1277,90 +1277,98 @@ msgstr ""
 msgid "In_dietro"
 msgstr ""
 
-#: shell/pannello.c:275
+#: shell/pannello.c:276
 msgid "Fissa nella barra"
 msgstr ""
 
-#: shell/pannello.c:275
+#: shell/pannello.c:276
 msgid "Togli dalla barra"
 msgstr ""
 
-#: shell/pannello.c:276
+#: shell/pannello.c:277
 msgid "Rimuovi app"
 msgstr ""
 
-#: shell/pannello.c:568
+#: shell/pannello.c:571
 msgid "Volume: muto"
 msgstr ""
 
-#: shell/pannello.c:568
+#: shell/pannello.c:571
 #, c-format
 msgid "Volume: %d%%"
 msgstr ""
 
-#: shell/pannello.c:655
+#: shell/pannello.c:658
 msgid "Volume"
 msgstr ""
 
-#: shell/pannello.c:661
+#: shell/pannello.c:664
 msgid "Muto"
 msgstr ""
 
 #. traduttori: i sette giorni corti, da lunedi', separati da uno spazio
-#: shell/pannello.c:676
+#: shell/pannello.c:688
 msgid "lun mar mer gio ven sab dom"
 msgstr ""
 
 #. traduttori: i dodici mesi corti, separati da uno spazio
-#: shell/pannello.c:678
+#: shell/pannello.c:690
 msgid "gen feb mar apr mag giu lug ago set ott nov dic"
 msgstr ""
 
-#: shell/pannello.c:688
+#: shell/pannello.c:700
 msgid ""
 "%H:%M\n"
 "%d/%m/%Y"
 msgstr ""
 
-#: shell/pannello.c:711
+#: shell/pannello.c:723
 #, c-format
 msgid "Rete collegata (%s)"
 msgstr ""
 
-#: shell/pannello.c:711
+#: shell/pannello.c:723
 msgid "Nessuna rete"
 msgstr ""
 
-#: shell/pannello.c:940
+#: shell/pannello.c:960
 msgid "Aggiungi un sito"
 msgstr ""
 
-#: shell/pannello.c:1033
+#: shell/pannello.c:1053
 msgid "Casa"
 msgstr ""
 
-#: shell/pannello.c:1038
+#: shell/pannello.c:1058
 #, c-format
 msgid "Cerca sul web: %s"
 msgstr ""
 
-#: shell/pannello.c:1077
+#: shell/pannello.c:1097
 msgid "Cerca tra le app, i file o sul web"
 msgstr ""
 
-#: shell/pannello.c:1138
+#: shell/pannello.c:1158
 msgid "Cerca un programma"
 msgstr ""
 
-#: shell/pannello.c:1171
+#: shell/pannello.c:1191
 msgid "Riavvia"
 msgstr ""
 
-#: shell/pannello.c:1201
+#: shell/pannello.c:1221
 msgid "Programmi (tasto Super)"
 msgstr ""
 
 #: shell/pannello.c:1256
+msgid "Accedi alla rete"
+msgstr ""
+
+#: shell/pannello.c:1257
+msgid "Questa rete chiede di entrare da una sua pagina prima di usare internet"
+msgstr ""
+
+#: shell/pannello.c:1281
 msgid "Cerca"
 msgstr ""
 

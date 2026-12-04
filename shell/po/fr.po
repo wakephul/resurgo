@@ -2313,3 +2313,11 @@ msgstr "Terminal"
 #: shell/applicazioni/resurgo-terminale.desktop:4
 msgid "Riga di comando"
 msgstr "Ligne de commande"
+
+#: shell/pannello.c:1256
+msgid "Accedi alla rete"
+msgstr "Se connecter au réseau"
+
+#: shell/pannello.c:1257
+msgid "Questa rete chiede di entrare da una sua pagina prima di usare internet"
+msgstr "Ce réseau demande de se connecter sur sa propre page avant d'utiliser internet"

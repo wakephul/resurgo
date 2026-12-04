@@ -284,6 +284,23 @@ Le traduzioni le ho scritte io, frase per frase, con le parole che usano i siste
 
 Non provato: l'immagine non l'ho rifatta, quindi non ho visto con `ls` che `usr/share/locale/en/LC_MESSAGES` contenga `resurgo.mo` e `favilla.mo` (prima la pulizia li cancellava e in inglese restava tutto in italiano). Niente a schermo, né in labwc né nella macchina virtuale. Non ho visto la tendina del benvenuto, delle impostazioni e dell'installatore, il desktop che riparte con Inizia, la tastiera che cambia, il menu del tasto destro rifatto, le frasi lunghe tedesche e francesi nei pulsanti e nelle pagine a 1024x600, e Favilla che manda `Accept-Language`. Restano in italiano: le cartelle della casa (Documenti, Immagini, Scaricati... e "Da Windows", che le traduzioni chiamano col loro nome), le righe di mantice nella pagina Questo computer, la frase di GRUB quando un altro PC parte dalla rete, gli errori di `resurgo-aggiorna` dentro l'avviso di un aggiornamento fallito, i siti delle app web (ilmeteo.it, liberliber.it, it.wiktionary.org). Il portoghese è quello del Portogallo, non c'è il brasiliano. La tastiera segue la lingua, non si sceglie a parte (svizzera, belga, inglese UK).
 
+## Reti con la pagina di accesso
+
+In albergo, in treno o in biblioteca il Wi-Fi si collega, ma internet non va finché non si entra da una pagina della rete. Prima Resurgo non se ne accorgeva: Favilla apriva i siti in HTTPS e diceva solo che non si collegavano.
+
+Ora lo guarda `resurgo-dns`, nello stesso giro in cui controlla il DNS: niente processi nuovi e 0 MB (c'è già `wget` di BusyBox). Chiede in chiaro `http://detectportal.firefox.com/success.txt`, la stessa pagina che usa Firefox, senza mandare niente di nostro. Se torna `success` la rete è libera. Se torna un rimando, o un'altra pagina, la rete ha la pagina di accesso: l'indirizzo del rimando (solo `http://` o `https://`, se no la pagina di prova, che la rete rimanda comunque al suo portale) va in `/run/resurgo-portale`. Senza nessuna risposta non decide e riprova al giro dopo. Controlla quando cambia la rete (gateway o DNS), ogni 30 secondi finché la pagina c'è, e ogni 10 minuti, perché certe reti la rimettono quando scade il tempo. Il DNS c'era già: dove il cifrato non passa, `resurgo-dns` usa quello della rete e la pagina si risolve. Il dominio di prova non è tra quelli bloccati da Favilla (né in `dns-blocco.conf` né in `blocco.json`).
+
+Il pannello rilegge il file ogni 10 secondi (`shell/pannello.c`): finché c'è mostra il pulsante "Accedi alla rete", accanto alla rete, che apre Favilla su quell'indirizzo; la prima volta la apre da solo. Quando si è entrati, al giro dopo il file sparisce e il pulsante con lui. Il pacchetto `resurgo-shell` cresce di 1 KB; memoria: niente di più che resti acceso.
+
+### Come l'ho provato
+
+- In un container alpine:3.24 arm64, `portale` di `resurgo-dns` da solo contro un finto server con `nc`: rete libera (file tolto), rimando 302 e 307 (file con l'indirizzo, il registro scrive una volta sola), pagina diversa al posto della prova (file con la pagina di prova), rimando a `file://` (scartato), nessuna risposta (non decide), e la pagina vera di Mozilla (rete libera).
+- Nello stesso container, `resurgo-dns` intero con unbound cifrato verso Quad9: con `unbound-control local_data` la pagina di prova va a un finto portale, e il file compare entro 15 secondi; tolto il finto portale, sparisce entro 30.
+- `resurgo-shell` (r38) si compila per aarch64 senza avvisi. Il pannello sotto labwc senza schermo (`WLR_BACKENDS=headless`), con un finto `favilla` che scrive cosa gli arriva: apre Favilla una volta quando il file compare, non la riapre finché il file resta, la riapre quando il file torna dopo essere sparito, e non apre un indirizzo `file://`.
+- `build/prova/portale.start` (`PROVA=portale`) fa lo stesso finto albergo nella macchina virtuale e dice sulla seriale il file, se Favilla è aperta e il DNS in uso. Non l'ho ancora fatta girare: l'immagine la costruisce la tappa finale.
+
+Non provato: un portale vero (albergo, treno), il pulsante visto a schermo, Favilla che apre davvero la pagina. Le reti che chiudono tutto il DNS esterno e non rispondono nemmeno col loro non si riconoscono (resta "nessuna risposta"); con `DNS=ricorsivo` unbound chiede ai server radice, che dietro un portale di solito non rispondono, quindi anche lì il portale si vede solo se la rete risponde lei al DNS. Se il pannello riparte (cambio di stile) mentre la pagina c'è, Favilla si riapre una volta.
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
@@ -298,3 +315,4 @@ Non provato: l'immagine non l'ho rifatta, quindi non ho visto con `ls` che `usr/
 - ~~I preferiti dei browser di Windows~~: fatto il 03/12/2026, l'installatore li porta nella nuova scheda di Favilla e in `Da Windows/Preferiti.html`, vedi [installazione-progetto.md](installazione-progetto.md). Manca la prova con un Windows vero e con Favilla dentro Resurgo.
 - Gli scatti nella finestra del Mac non li ho misurati da fuori: dentro Resurgo il processore è quasi fermo.
 - ~~Testo grande e contrasto alto~~: fatto il 03/12/2026, vedi sopra. Manca la prova a schermo (GTK che cambia subito, labwc, lo zoom di Favilla) e i programmi non GTK non li seguono.
+- ~~Wi-Fi con la pagina di accesso (albergo, treno, biblioteca)~~: fatto il 04/12/2026, vedi sopra. Manca la prova con `PROVA=portale` e con un portale vero; non si riconoscono le reti che non lasciano passare nessun DNS.

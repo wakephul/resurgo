@@ -35,7 +35,8 @@
 
 static gboolean mac, web;
 static char **argomenti;
-static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria, *batteria_icona, *batteria_testo, *programmi;
+static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria, *batteria_icona, *batteria_testo, *programmi, *portale;
+static gboolean portale_visto;
 /* windows: i fissati e le finestre (fissi, compiti); mac: il dock e il nome del programma attivo.
  * nel modo web anche la barra windows ha un dock, coi puntini */
 static GtkWidget *fissi, *compiti, *dock, *attivo;
@@ -670,6 +671,15 @@ static void crea_volume(void) {
 
 /* ---- orologio, rete, batteria ---- */
 
+static void apri_portale(void) {
+	char *url = leggi("/run/resurgo-portale");
+	if (url && (g_str_has_prefix(url, "http://") || g_str_has_prefix(url, "https://"))) {
+		char *argv[] = {"favilla", url, NULL};
+		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+	}
+	g_free(url);
+}
+
 static gboolean aggiorna(gpointer dati) {
 	(void)dati;
 	GDateTime *ora = g_date_time_new_now_local();
@@ -752,6 +762,14 @@ static gboolean aggiorna(gpointer dati) {
 	if (vedi) gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(programmi))), frase + 1);
 	gtk_widget_set_visible(programmi, vedi);
 	g_free(avviso);
+
+	/* una rete con la pagina di accesso (resurgo-dns scrive l'indirizzo): il pulsante, e la prima volta si apre */
+	char *indirizzo_portale = leggi("/run/resurgo-portale");
+	gboolean c = indirizzo_portale && *indirizzo_portale;
+	gtk_widget_set_visible(portale, c);
+	if (c && !portale_visto) apri_portale();
+	portale_visto = c;
+	g_free(indirizzo_portale);
 	volume_mostra(NULL);
 	inattivo_leggi();
 	return G_SOURCE_CONTINUE;
@@ -1235,6 +1253,11 @@ static void stato(GtkWidget *scatola) {
 	gtk_box_pack_end(GTK_BOX(scatola), volume, FALSE, FALSE, 0);
 	gtk_box_pack_end(GTK_BOX(scatola), rete, FALSE, FALSE, 0);
 	gtk_box_pack_end(GTK_BOX(scatola), programmi, FALSE, FALSE, 4);
+	portale = gtk_button_new_with_label(_("Accedi alla rete"));
+	gtk_widget_set_tooltip_text(portale, _("Questa rete chiede di entrare da una sua pagina prima di usare internet"));
+	gtk_widget_set_no_show_all(portale, TRUE);
+	g_signal_connect(portale, "clicked", G_CALLBACK(apri_portale), NULL);
+	gtk_box_pack_end(GTK_BOX(scatola), portale, FALSE, FALSE, 4);
 }
 
 static void barra_windows(void) {

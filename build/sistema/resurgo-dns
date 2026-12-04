@@ -5,12 +5,16 @@
 # la rete (udhcpc e iwd lo scrivono in /run/dns-rete), in chiaro come su ogni altro sistema, e ogni 5 minuti si
 # riprova il cifrato. cosa si usa sta in /run/resurgo-dns (cifrato, rete) per le impostazioni.
 # ponytail: il ripiego e' il dns della rete; il dns su https (che passa quasi ovunque) vorrebbe un altro programma
+# nello stesso giro guarda se la rete ha una pagina di accesso (albergo, treno, biblioteca): chiede una pagina di
+# prova in http senza cifratura; se la risposta non e' quella giusta scrive in /run/resurgo-portale l'indirizzo
+# da aprire, e il pannello mostra "Accedi alla rete". si guarda quando cambia la rete, ogni 30 s finche' la
+# pagina c'e', e ogni 10 minuti (alcune reti la rimettono quando scade il tempo).
 STATO=/run/resurgo-dns
 RETE=/run/dns-rete
 QUAD9="9.9.9.9@853#dns.quad9.net 149.112.112.112@853#dns.quad9.net"
 PROVA=/etc/unbound/prova-cifrato.conf
-
-grep -q 'forward-tls-upstream: yes' /etc/unbound/unbound.conf || { echo ricorsivo > "$STATO"; exit 0; }
+PORTALE=/run/resurgo-portale
+PAGINA_PROVA=http://detectportal.firefox.com/success.txt
 
 cifrato_va() {
 	timeout 10 unbound-host -C "$PROVA" -t A quad9.net 2>/dev/null | grep -q 'has address'
@@ -22,17 +26,42 @@ inoltra() {
 }
 dns_rete() { awk '/^nameserver/ && $2 !~ /^127\./ {printf "%s ", $2}' "$RETE" 2>/dev/null; }
 
+# esce con 0 se ha una risposta (e allora PORTALE e' giusto), con 1 se non ne ha: si riprova al giro dopo.
+# wget di busybox segue i rimandi da solo, ma con -S scrive le intestazioni di ognuno: conta il primo
+portale() {
+	r=$(timeout 15 wget -q -S -T 8 -O - "$PAGINA_PROVA" 2>&1 | tr -d '\r')
+	codice=$(echo "$r" | awk '/^  HTTP\//{print $2; exit}')
+	[ -n "$codice" ] || return 1
+	if [ "$codice" = 200 ] && echo "$r" | grep -qx success; then
+		rm -f "$PORTALE"
+		return 0
+	fi
+	dove=$(echo "$r" | awk 'tolower($1) == "location:" {print $2; exit}')
+	case "$dove" in http://*|https://*) ;; *) dove=$PAGINA_PROVA ;; esac
+	case "$dove" in *[!!-~]*) dove=$PAGINA_PROVA ;; esac
+	[ -s "$PORTALE" ] || logger -t resurgo-dns "questa rete chiede di entrare da una sua pagina"
+	echo "$dove" > "$PORTALE.nuovo" && mv "$PORTALE.nuovo" "$PORTALE"
+}
+
 modo=cifrato
+grep -q 'forward-tls-upstream: yes' /etc/unbound/unbound.conf || modo=ricorsivo
 usati=
 giri=0
+controllata=
+attese=0
 # resurgo-ora manda USR1 quando prende l'ora da internet: con l'ora sbagliata il cifrato non andava, si riprova
 # al prossimo giro
 trap 'giri=10' USR1
-echo cifrato > "$STATO"
+rm -f "$PORTALE"
+echo "$modo" > "$STATO"
 while :; do
 	attesa=30
 	if [ -z "$(dns_rete)" ] && ! ip route | grep -q '^default'; then
 		attesa=5
+		controllata=
+		rm -f "$PORTALE"
+	elif [ "$modo" = ricorsivo ]; then
+		:
 	elif [ "$modo" = cifrato ]; then
 		if ! cifrato_va && { sleep 3; ! cifrato_va; } && ns=$(dns_rete) && [ -n "$ns" ]; then
 			inoltra . $ns && modo=rete && usati=$ns && echo rete > "$STATO"
@@ -47,6 +76,13 @@ while :; do
 		else
 			ns=$(dns_rete)
 			[ -n "$ns" ] && [ "$ns" != "$usati" ] && inoltra . $ns && usati=$ns
+		fi
+	fi
+	if [ "$attesa" = 30 ]; then
+		rete="$(ip route | awk '/^default/ {print $3, $5}') $(dns_rete)"
+		attese=$((attese + 1))
+		if [ "$rete" != "$controllata" ] || [ -s "$PORTALE" ] || [ "$attese" -ge 20 ]; then
+			portale && controllata=$rete && attese=0
 		fi
 	fi
 	sleep "$attesa"
