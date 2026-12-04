@@ -2,14 +2,15 @@
 # il sorgente sta in shell/ nella radice del progetto; compila-pacchetto.sh lo copia in sorgente/.
 pkgname=resurgo-shell
 pkgver=0.1
-pkgrel=37
+pkgrel=46
 pkgdesc="pannello, menu, impostazioni e tema di resurgo"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64 armv7 riscv64"
 license="GPL-3.0-or-later"
-depends="dbus gnome-keyring gtk+3.0 gtk-layer-shell font-noto adwaita-icon-theme librsvg doas wlr-randr labwc foot pcmanfm swaybg json-glib"
+depends="dbus gnome-keyring gtk+3.0 gtk-layer-shell font-noto adwaita-icon-theme librsvg doas wlr-randr labwc foot pcmanfm swaybg json-glib swaylock-shadow grim"
+# grim (circa 70 KB) per il tasto Stamp: la foto dello schermo nelle Immagini (labwc/rc.xml)
 # le finestre aperte nella barra e nel dock: protocollo wlr-foreign-toplevel-management, generato da wayland-scanner;
-# e quando nessuno usa il computer (ext-idle-notify), per sospendere a batteria
+# e quando nessuno usa il computer (ext-idle-notify), per sospendere a batteria e bloccare lo schermo (swaylock-shadow)
 # le lingue: msgfmt fa i .mo da shell/po e mette i nomi tradotti nei .desktop (gettext, solo per compilare)
 makedepends="gtk+3.0-dev gtk-layer-shell-dev json-glib-dev wayland-dev wlr-protocols wayland-protocols gettext gettext-dev"
 builddir="$srcdir"
@@ -41,6 +42,8 @@ package() {
 	install -Dm755 "$s"/resurgo-password "$pkgdir"/usr/bin/resurgo-password
 	install -Dm755 "$s"/resurgo-sfondo "$pkgdir"/usr/bin/resurgo-sfondo
 	install -Dm755 "$s"/resurgo-luce "$pkgdir"/usr/bin/resurgo-luce
+	# la copia di sicurezza su un disco esterno, come l'utente (dalle impostazioni e dal pannello)
+	install -Dm755 "$s"/resurgo-copia "$pkgdir"/usr/bin/resurgo-copia
 	for f in scuro chiaro; do install -Dm644 "$s"/sfondi/$f.jpg "$pkgdir"/usr/share/resurgo/sfondi/$f.jpg; done
 	install -Dm644 "$s"/tema/gtk-3.0/gtk.css "$pkgdir"/usr/share/themes/Resurgo/gtk-3.0/gtk.css
 	install -Dm644 "$s"/tema/openbox-3/themerc "$pkgdir"/usr/share/themes/Resurgo/openbox-3/themerc

@@ -1,0 +1,22 @@
+#!/bin/sh
+# prova della copia di sicurezza (PROVA=copia, con CHIAVETTA=1 per prova-qemu.sh): la chiavetta finta diventa il
+# disco della copia, con la copia da sola accesa. staccata e riattaccata, il pannello deve fare la copia da solo:
+# dice sulla seriale cosa c'e' sulla chiavetta, l'ultima copia e la memoria. foto della finestra (MISURA scatta copia)
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+utente() { su resurgo -s /bin/sh -c "$1" 2>&1 | tr '\n' ' '; }
+sleep 40
+utente 'echo "prova della copia" > ~/Documenti/copia.txt'
+echo "MISURA chiavetta attacca" > "$SER"; sleep 15
+dici "dischi per la copia: [$(utente 'resurgo-copia dischi')]"
+dici "scegli: $(utente 'resurgo-copia scegli /run/media/CHIAVETTA; resurgo-copia automatica 1; echo $?') [$(utente 'cat ~/.config/resurgo/copia')]"
+dici "togli: $(utente 'doas -n /usr/sbin/resurgo-dispositivi togli CHIAVETTA; echo $?')"
+echo "MISURA chiavetta stacca" > "$SER"; sleep 5
+echo "MISURA chiavetta attacca" > "$SER"; sleep 20
+echo "MISURA scatta copia" > "$SER"; sleep 3
+dici "sulla chiavetta: $(cat /run/media/CHIAVETTA/Resurgo-copia/Documenti/copia.txt 2>&1)"
+dici "file copiati: $(find /run/media/CHIAVETTA/Resurgo-copia -type f 2>/dev/null | wc -l) [$(utente 'cat ~/.config/resurgo/copia')]"
+dici "errori: [$(utente 'cat ~/.config/resurgo/copia.errori')]"
+dici "a mano (0 = fatta): $(utente 'resurgo-copia fai; echo $?')"
+dici "memoria libera $(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo) MB"
+dici fine ) &

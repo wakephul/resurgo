@@ -10,8 +10,10 @@
 #                                niente, perche' labwc apre il menu del pannello (Spegni, Riavvia, Sospendi);
 #                                senza desktop spegne, come faceva acpid da solo
 # con RESURGO_PROVA=1 dice cosa farebbe senza farlo (build/prova/sospensione.start).
-# al risveglio: l'ora si ricontrolla da internet e, se dopo 20 s non c'e' rete, iwd riparte.
-# ponytail: niente blocco dello schermo al risveglio (resurgo non ha password per entrare)
+# al risveglio: l'ora si ricontrolla da internet, udhcpc rinnova la rete via cavo e, se dopo 20 s non c'e' rete,
+# iwd riparte.
+# se scelto nelle impostazioni (blocca_risveglio=1 in energia) e c'e' una password, prima di sospendere fa bloccare
+# lo schermo al pannello (segnale RTMIN, il pannello apre swaylock) e aspetta che swaylock ci sia.
 SCELTE=/home/resurgo/.config/resurgo/energia
 
 dici() { logger -t resurgo-sospendi "$1"; [ -z "${RESURGO_PROVA:-}" ] || echo "$1"; }
@@ -62,6 +64,17 @@ if grep -q 'resurgo\.vivo=nbd' /proc/cmdline; then dici "il sistema arriva dalla
 exec 9>/run/resurgo-sospendi.blocco
 flock -n 9 || { dici "gia' in sospensione: niente"; exit 0; }
 
+if grep -qx 'blocca_risveglio=1' "$SCELTE" 2>/dev/null && [ -e /var/lib/resurgo/password-utente ]; then
+	dici "blocco lo schermo"
+	if ! prova; then
+		pkill -RTMIN -f '^resurgo-pannello'
+		# ponytail: swaylock acceso non vuol dire schermo gia' bloccato; un secondo in piu' di solito basta
+		i=0; while ! pgrep -x swaylock >/dev/null && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+		# senza blocco non si sospende: al risveglio lo schermo sarebbe aperto senza password
+		pgrep -x swaylock >/dev/null || { dici "il blocco dello schermo non e' partito: non sospendo"; exit 1; }
+		sleep 1
+	fi
+fi
 dici "sospendo ($modo, mem_sleep: $(cat /sys/power/mem_sleep 2>/dev/null))"
 prova && exit 0
 prima=$(date +%s)
@@ -70,8 +83,10 @@ dici "risvegliato dopo $(( $(date +%s) - prima )) s"
 
 # l'ora: al risveglio il kernel la riprende dall'orologio del computer, ntpd riparte e la ricontrolla da internet
 rc-service resurgo-ora restart >/dev/null 2>&1 9>&- &
-# il wi-fi: iwd di solito si ricollega da solo; se dopo 20 s non c'e' nessuna rete, riparte.
-# ponytail: la rete via cavo (udhcpc) resta com'era, il suo indirizzo di solito vale ancora
+# la rete via cavo (eth0, telefono, schede usb): udhcpc rinnova subito l'indirizzo (USR1); se il computer e' stato
+# portato su un'altra rete, dopo qualche secondo senza risposta ne chiede uno nuovo
+for p in /run/udhcpc.*.pid; do [ -f "$p" ] && kill -USR1 "$(cat "$p")" 2>/dev/null; done
+# il wi-fi: iwd di solito si ricollega da solo; se dopo 20 s non c'e' nessuna rete, riparte
 sleep 20
 if ! ip route | grep -q '^default' && rc-service iwd status >/dev/null 2>&1; then
 	dici "nessuna rete dopo il risveglio: riparto iwd"

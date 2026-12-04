@@ -11,6 +11,11 @@
 #   VARIABILI=/out/variabili.fd  variabili uefi che restano da una prova all'altra (le voci di efibootmgr)
 #   RAM=1024 NUCLEI=2 DISCO_GB=4  memoria in MB, processori e grandezza del disco (non lo rimpicciolisce)
 #   MODELLO_CPU=Nehalem           sui pc, il processore di qemu (senza: qemu64, che e' x86-64-v1)
+#   CHIAVETTA=1                   una chiavetta usb finta (fat, etichetta CHIAVETTA) che la macchina attacca e stacca
+#                                 scrivendo "MISURA chiavetta attacca" o "MISURA chiavetta stacca" sulla seriale
+#   TELEFONO=1                    un telefono finto usato da modem (usb-net di qemu, rndis e cdc, con la rete user):
+#                                 "MISURA telefono attacca" o "MISURA telefono stacca" sulla seriale
+# sempre: "MISURA cavo stacca" o "MISURA cavo attacca" sulla seriale stacca o riattacca il cavo di eth0 (set_link)
 set -eu
 
 ARCH=${1:?"architettura"}
@@ -81,6 +86,10 @@ if [ "${DISCO:-}" = usb ]; then
 	DISCO_QEMU="$DISCO_QEMU -drive file=$PRIMO,format=raw,if=none,id=chiavetta -device usb-storage,drive=chiavetta,bootindex=0"
 fi
 ALTRI=""; k=1
+if [ -n "${CHIAVETTA:-}${TELEFONO:-}" ]; then
+	[ -z "${CHIAVETTA:-}" ] || { truncate -s 64M /tmp/chiavetta.img && mformat -i /tmp/chiavetta.img -v CHIAVETTA ::; }
+	case $ARCH in x86|x86_64) ALTRI="-device qemu-xhci" ;; esac
+fi
 for d in ${DISCHI_IN_PIU:-}; do
 	f=${d%%:*}
 	[ -f "$f" ] || truncate -s "${d#*:}G" "$f"
@@ -91,7 +100,7 @@ done
 $QEMU $ACC $MACCHINA -m ${RAM:-1024} -smp ${NUCLEI:-2} \
 	$DISCO_QEMU $ALTRI \
 	-device $VIDEO -display none \
-	-nic user,model=virtio-net-pci \
+	-netdev user,id=rete -device virtio-net-pci,netdev=rete,id=cavo \
 	-serial file:/out/avvio-$ARCH$SIGLA.log \
 	-monitor unix:/tmp/monitor,server,nowait &
 PID=$!
@@ -99,7 +108,17 @@ PID=$!
 foto() { echo "screendump /tmp/$1.ppm" | socat - UNIX-CONNECT:/tmp/monitor >/dev/null; sleep 1; magick /tmp/$1.ppm "/out/schermo-$ARCH$SIGLA-$1.png"; }
 # tasti a richiesta: "MISURA tasti a b ret" sulla seriale li manda alla tastiera, uno alla volta (nomi di sendkey)
 tasti() { for k in $1; do echo "sendkey $k" | socat - UNIX-CONNECT:/tmp/monitor >/dev/null; sleep 0.3; done; }
-fatte=0; premuti=0; t=0
+chiavetta() {
+	case $1 in
+		"chiavetta attacca") printf 'drive_add 0 if=none,id=chiavetta,format=raw,file=/tmp/chiavetta.img\ndevice_add usb-storage,drive=chiavetta,id=chiavetta\n' ;;
+		"chiavetta stacca") echo "device_del chiavetta" ;;
+		"telefono attacca") printf 'netdev_add user,id=telefono,net=10.0.9.0/24\ndevice_add usb-net,netdev=telefono,id=telefono\n' ;;
+		"telefono stacca") printf 'device_del telefono\nnetdev_del telefono\n' ;;
+		"cavo stacca") echo "set_link cavo off" ;;
+		"cavo attacca") echo "set_link cavo on" ;;
+	esac | socat - UNIX-CONNECT:/tmp/monitor >/dev/null
+}
+fatte=0; premuti=0; chiavi=0; t=0
 while [ "$t" -lt "$ATTESA" ]; do
 	sleep 1; t=$((t + 1))
 	for s in ${SCATTI:-}; do [ "${s%%:*}" = "$t" ] && foto "${s#*:}"; done
@@ -109,8 +128,11 @@ while [ "$t" -lt "$ATTESA" ]; do
 	richieste=$(grep -a "MISURA scatta " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA scatta //' | tr -dc 'a-z0-9-\n')
 	n=$(printf '%s\n' "$richieste" | grep -c . || true)
 	while [ "$fatte" -lt "$n" ]; do fatte=$((fatte + 1)); foto "$(printf '%s\n' "$richieste" | sed -n "${fatte}p")"; done
+	azioni=$(grep -a -E "MISURA (chiavetta|telefono|cavo) " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA //' | tr -dc 'a-z \n')
+	n=$(printf '%s\n' "$azioni" | grep -c . || true)
+	while [ "$chiavi" -lt "$n" ]; do chiavi=$((chiavi + 1)); chiavetta "$(printf '%s\n' "$azioni" | sed -n "${chiavi}p")"; done
 	# la prova ha finito prima del tempo
-	if grep -a -q "MISURA fine" /out/avvio-$ARCH$SIGLA.log 2>/dev/null; then break; fi
+	if grep -a -q -E "MISURA ([0-9]+ s: )?fine" /out/avvio-$ARCH$SIGLA.log 2>/dev/null; then break; fi
 done
 echo "screendump /tmp/schermo.ppm" | socat - UNIX-CONNECT:/tmp/monitor >/dev/null
 sleep 2

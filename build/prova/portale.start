@@ -1,0 +1,21 @@
+#!/bin/sh
+# prova della rete con la pagina di accesso (PROVA=portale): finge un albergo. unbound manda la pagina di prova
+# di resurgo-dns a questa macchina, dove nc risponde con un rimando a /entra, come fanno i portali. dice sulla
+# seriale cosa c'e' in /run/resurgo-portale e se il pannello ha aperto favilla; poi toglie il finto portale:
+# entro 30 s il file deve sparire (e il pulsante con lui)
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+stato() { dici "$1: portale [$(cat /run/resurgo-portale 2>/dev/null)] favilla $(pgrep -f 'favilla http://127.0.0.1/entra' | wc -l) dns $(cat /run/resurgo-dns 2>/dev/null)"; }
+sleep 30; stato "inizio, rete vera"
+( while [ ! -f /tmp/basta-portale ]; do
+	printf 'HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1/entra\r\nContent-Length: 0\r\n\r\n' | nc -l -p 80 >/dev/null 2>&1
+done ) &
+unbound-control -q local_data 'detectportal.firefox.com. 60 IN A 127.0.0.1'
+# il controllo si rifa' quando cambia la rete: qui la rete resta quella, si riparte il servizio
+rc-service resurgo-dns restart >/dev/null 2>&1
+for i in 1 2 3; do sleep 15; stato "finto albergo"; done
+touch /tmp/basta-portale
+unbound-control -q local_data_remove detectportal.firefox.com.
+nc 127.0.0.1 80 </dev/null >/dev/null 2>&1
+for i in 1 2 3; do sleep 15; stato "albergo tolto"; done
+dici fine ) &

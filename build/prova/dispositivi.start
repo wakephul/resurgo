@@ -1,0 +1,22 @@
+#!/bin/sh
+# prova delle chiavette (PROVA=dispositivi, con CHIAVETTA=1 per prova-qemu.sh): qemu attacca una chiavetta usb
+# finta. dice sulla seriale se resurgo-dispositivi l'ha montata per l'utente, se il pannello l'ha aperta in
+# pcmanfm, se l'utente ci scrive e la toglie in sicurezza (doas), e se una chiavetta staccata senza toglierla
+# sparisce dall'elenco. una foto del pannello con l'icona del disco (MISURA scatta dispositivi)
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+stato() { dici "$1: elenco [$(tr '\n' ' ' < /run/resurgo-dispositivi 2>/dev/null)] montata $(grep -c ' /run/media/' /proc/mounts) pcmanfm $(pgrep -f 'pcmanfm /run/media/' | wc -l)"; }
+utente() { su resurgo -s /bin/sh -c "$1" >/dev/null 2>&1; echo $?; }
+sleep 40; stato "inizio"
+echo "MISURA chiavetta attacca" > "$SER"; sleep 15; stato "attaccata"
+dici "scrive l'utente: $(utente 'echo ciao > /run/media/CHIAVETTA/prova.txt')"
+echo "MISURA scatta dispositivi" > "$SER"; sleep 3
+dici "togli con un file aperto (2 = in uso): $(utente 'sleep 5 < /run/media/CHIAVETTA/prova.txt & sleep 1; doas -n /usr/sbin/resurgo-dispositivi togli CHIAVETTA')"
+sleep 5
+dici "togli (0 = puoi staccarla): $(utente 'doas -n /usr/sbin/resurgo-dispositivi togli CHIAVETTA')"; stato "tolta"
+echo "MISURA chiavetta stacca" > "$SER"; sleep 5
+echo "MISURA chiavetta attacca" > "$SER"; sleep 15; stato "riattaccata"
+dici "il file c'e' ancora: $(cat /run/media/CHIAVETTA/prova.txt 2>/dev/null)"
+echo "MISURA chiavetta stacca" > "$SER"; sleep 10; stato "staccata senza toglierla"
+dici "memoria libera $(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo) MB"
+dici fine ) &

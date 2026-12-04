@@ -152,6 +152,8 @@ static double zoom = 1; /* "Testo" nelle impostazioni di resurgo: testo=grande o
 static Scheda *nuova_scheda(Finestra *f, const char *url);
 static Finestra *nuova_finestra(App *app, int grande);
 static void apri_nel_browser(const char *url);
+static gboolean sito_di_chiamata(const char *url);
+static void chiamata_barra(Finestra *f, WebKitWebView *v, const char *url);
 static void apri_app(const char *id, int grande);
 static void controlla_sonno(void);
 static void proponi_app(Scheda *s, gboolean dal_menu);
@@ -356,7 +358,12 @@ static void caricamento(WebKitWebView *v, WebKitLoadEvent evento, gpointer dati)
 		}
 		g_free(uri);
 	}
-	if (evento == WEBKIT_LOAD_COMMITTED) { s->provvisorio = 0; s->scaricati = 0; }
+	if (evento == WEBKIT_LOAD_COMMITTED) {
+		s->provvisorio = 0;
+		s->scaricati = 0;
+		const char *uri = webkit_web_view_get_uri(v);
+		if (s == scheda_corrente(s->fin) && sito_di_chiamata(uri)) chiamata_barra(s->fin, v, uri);
+	}
 	if (evento == WEBKIT_LOAD_FINISHED && !s->finito) {
 		s->finito = 1;
 		s->secondi = (g_get_monotonic_time() - s->inizio) / 1e6;
@@ -1222,6 +1229,82 @@ static void guarda_video(void) {
 	g_free(ytdlp);
 	g_free(pagina);
 	g_free(url);
+}
+
+/* ---- le videochiamate ----
+ * il webkit di alpine e' compilato senza webrtc e senza getUserMedia (niente RTCPeerConnection ne' mediaDevices,
+ * provato): in favilla le chiamate non vanno e nessuna pagina puo' chiedere webcam o microfono, quindi non c'e'
+ * nessun permesso da chiedere. sui siti di chiamata la barra propone firefox o librewolf, che le fanno */
+#ifdef __i386__
+#define CHIAMATE_ID "firefox-esr"
+#define CHIAMATE_NOME "Firefox"
+#else
+#define CHIAMATE_ID "librewolf"
+#define CHIAMATE_NOME "LibreWolf"
+#endif
+
+static char *browser_chiamate(void) {
+	const char *nomi[] = {"librewolf", "firefox-esr", "firefox", NULL};
+	for (int i = 0; nomi[i]; i++) {
+		char *p = g_find_program_in_path(nomi[i]);
+		if (p) return p;
+	}
+	return NULL;
+}
+
+static gboolean sito_di_chiamata(const char *url) {
+	char *o = origine_di(url), *sito = sito_di(url);
+	const char *host = o ? strstr(o, "//") + 2 : "";
+	gboolean si = !strcmp(host, "meet.google.com") || !strcmp(host, "meet.jit.si") || !strcmp(host, "8x8.vc")
+		|| !strcmp(host, "teams.microsoft.com") || !strcmp(host, "teams.live.com") || !g_strcmp0(sito, "whereby.com")
+		|| (!g_strcmp0(sito, "zoom.us") && strstr(url, "/wc/"));
+	g_free(o);
+	g_free(sito);
+	return si;
+}
+
+static void chiamata_apri(void) {
+	Finestra *f = attesa.fin;
+	char *b = browser_chiamate(), *url = g_strdup(attesa.dato);
+	/* l'indirizzo e' sempre http o https (chiamata_barra): non puo' diventare un'opzione */
+	char *argv[] = {b, url, NULL};
+	if (b && g_spawn_async(NULL, argv, NULL, G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL, NULL))
+		barra_chiudi();
+	else barra_avviso(f, _("Non riesco a far partire il browser."));
+	g_free(b);
+	g_free(url);
+}
+
+static void chiamata_installa(void) {
+	Finestra *f = attesa.fin;
+	char *argv[] = {"resurgo-impostazioni", "programmi", CHIAMATE_ID, NULL};
+	if (g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL))
+		barra_avviso(f, _("Lo sto installando nelle Impostazioni. Quando ha finito, ricarica la pagina."));
+	else barra_avviso(f, _("Non riesco ad aprire le Impostazioni."));
+}
+
+static void chiamata_barra(Finestra *f, WebKitWebView *v, const char *url) {
+	char *o = origine_di(url);
+	if (!o) return;
+	/* la pagina richiede la webcam piu' volte: la barra gia' aperta per lei resta com'e' */
+	if (attesa.fin == f && attesa.vista == v && !g_strcmp0(attesa.dato, url) && gtk_widget_get_visible(f->barra)) {
+		g_free(o);
+		return;
+	}
+	char *b = browser_chiamate();
+	const char *nome = b && strstr(b, "librewolf") ? "LibreWolf" : b ? "Firefox" : CHIAMATE_NOME;
+	char *testo = b ? g_strdup_printf(_("Favilla non sa fare le videochiamate: aprila con %s."), nome)
+		: g_strdup_printf(_("Favilla non sa fare le videochiamate. %s le sa fare: lo trovi tra i programmi da scaricare."), nome);
+	if (barra_apri(f, v, o, testo)) {
+		attesa.dato = g_strdup(url);
+		if (b) barra_pulsante(_("_Apri"), G_CALLBACK(chiamata_apri), NULL);
+		else barra_pulsante(_("_Installa"), G_CALLBACK(chiamata_installa), NULL);
+		barra_pulsante(_("_Non ora"), G_CALLBACK(barra_chiudi), NULL);
+		barra_mostra();
+	}
+	g_free(testo);
+	g_free(b);
+	g_free(o);
 }
 
 /* la barra del video: pagina e' quella in cui si propone, url quello che apre mpv (la pagina o il file del <video>) */
@@ -2357,6 +2440,8 @@ static void esegui(char **argv) {
 		/* cerca:testo dalla riga di comando (chi lancia favilla), come dalla nuova scheda */
 		char *testo = g_str_has_prefix(argv[k], "cerca:") ? g_uri_unescape_string(argv[k] + strlen("cerca:"), NULL) : NULL;
 		char *url = testo && *testo ? indirizzo_ricerca(testo) : NULL;
+		/* un file aperto da File (un pdf) arriva come percorso, non come file:// */
+		if (!url && g_path_is_absolute(argv[k])) url = g_filename_to_uri(argv[k], NULL, NULL);
 		Scheda *s = nuova_scheda(f, url ? url : argv[k]);
 		if (!prima) prima = s;
 		g_free(url);

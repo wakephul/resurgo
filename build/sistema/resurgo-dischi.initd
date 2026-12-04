@@ -3,7 +3,21 @@
 # grub le passa al kernel per uuid (resurgo.dati= e resurgo.avvio=): con la chiavetta attaccata a un disco
 # installato le etichette sono doppie, gli uuid no. senza (dischi vecchi) restano le etichette
 
-description="trova le partizioni di questo resurgo"
+description="trova le partizioni di questo resurgo e le controlla"
+
+# la corrente che manca mentre si scrive in AVVIO (un aggiornamento) o nei dati lascia il disco a meta':
+# si sistema qui, prima che localmount lo monti. syslog non c'e' ancora: l'esito va nel registro del
+# kernel, e il rapporto lo raccoglie
+controlla() {
+	d=/dev/resurgo/$1; n=$1; shift
+	[ -b "$d" ] || return 0
+	# gia' montata (il servizio rilanciato a mano): fsck.vfat la rovinerebbe
+	grep -q -e "^$(readlink -f "$d") " -e "^$d " /proc/mounts && return 0
+	"$@" "$d" >/dev/null 2>&1
+	r=$?
+	case $r in 0) e="a posto" ;; 1|2) e="corretta" ;; *) e="errori rimasti (codice $r)" ;; esac
+	echo "resurgo: controllo $n: $e" > /dev/kmsg
+}
 
 depend() {
 	after udev-settle
@@ -28,4 +42,8 @@ start() {
 		if [ -b "$d" ]; then ln -sf "$d" "/dev/resurgo/$x"; else ok=1; logger -t resurgo "dischi: $x non trovata ($v)"; fi
 	done
 	eend $ok
+	ebegin "Resurgo controlla i dischi"
+	controlla avvio fsck.vfat -a -w
+	controlla dati e2fsck -p
+	eend 0
 }

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: resurgo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 14:59+0000\n"
+"POT-Creation-Date: 2026-12-04 13:47+0000\n"
 "PO-Revision-Date: 2026-12-03 14:31+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -31,13 +31,15 @@ msgstr "Ouvrir"
 msgid ""
 "Puoi installare %s da Programmi, circa %s MB. Il file resta su questo "
 "computer."
-msgstr "Tu peux installer %s depuis Programmes, environ %s Mo. Le fichier reste sur cet ordinateur."
+msgstr ""
+"Tu peux installer %s depuis Programmes, environ %s Mo. Le fichier reste sur "
+"cet ordinateur."
 
-#: shell/apri.c:129 shell/impostazioni.c:687 shell/impostazioni.c:1341
+#: shell/apri.c:129 shell/impostazioni.c:694 shell/impostazioni.c:1348
 msgid "Annulla"
 msgstr "Annuler"
 
-#: shell/apri.c:129 shell/impostazioni.c:1439
+#: shell/apri.c:129 shell/impostazioni.c:1446
 msgid "Installa"
 msgstr "Installer"
 
@@ -65,7 +67,7 @@ msgstr "Bienvenue dans Resurgo"
 msgid "Puoi cambiarlo quando vuoi dalle impostazioni."
 msgstr "Tu peux changer cela à tout moment dans les Paramètres."
 
-#: shell/benvenuto.c:84 shell/impostazioni.c:287
+#: shell/benvenuto.c:84 shell/impostazioni.c:289
 msgid "Lingua"
 msgstr "Langue"
 
@@ -75,7 +77,9 @@ msgstr "Avec Commencer, le bureau redémarre dans la langue choisie."
 
 #: shell/benvenuto.c:101
 msgid "Resurgo sta girando dalla chiavetta. Per tenerlo, installalo sul disco."
-msgstr "Resurgo fonctionne depuis la clé USB. Pour le garder, installe-le sur le disque."
+msgstr ""
+"Resurgo fonctionne depuis la clé USB. Pour le garder, installe-le sur le "
+"disque."
 
 #: shell/benvenuto.c:106 shell/installa.c:694 shell/installa.c:786
 msgid "Installa Resurgo"
@@ -85,696 +89,745 @@ msgstr "Installer Resurgo"
 msgid "Inizia"
 msgstr "Commencer"
 
-#: shell/impostazioni.c:64
+#: shell/impostazioni.c:66
 msgid "non disponibile"
 msgstr "non disponible"
 
-#: shell/impostazioni.c:87
+#: shell/impostazioni.c:89
 msgid "Memoria"
 msgstr "Mémoire"
 
-#: shell/impostazioni.c:88
+#: shell/impostazioni.c:90
 msgid "Processore"
 msgstr "Processeur"
 
-#: shell/impostazioni.c:89
+#: shell/impostazioni.c:91 shell/impostazioni.c:1846
 msgid "Disco"
 msgstr "Disque"
 
-#: shell/impostazioni.c:90
+#: shell/impostazioni.c:92
 msgid "Grafica"
 msgstr "Graphismes"
 
-#: shell/impostazioni.c:91
+#: shell/impostazioni.c:93
 msgid "Batteria"
 msgstr "Batterie"
 
-#: shell/impostazioni.c:92
+#: shell/impostazioni.c:94
 msgid "Ventole e temperatura"
 msgstr "Ventilateurs et température"
 
-#: shell/impostazioni.c:116
+#: shell/impostazioni.c:118
 msgid "Non sono riuscito a salvare la scelta: resta com'era."
 msgstr "Je n'ai pas pu enregistrer ton choix : il reste comme avant."
 
-#: shell/impostazioni.c:127 shell/impostazioni.c:1740
+#: shell/impostazioni.c:129 shell/impostazioni.c:1997
 msgid "Questo computer"
 msgstr "Cet ordinateur"
 
-#: shell/impostazioni.c:130
+#: shell/impostazioni.c:132
 msgid "Sistema"
 msgstr "Système"
 
-#: shell/impostazioni.c:134
+#: shell/impostazioni.c:136
 msgid "Ora"
 msgstr "Heure"
 
-#: shell/impostazioni.c:134
+#: shell/impostazioni.c:136
 msgid "giusta, presa da internet"
 msgstr "exacte, prise sur Internet"
 
-#: shell/impostazioni.c:135
+#: shell/impostazioni.c:137
 msgid "presa da internet, ora il computer non è collegato"
 msgstr "prise sur Internet, l'ordinateur n'est plus connecté"
 
-#: shell/impostazioni.c:136
+#: shell/impostazioni.c:138
 msgid ""
 "non ancora presa da internet: finché il computer non si collega, data e ora "
 "possono essere indietro"
-msgstr "pas encore prise sur Internet : tant que l'ordinateur n'est pas connecté, la date et l'heure peuvent être en retard"
+msgstr ""
+"pas encore prise sur Internet : tant que l'ordinateur n'est pas connecté, la "
+"date et l'heure peuvent être en retard"
 
-#: shell/impostazioni.c:142
+#: shell/impostazioni.c:144
 msgid "Questo computer è adatto ai programmi leggeri."
 msgstr "Cet ordinateur convient aux programmes légers."
 
-#: shell/impostazioni.c:143
+#: shell/impostazioni.c:145
 msgid "Questo computer è adatto ai programmi normali."
 msgstr "Cet ordinateur convient aux programmes courants."
 
-#: shell/impostazioni.c:144
+#: shell/impostazioni.c:146
 msgid "Questo computer è adatto ai programmi completi."
 msgstr "Cet ordinateur convient aux programmes complets."
 
-#: shell/impostazioni.c:148
+#: shell/impostazioni.c:150
 msgid ""
 "Resurgo ha guardato questo computer e l'ha regolato. Se una regolazione non "
 "ti va, spegnila: vale dal prossimo avvio."
-msgstr "Resurgo a examiné cet ordinateur et l'a réglé. Si un réglage ne te convient pas, désactive-le : cela prend effet au prochain démarrage."
+msgstr ""
+"Resurgo a examiné cet ordinateur et l'a réglé. Si un réglage ne te convient "
+"pas, désactive-le : cela prend effet au prochain démarrage."
 
-#: shell/impostazioni.c:170
+#: shell/impostazioni.c:172
 msgid "niente da regolare su questo computer"
 msgstr "rien à régler sur cet ordinateur"
 
-#: shell/impostazioni.c:210
+#: shell/impostazioni.c:212
 msgid "Sfondo"
 msgstr "Fond d'écran"
 
-#: shell/impostazioni.c:211
+#: shell/impostazioni.c:213
 msgid "Scuro"
 msgstr "Sombre"
 
-#: shell/impostazioni.c:211
+#: shell/impostazioni.c:213
 msgid "Pieghe grigio azzurre su fondo scuro"
 msgstr "Plis gris-bleu sur fond sombre"
 
-#: shell/impostazioni.c:212
+#: shell/impostazioni.c:214
 msgid "Chiaro"
 msgstr "Clair"
 
-#: shell/impostazioni.c:212
+#: shell/impostazioni.c:214
 msgid "Le stesse pieghe su fondo chiaro"
 msgstr "Les mêmes plis sur fond clair"
 
-#: shell/impostazioni.c:257
+#: shell/impostazioni.c:259
 msgid "Testo"
 msgstr "Texte"
 
-#: shell/impostazioni.c:258 shell/impostazioni.c:262
+#: shell/impostazioni.c:260 shell/impostazioni.c:264
 msgid "Normale"
 msgstr "Normal"
 
-#: shell/impostazioni.c:258
+#: shell/impostazioni.c:260
 msgid "La grandezza di sempre"
 msgstr "La taille habituelle"
 
-#: shell/impostazioni.c:259
+#: shell/impostazioni.c:261
 msgid "Grande"
 msgstr "Grand"
 
-#: shell/impostazioni.c:259
+#: shell/impostazioni.c:261
 msgid "Un quarto più grande"
 msgstr "Un quart plus grand"
 
-#: shell/impostazioni.c:259
+#: shell/impostazioni.c:261
 msgid "Molto grande"
 msgstr "Très grand"
 
-#: shell/impostazioni.c:259
+#: shell/impostazioni.c:261
 msgid "Una volta e mezzo"
 msgstr "Une fois et demie"
 
-#: shell/impostazioni.c:261
+#: shell/impostazioni.c:263
 msgid "Contrasto"
 msgstr "Contraste"
 
-#: shell/impostazioni.c:262
+#: shell/impostazioni.c:264
 msgid "Grigi chiari e linee sottili"
 msgstr "Gris clairs et traits fins"
 
-#: shell/impostazioni.c:263
+#: shell/impostazioni.c:265
 msgid "Contrasto alto"
 msgstr "Contraste élevé"
 
-#: shell/impostazioni.c:263
+#: shell/impostazioni.c:265
 msgid "Testo nero, bordi scuri, finestra attiva in rosso"
 msgstr "Texte noir, bordures sombres, fenêtre active en rouge"
 
-#: shell/impostazioni.c:265
+#: shell/impostazioni.c:267
 msgid ""
 "Il testo cambia subito, nel terminale dalle prossime finestre. Il contrasto "
 "cambia subito nella barra e nei bordi delle finestre, dentro le finestre "
 "vale dalle prossime finestre."
-msgstr "Le texte change tout de suite, dans le terminal à partir des prochaines fenêtres. Le contraste change tout de suite dans la barre et sur les bordures des fenêtres ; à l'intérieur des fenêtres, il s'applique aux prochaines fenêtres."
+msgstr ""
+"Le texte change tout de suite, dans le terminal à partir des prochaines "
+"fenêtres. Le contraste change tout de suite dans la barre et sur les "
+"bordures des fenêtres ; à l'intérieur des fenêtres, il s'applique aux "
+"prochaines fenêtres."
 
-#: shell/impostazioni.c:302 shell/impostazioni.c:1741
+#: shell/impostazioni.c:304 shell/impostazioni.c:1998
 msgid "Aspetto"
 msgstr "Apparence"
 
-#: shell/impostazioni.c:367 shell/impostazioni.c:1749
+#: shell/impostazioni.c:374 shell/impostazioni.c:2006
 msgid "Batteria e coperchio"
 msgstr "Batterie et écran"
 
-#: shell/impostazioni.c:372
+#: shell/impostazioni.c:379
 msgid "Quando chiudi il coperchio"
 msgstr "Quand tu fermes l'écran"
 
-#: shell/impostazioni.c:373 shell/pannello.c:1175
+#: shell/impostazioni.c:380 shell/pannello.c:1418
 msgid "Sospendi"
 msgstr "Mettre en veille"
 
-#: shell/impostazioni.c:373
+#: shell/impostazioni.c:380
 msgid "Riapri e sei dove eri"
 msgstr "Rouvre-le et tu reprends où tu en étais"
 
-#: shell/impostazioni.c:374 shell/pannello.c:1170
+#: shell/impostazioni.c:381 shell/pannello.c:1413
 msgid "Spegni"
 msgstr "Éteindre"
 
-#: shell/impostazioni.c:374
+#: shell/impostazioni.c:381
 msgid "Si spegne del tutto"
 msgstr "Il s'éteint complètement"
 
-#: shell/impostazioni.c:374
+#: shell/impostazioni.c:381
 msgid "Non fare niente"
 msgstr "Ne rien faire"
 
-#: shell/impostazioni.c:374
+#: shell/impostazioni.c:381
 msgid "Resta acceso"
 msgstr "Il reste allumé"
 
-#: shell/impostazioni.c:376
+#: shell/impostazioni.c:383
 msgid "Se non lo usi, a batteria"
 msgstr "Si tu ne l'utilises pas, sur batterie"
 
-#: shell/impostazioni.c:377
+#: shell/impostazioni.c:384 shell/impostazioni.c:1967
 msgid "Dopo 15 minuti"
 msgstr "Après 15 minutes"
 
-#: shell/impostazioni.c:377 shell/impostazioni.c:378
+#: shell/impostazioni.c:384 shell/impostazioni.c:385
 msgid "Si sospende da solo"
 msgstr "Il se met en veille tout seul"
 
-#: shell/impostazioni.c:378
+#: shell/impostazioni.c:385
 msgid "Dopo 30 minuti"
 msgstr "Après 30 minutes"
 
-#: shell/impostazioni.c:378
+#: shell/impostazioni.c:385 shell/impostazioni.c:1966
 msgid "Mai"
 msgstr "Jamais"
 
-#: shell/impostazioni.c:378
+#: shell/impostazioni.c:385
 msgid "Resta acceso finché c'è carica"
 msgstr "Il reste allumé tant qu'il y a de la charge"
 
-#: shell/impostazioni.c:382
+#: shell/impostazioni.c:389
 msgid ""
 "Con uno schermo esterno collegato, chiudere il coperchio non fa niente. "
 "Mentre suona musica o un video non si sospende da solo, tranne con le cuffie "
-"bluetooth. Alcuni computer "
-"vecchi non si risvegliano bene: se succede, scegli Spegni o Non fare niente."
-msgstr "Avec un écran externe branché, fermer l'écran ne fait rien. Pendant la lecture de musique ou d'une vidéo, il ne se met pas en veille tout seul, sauf avec un casque Bluetooth. Certains vieux ordinateurs se réveillent mal : si cela arrive, choisis Éteindre ou Ne rien faire."
+"bluetooth. Alcuni computer vecchi non si risvegliano bene: se succede, "
+"scegli Spegni o Non fare niente."
+msgstr ""
+"Avec un écran externe branché, fermer l'écran ne fait rien. Pendant la "
+"lecture de musique ou d'une vidéo, il ne se met pas en veille tout seul, "
+"sauf avec un casque Bluetooth. Certains vieux ordinateurs se réveillent "
+"mal : si cela arrive, choisis Éteindre ou Ne rien faire."
 
-#: shell/impostazioni.c:385
+#: shell/impostazioni.c:392
 msgid ""
 "Questo computer non sa sospendersi: Sospendi e i minuti non fanno niente, "
 "Spegni sì."
-msgstr "Cet ordinateur ne sait pas se mettre en veille : Mettre en veille et les minutes ne font rien, Éteindre fonctionne."
+msgstr ""
+"Cet ordinateur ne sait pas se mettre en veille : Mettre en veille et les "
+"minutes ne font rien, Éteindre fonctionne."
 
-#: shell/impostazioni.c:414
+#: shell/impostazioni.c:421
 msgid "Collegamento"
 msgstr "Connexion"
 
-#: shell/impostazioni.c:414
+#: shell/impostazioni.c:421
 msgid "nessuna rete collegata"
 msgstr "aucun réseau connecté"
 
-#: shell/impostazioni.c:470 shell/impostazioni.c:473 shell/impostazioni.c:649
+#: shell/impostazioni.c:477 shell/impostazioni.c:480 shell/impostazioni.c:656
 msgid "senza nome"
 msgstr "sans nom"
 
-#: shell/impostazioni.c:481
+#: shell/impostazioni.c:488
 msgid "segnale forte"
 msgstr "signal fort"
 
-#: shell/impostazioni.c:481
+#: shell/impostazioni.c:488
 msgid "segnale buono"
 msgstr "bon signal"
 
-#: shell/impostazioni.c:481
+#: shell/impostazioni.c:488
 msgid "segnale debole"
 msgstr "signal faible"
 
-#: shell/impostazioni.c:532
+#: shell/impostazioni.c:539
 msgid ""
 "Non si accende: forse il Wi-Fi è spento con l'interruttore del computer o "
 "con un tasto Fn."
-msgstr "Il ne s'allume pas : le Wi-Fi est peut-être coupé par l'interrupteur de l'ordinateur ou une touche Fn."
+msgstr ""
+"Il ne s'allume pas : le Wi-Fi est peut-être coupé par l'interrupteur de "
+"l'ordinateur ou une touche Fn."
 
-#: shell/impostazioni.c:540
+#: shell/impostazioni.c:547
 msgid ""
 "Le reti aziendali (802.1X) per ora si configurano solo dal terminale, con "
 "iwctl."
-msgstr "Pour l'instant, les réseaux d'entreprise (802.1X) se configurent seulement depuis le terminal, avec iwctl."
+msgstr ""
+"Pour l'instant, les réseaux d'entreprise (802.1X) se configurent seulement "
+"depuis le terminal, avec iwctl."
 
-#: shell/impostazioni.c:546
+#: shell/impostazioni.c:553
 msgid "Mi sto collegando"
 msgstr "Connexion en cours"
 
-#: shell/impostazioni.c:548
+#: shell/impostazioni.c:555
 msgid ""
 "Il collegamento non è riuscito. Se la rete ha la password, controlla di "
 "averla scritta giusta."
-msgstr "La connexion a échoué. Si le réseau a un mot de passe, vérifie que tu l'as bien saisi."
+msgstr ""
+"La connexion a échoué. Si le réseau a un mot de passe, vérifie que tu l'as "
+"bien saisi."
 
-#: shell/impostazioni.c:567 shell/impostazioni.c:822
+#: shell/impostazioni.c:574 shell/impostazioni.c:829
 msgid "Il servizio del Wi-Fi (iwd) non risponde."
 msgstr "Le service Wi-Fi (iwd) ne répond pas."
 
-#: shell/impostazioni.c:611
+#: shell/impostazioni.c:618
 msgid "Il Wi-Fi è spento."
 msgstr "Le Wi-Fi est désactivé."
 
-#: shell/impostazioni.c:612
+#: shell/impostazioni.c:619
 msgid "La scheda Wi-Fi non è pronta."
 msgstr "La carte Wi-Fi n'est pas prête."
 
-#: shell/impostazioni.c:612
+#: shell/impostazioni.c:619
 msgid "Questo computer non ha una scheda Wi-Fi che Resurgo riconosce."
 msgstr "Cet ordinateur n'a pas de carte Wi-Fi que Resurgo reconnaît."
 
-#: shell/impostazioni.c:622
+#: shell/impostazioni.c:629
 #, c-format
 msgid "Collegato a %s."
 msgstr "Connecté à %s."
 
-#: shell/impostazioni.c:622
+#: shell/impostazioni.c:629
 msgid "una rete senza nome"
 msgstr "un réseau sans nom"
 
-#: shell/impostazioni.c:623
+#: shell/impostazioni.c:630
 #, c-format
 msgid "Mi sto collegando a %s."
 msgstr "Connexion à %s en cours."
 
-#: shell/impostazioni.c:623
+#: shell/impostazioni.c:630
 msgid "una rete"
 msgstr "un réseau"
 
-#: shell/impostazioni.c:624
+#: shell/impostazioni.c:631
 msgid "Non collegato."
 msgstr "Non connecté."
 
-#: shell/impostazioni.c:625
+#: shell/impostazioni.c:632
 msgid " Sto cercando le reti."
 msgstr " Recherche des réseaux."
 
-#: shell/impostazioni.c:644
+#: shell/impostazioni.c:651
 msgid "collegata"
 msgstr "connecté"
 
-#: shell/impostazioni.c:644
+#: shell/impostazioni.c:651
 msgid "salvata"
 msgstr "enregistré"
 
-#: shell/impostazioni.c:644
+#: shell/impostazioni.c:651
 msgid "aperta, senza password"
 msgstr "ouvert, sans mot de passe"
 
-#: shell/impostazioni.c:645
+#: shell/impostazioni.c:652
 msgid "aziendale"
 msgstr "entreprise"
 
-#: shell/impostazioni.c:645
+#: shell/impostazioni.c:652
 msgid "con password"
 msgstr "avec mot de passe"
 
-#: shell/impostazioni.c:686
+#: shell/impostazioni.c:693
 msgid "Password del Wi-Fi"
 msgstr "Mot de passe Wi-Fi"
 
-#: shell/impostazioni.c:687
+#: shell/impostazioni.c:694
 msgid "Collegati"
 msgstr "Se connecter"
 
-#: shell/impostazioni.c:693
+#: shell/impostazioni.c:700
 msgid "Questa rete chiede la password:"
 msgstr "Ce réseau demande un mot de passe :"
 
-#: shell/impostazioni.c:693
+#: shell/impostazioni.c:700
 msgid "Mostra la password"
 msgstr "Afficher le mot de passe"
 
-#: shell/impostazioni.c:694
+#: shell/impostazioni.c:701
 msgid ""
 "La password del Wi-Fi è lunga da 8 a 63 caratteri, senza lettere accentate."
-msgstr "Un mot de passe Wi-Fi fait de 8 à 63 caractères, sans lettres accentuées."
+msgstr ""
+"Un mot de passe Wi-Fi fait de 8 à 63 caractères, sans lettres accentuées."
 
-#: shell/impostazioni.c:785 shell/impostazioni.c:1742
+#: shell/impostazioni.c:792 shell/impostazioni.c:1999
 msgid "Rete"
 msgstr "Réseau"
 
-#: shell/impostazioni.c:801
+#: shell/impostazioni.c:808
 msgid "Cerca le reti"
 msgstr "Chercher les réseaux"
 
-#: shell/impostazioni.c:802 shell/impostazioni.c:1025
+#: shell/impostazioni.c:809 shell/impostazioni.c:1032
 msgid "Scollega"
 msgstr "Déconnecter"
 
-#: shell/impostazioni.c:803
+#: shell/impostazioni.c:810
 msgid "Accendi il Wi-Fi"
 msgstr "Activer le Wi-Fi"
 
-#: shell/impostazioni.c:836
+#: shell/impostazioni.c:843
 msgid "Cerco il servizio del Wi-Fi."
 msgstr "Recherche du service Wi-Fi."
 
-#: shell/impostazioni.c:845
+#: shell/impostazioni.c:852
 msgid "SearXNG su questo computer"
 msgstr "SearXNG sur cet ordinateur"
 
-#: shell/impostazioni.c:845
+#: shell/impostazioni.c:852
 msgid ""
 "Gira qui e chiede a Mwmbl, Wikipedia e OpenStreetMap. Niente Google e niente "
 "Bing."
-msgstr "Fonctionne ici et interroge Mwmbl, Wikipédia et OpenStreetMap. Ni Google ni Bing."
+msgstr ""
+"Fonctionne ici et interroge Mwmbl, Wikipédia et OpenStreetMap. Ni Google ni "
+"Bing."
 
-#: shell/impostazioni.c:846
+#: shell/impostazioni.c:853
 msgid "Mwmbl"
 msgstr "Mwmbl"
 
-#: shell/impostazioni.c:846
+#: shell/impostazioni.c:853
 msgid ""
 "Open source e senza scopo di lucro, con un indice suo. Sulle cose vicino a "
 "te trova poco."
-msgstr "Open source et sans but lucratif, avec son propre index. Il trouve peu de choses sur ce qui est près de chez toi."
+msgstr ""
+"Open source et sans but lucratif, avec son propre index. Il trouve peu de "
+"choses sur ce qui est près de chez toi."
 
-#: shell/impostazioni.c:847
+#: shell/impostazioni.c:854
 msgid "DuckDuckGo (usa Bing)"
 msgstr "DuckDuckGo (utilise Bing)"
 
-#: shell/impostazioni.c:847
+#: shell/impostazioni.c:854
 msgid ""
 "Trova bene anche in italiano, ma non è open source e i risultati li prende "
 "da Bing, di Microsoft."
-msgstr "Trouve bien aussi en français, mais n'est pas open source et prend ses résultats sur Bing, de Microsoft."
+msgstr ""
+"Trouve bien aussi en français, mais n'est pas open source et prend ses "
+"résultats sur Bing, de Microsoft."
 
-#: shell/impostazioni.c:890
+#: shell/impostazioni.c:897
 msgid "Motore di ricerca"
 msgstr "Moteur de recherche"
 
-#: shell/impostazioni.c:906 shell/impostazioni.c:1745
+#: shell/impostazioni.c:913 shell/impostazioni.c:2002
 msgid "Privacy"
 msgstr "Confidentialité"
 
-#: shell/impostazioni.c:910
+#: shell/impostazioni.c:917
 msgid "ricorsivo: Resurgo chiede ai server radice, in chiaro."
 msgstr "récursif : Resurgo interroge les serveurs racine, en clair."
 
-#: shell/impostazioni.c:912
+#: shell/impostazioni.c:919
 msgid ""
 "quello della rete, in chiaro: questa rete blocca il DNS cifrato. Ogni 5 "
 "minuti riprovo il cifrato."
-msgstr "celui du réseau, en clair : ce réseau bloque le DNS chiffré. Je réessaie le chiffré toutes les 5 minutes."
+msgstr ""
+"celui du réseau, en clair : ce réseau bloque le DNS chiffré. Je réessaie le "
+"chiffré toutes les 5 minutes."
 
-#: shell/impostazioni.c:913
+#: shell/impostazioni.c:920
 msgid "cifrato, verso Quad9 (DNS su TLS)"
 msgstr "chiffré, vers Quad9 (DNS sur TLS)"
 
-#: shell/impostazioni.c:920
+#: shell/impostazioni.c:927
 #, c-format
 msgid "%d domini di pubblicità e tracciamento bloccati per tutto il sistema"
 msgstr "%d domaines de publicité et de pistage bloqués pour tout le système"
 
-#: shell/impostazioni.c:921 shell/impostazioni.c:924
+#: shell/impostazioni.c:928 shell/impostazioni.c:931
 msgid "Blocco"
 msgstr "Blocage"
 
-#: shell/impostazioni.c:924
+#: shell/impostazioni.c:931
 msgid "nessun elenco installato"
 msgstr "aucune liste installée"
 
-#: shell/impostazioni.c:926
+#: shell/impostazioni.c:933
 msgid "Telemetria"
 msgstr "Télémétrie"
 
-#: shell/impostazioni.c:926
+#: shell/impostazioni.c:933
 msgid "nessuna: Resurgo non manda niente a nessuno"
 msgstr "aucune : Resurgo n'envoie rien à personne"
 
-#: shell/impostazioni.c:942
+#: shell/impostazioni.c:949
 msgid "Non ho ancora cercato da quando il computer è acceso."
 msgstr "Je n'ai pas encore cherché depuis que l'ordinateur est allumé."
 
-#: shell/impostazioni.c:947
+#: shell/impostazioni.c:954 shell/impostazioni.c:1780
 msgid "%d/%m/%Y alle %H:%M"
 msgstr "%d/%m/%Y à %H:%M"
 
-#: shell/impostazioni.c:951
+#: shell/impostazioni.c:958 shell/impostazioni.c:1788
 msgid "mai"
 msgstr "jamais"
 
-#: shell/impostazioni.c:961
+#: shell/impostazioni.c:968
 msgid "Non riesco a far partire la ricerca."
 msgstr "Je n'arrive pas à lancer la recherche."
 
-#: shell/impostazioni.c:963
+#: shell/impostazioni.c:970
 msgid "Cerco."
 msgstr "Recherche en cours."
 
-#: shell/impostazioni.c:967 shell/impostazioni.c:1747
+#: shell/impostazioni.c:974 shell/impostazioni.c:2004
 msgid "Aggiornamenti"
 msgstr "Mises à jour"
 
-#: shell/impostazioni.c:969
+#: shell/impostazioni.c:976
 msgid "Versione"
 msgstr "Version"
 
-#: shell/impostazioni.c:973
+#: shell/impostazioni.c:980
 #, c-format
 msgid "sistema %c (l'altro tiene la versione precedente o la prossima)"
 msgstr "système %c (l'autre garde la version précédente ou la prochaine)"
 
-#: shell/impostazioni.c:974
+#: shell/impostazioni.c:981
 msgid "In uso"
 msgstr "Utilisé"
 
-#: shell/impostazioni.c:977
+#: shell/impostazioni.c:984
 msgid "Ultimo aggiornamento"
 msgstr "Dernière mise à jour"
 
-#: shell/impostazioni.c:979
+#: shell/impostazioni.c:986
 msgid "Da internet"
 msgstr "Depuis Internet"
 
-#: shell/impostazioni.c:981
+#: shell/impostazioni.c:988
 msgid "Ultimo controllo"
 msgstr "Dernière vérification"
 
-#: shell/impostazioni.c:985
+#: shell/impostazioni.c:992
 msgid "Cerca aggiornamenti"
 msgstr "Rechercher des mises à jour"
 
-#: shell/impostazioni.c:989
+#: shell/impostazioni.c:996
 msgid ""
 "Una volta al giorno Resurgo cerca da solo la versione nuova e la scarica "
 "piano, senza rallentarti. Gli aggiornamenti arrivano firmati e si installano "
 "nel sistema che non è in uso: la versione nuova parte al prossimo riavvio. "
 "Se non parte, dopo tre tentativi torna da sola quella di prima."
-msgstr "Une fois par jour, Resurgo cherche tout seul la nouvelle version et la télécharge doucement, sans te ralentir. Les mises à jour arrivent signées et s'installent dans le système qui n'est pas utilisé : la nouvelle version démarre au prochain redémarrage. Si elle ne démarre pas, après trois essais l'ancienne revient toute seule."
+msgstr ""
+"Une fois par jour, Resurgo cherche tout seul la nouvelle version et la "
+"télécharge doucement, sans te ralentir. Les mises à jour arrivent signées et "
+"s'installent dans le système qui n'est pas utilisé : la nouvelle version "
+"démarre au prochain redémarrage. Si elle ne démarre pas, après trois essais "
+"l'ancienne revient toute seule."
 
-#: shell/impostazioni.c:996 shell/impostazioni.c:1748
+#: shell/impostazioni.c:1003 shell/impostazioni.c:2005
 msgid "Schermo"
 msgstr "Écran"
 
-#: shell/impostazioni.c:1001
+#: shell/impostazioni.c:1008
 msgid "Uscita"
 msgstr "Sortie"
 
-#: shell/impostazioni.c:1002
+#: shell/impostazioni.c:1009
 msgid "Risoluzione"
 msgstr "Résolution"
 
-#: shell/impostazioni.c:1020
+#: shell/impostazioni.c:1027
 msgid "Accoppia"
 msgstr "Associer"
 
-#: shell/impostazioni.c:1022
+#: shell/impostazioni.c:1029
 msgid "Mi accoppio e mi collego."
 msgstr "Association et connexion en cours."
 
-#: shell/impostazioni.c:1022
+#: shell/impostazioni.c:1029
 msgid ""
 "L'accoppiamento non è riuscito. Metti il dispositivo in modo accoppiamento "
 "(di solito si tiene premuto il tasto di accensione finché la luce lampeggia) "
 "e riprova."
-msgstr "L'association a échoué. Mets l'appareil en mode association (en général, on maintient le bouton d'allumage jusqu'à ce que le voyant clignote) et réessaie."
+msgstr ""
+"L'association a échoué. Mets l'appareil en mode association (en général, on "
+"maintient le bouton d'allumage jusqu'à ce que le voyant clignote) et "
+"réessaie."
 
-#: shell/impostazioni.c:1024
+#: shell/impostazioni.c:1031
 msgid "Collega"
 msgstr "Connecter"
 
-#: shell/impostazioni.c:1024
+#: shell/impostazioni.c:1031
 msgid "Mi collego."
 msgstr "Connexion en cours."
 
-#: shell/impostazioni.c:1024
+#: shell/impostazioni.c:1031
 msgid "Non si collega: controlla che sia acceso e vicino."
 msgstr "Il ne se connecte pas : vérifie qu'il est allumé et à proximité."
 
-#: shell/impostazioni.c:1025
+#: shell/impostazioni.c:1032
 msgid "Scollego."
 msgstr "Déconnexion en cours."
 
-#: shell/impostazioni.c:1025
+#: shell/impostazioni.c:1032
 msgid "Non sono riuscito a scollegarlo."
 msgstr "Je n'ai pas pu le déconnecter."
 
-#: shell/impostazioni.c:1026
+#: shell/impostazioni.c:1033
 msgid "Dimentica"
 msgstr "Oublier"
 
-#: shell/impostazioni.c:1026
+#: shell/impostazioni.c:1033
 msgid "Lo dimentico."
 msgstr "Je l'oublie."
 
-#: shell/impostazioni.c:1026
+#: shell/impostazioni.c:1033
 msgid "Non sono riuscito a dimenticarlo."
 msgstr "Je n'ai pas pu l'oublier."
 
-#: shell/impostazioni.c:1027
+#: shell/impostazioni.c:1034
 msgid "Cerca dispositivi"
 msgstr "Chercher des appareils"
 
-#: shell/impostazioni.c:1027
+#: shell/impostazioni.c:1034
 msgid "Cerco i dispositivi vicini per 10 secondi."
 msgstr "Recherche des appareils à proximité pendant 10 secondes."
 
-#: shell/impostazioni.c:1028
+#: shell/impostazioni.c:1035
 msgid "Accendi il Bluetooth"
 msgstr "Activer le Bluetooth"
 
-#: shell/impostazioni.c:1028 shell/impostazioni.c:1240
+#: shell/impostazioni.c:1035 shell/impostazioni.c:1247
 msgid "Accendo."
 msgstr "Activation en cours."
 
-#: shell/impostazioni.c:1028
+#: shell/impostazioni.c:1035
 msgid ""
 "Non si accende: forse è spento con un interruttore del computer o con un "
 "tasto Fn."
-msgstr "Il ne s'allume pas : il est peut-être coupé par un interrupteur de l'ordinateur ou une touche Fn."
+msgstr ""
+"Il ne s'allume pas : il est peut-être coupé par un interrupteur de "
+"l'ordinateur ou une touche Fn."
 
-#: shell/impostazioni.c:1105
+#: shell/impostazioni.c:1112
 msgid "Questo computer non ha il Bluetooth, o Resurgo non lo riconosce."
 msgstr "Cet ordinateur n'a pas de Bluetooth, ou Resurgo ne le reconnaît pas."
 
-#: shell/impostazioni.c:1107
+#: shell/impostazioni.c:1114
 msgid "Il servizio del Bluetooth non risponde."
 msgstr "Le service Bluetooth ne répond pas."
 
-#: shell/impostazioni.c:1112
+#: shell/impostazioni.c:1119
 msgid ""
 "Il Bluetooth è acceso. Un dispositivo si accoppia una volta sola: poi si "
 "ricollega da solo quando lo accendi."
-msgstr "Le Bluetooth est activé. Un appareil s'associe une seule fois : ensuite il se reconnecte tout seul quand tu l'allumes."
+msgstr ""
+"Le Bluetooth est activé. Un appareil s'associe une seule fois : ensuite il "
+"se reconnecte tout seul quand tu l'allumes."
 
-#: shell/impostazioni.c:1113
+#: shell/impostazioni.c:1120
 msgid "Il Bluetooth è spento."
 msgstr "Le Bluetooth est désactivé."
 
-#: shell/impostazioni.c:1131
+#: shell/impostazioni.c:1138
 msgid "collegato"
 msgstr "connecté"
 
-#: shell/impostazioni.c:1131
+#: shell/impostazioni.c:1138
 msgid "accoppiato"
 msgstr "associé"
 
-#: shell/impostazioni.c:1131
+#: shell/impostazioni.c:1138
 msgid "da accoppiare"
 msgstr "à associer"
 
-#: shell/impostazioni.c:1154
+#: shell/impostazioni.c:1161
 msgid ""
 "Il Bluetooth è acceso. Per aggiungere delle cuffie o un mouse: mettili in "
 "modo accoppiamento e premi Cerca dispositivi."
-msgstr "Le Bluetooth est activé. Pour ajouter un casque ou une souris : mets-les en mode association et appuie sur Chercher des appareils."
+msgstr ""
+"Le Bluetooth est activé. Pour ajouter un casque ou une souris : mets-les en "
+"mode association et appuie sur Chercher des appareils."
 
-#: shell/impostazioni.c:1192 shell/impostazioni.c:1743
+#: shell/impostazioni.c:1199 shell/impostazioni.c:2000
 msgid "Bluetooth"
 msgstr "Bluetooth"
 
-#: shell/impostazioni.c:1229
+#: shell/impostazioni.c:1236
 #, c-format
 msgid "Acceso. Gli altri computer prendono Resurgo da questo (%s)."
 msgstr "Activé. Les autres ordinateurs prennent Resurgo sur celui-ci (%s)."
 
-#: shell/impostazioni.c:1230
+#: shell/impostazioni.c:1237
 #, c-format
 msgid "Non è partito. %s"
 msgstr "Il n'a pas démarré. %s"
 
-#: shell/impostazioni.c:1230
+#: shell/impostazioni.c:1237
 msgid "Spento."
 msgstr "Désactivé."
 
-#: shell/impostazioni.c:1240
+#: shell/impostazioni.c:1247
 msgid "Spengo."
 msgstr "Désactivation en cours."
 
-#: shell/impostazioni.c:1250
+#: shell/impostazioni.c:1257
 msgid "Installa su altri computer"
 msgstr "Installer sur d'autres ordinateurs"
 
-#: shell/impostazioni.c:1251
+#: shell/impostazioni.c:1258
 msgid "Installa Resurgo su altri computer di questa rete"
 msgstr "Installer Resurgo sur d'autres ordinateurs de ce réseau"
 
-#: shell/impostazioni.c:1265
+#: shell/impostazioni.c:1272
 msgid ""
 "Sull'altro computer: collegalo con il cavo alla stessa rete di questo, "
 "accendilo e scegli l'avvio dalla rete. Di solito si preme F12 appena si "
 "accende, oppure c'è una voce nel BIOS."
-msgstr "Sur l'autre ordinateur : branche-le par câble au même réseau que celui-ci, allume-le et choisis le démarrage par le réseau. En général, on appuie sur F12 dès l'allumage, ou il y a une option dans le BIOS."
+msgstr ""
+"Sur l'autre ordinateur : branche-le par câble au même réseau que celui-ci, "
+"allume-le et choisis le démarrage par le réseau. En général, on appuie sur "
+"F12 dès l'allumage, ou il y a une option dans le BIOS."
 
-#: shell/impostazioni.c:1267
+#: shell/impostazioni.c:1274
 msgid ""
 "Resurgo parte sull'altro computer e apre l'installazione. Lascia acceso "
 "questo computer finché l'installazione non è finita."
-msgstr "Resurgo démarre sur l'autre ordinateur et ouvre l'installation. Laisse cet ordinateur allumé jusqu'à la fin de l'installation."
+msgstr ""
+"Resurgo démarre sur l'autre ordinateur et ouvre l'installation. Laisse cet "
+"ordinateur allumé jusqu'à la fin de l'installation."
 
-#: shell/impostazioni.c:1317
+#: shell/impostazioni.c:1324
 msgid "Non riesco a far partire l'installazione."
 msgstr "Je n'arrive pas à lancer l'installation."
 
-#: shell/impostazioni.c:1323
+#: shell/impostazioni.c:1330
 msgid "Comincio"
 msgstr "Démarrage"
 
-#: shell/impostazioni.c:1339
+#: shell/impostazioni.c:1346
 #, c-format
 msgid "Su questo computer %s può essere lento."
 msgstr "Sur cet ordinateur, %s risque d'être lent."
 
-#: shell/impostazioni.c:1340
+#: shell/impostazioni.c:1347
 msgid "Lo puoi installare lo stesso, e toglierlo se non ti va."
-msgstr "Tu peux l'installer quand même, et le supprimer s'il ne te convient pas."
+msgstr ""
+"Tu peux l'installer quand même, et le supprimer s'il ne te convient pas."
 
-#: shell/impostazioni.c:1341
+#: shell/impostazioni.c:1348
 msgid "Installa lo stesso"
 msgstr "Installer quand même"
 
-#: shell/impostazioni.c:1365
+#: shell/impostazioni.c:1372
 msgid ""
 "Favilla Browser salva le password nel file di KeePassXC, che è cifrato. "
 "Quando KeePassXC è chiuso o bloccato, Favilla te lo dice. Se non hai ancora "
@@ -784,179 +837,384 @@ msgid ""
 "\n"
 "Le password salvate prima restano nel portachiavi di Resurgo, non passano in "
 "KeePassXC: Favilla ti chiederà di salvarle di nuovo quando entri nei siti."
-msgstr "Favilla Browser enregistre les mots de passe dans le fichier de KeePassXC, qui est chiffré. Quand KeePassXC est fermé ou verrouillé, Favilla te le dit. Si tu n'as pas encore de fichier, KeePassXC te le fait créer au premier mot de passe. Si tu en as déjà un, dans les paramètres de la base de données, à la rubrique Secret Service, choisis le groupe où les mettre. Si KeePassXC était ouvert, ferme-le et rouvre-le.\n\nLes mots de passe enregistrés avant restent dans le trousseau de Resurgo et ne passent pas dans KeePassXC : Favilla te demandera de les enregistrer à nouveau quand tu te connecteras aux sites."
+msgstr ""
+"Favilla Browser enregistre les mots de passe dans le fichier de KeePassXC, "
+"qui est chiffré. Quand KeePassXC est fermé ou verrouillé, Favilla te le dit. "
+"Si tu n'as pas encore de fichier, KeePassXC te le fait créer au premier mot "
+"de passe. Si tu en as déjà un, dans les paramètres de la base de données, à "
+"la rubrique Secret Service, choisis le groupe où les mettre. Si KeePassXC "
+"était ouvert, ferme-le et rouvre-le.\n"
+"\n"
+"Les mots de passe enregistrés avant restent dans le trousseau de Resurgo et "
+"ne passent pas dans KeePassXC : Favilla te demandera de les enregistrer à "
+"nouveau quand tu te connecteras aux sites."
 
-#: shell/impostazioni.c:1370
+#: shell/impostazioni.c:1377
 msgid ""
 "Ora Favilla Browser salva le password nel portachiavi di Resurgo. Non ha una "
 "sua password, perché si entra senza: chi ha in mano questo computer le può "
 "leggere. In KeePassXC stanno in un file cifrato."
-msgstr "Pour l'instant, Favilla Browser enregistre les mots de passe dans le trousseau de Resurgo. Il n'a pas de mot de passe à lui, car on entre sans : qui a cet ordinateur en main peut les lire. Dans KeePassXC, ils sont dans un fichier chiffré."
+msgstr ""
+"Pour l'instant, Favilla Browser enregistre les mots de passe dans le "
+"trousseau de Resurgo. Il n'a pas de mot de passe à lui, car on entre sans : "
+"qui a cet ordinateur en main peut les lire. Dans KeePassXC, ils sont dans un "
+"fichier chiffré."
 
-#: shell/impostazioni.c:1395
+#: shell/impostazioni.c:1402
 msgid "Le password di Favilla Browser in KeePassXC"
 msgstr "Les mots de passe de Favilla Browser dans KeePassXC"
 
-#: shell/impostazioni.c:1420
+#: shell/impostazioni.c:1427
 msgid ""
 "Resurgo non è installato su questo computer: i programmi che aggiungi "
 "spariscono quando lo spegni."
-msgstr "Resurgo n'est pas installé sur cet ordinateur : les programmes que tu ajoutes disparaissent quand tu l'éteins."
+msgstr ""
+"Resurgo n'est pas installé sur cet ordinateur : les programmes que tu "
+"ajoutes disparaissent quand tu l'éteins."
 
-#: shell/impostazioni.c:1421
+#: shell/impostazioni.c:1428
 msgid ""
 "Dopo l'aggiornamento di Resurgo i programmi in più vanno rimessi. Lo faccio "
 "da solo appena c'è la rete."
-msgstr "Après la mise à jour de Resurgo, les programmes en plus doivent être remis. Je le fais tout seul dès qu'il y a du réseau."
+msgstr ""
+"Après la mise à jour de Resurgo, les programmes en plus doivent être remis. "
+"Je le fais tout seul dès qu'il y a du réseau."
 
-#: shell/impostazioni.c:1428
+#: shell/impostazioni.c:1435
 msgid " e "
 msgstr " et "
 
-#: shell/impostazioni.c:1434
+#: shell/impostazioni.c:1441
 #, c-format
 msgid "%s Circa %s MB, installato."
 msgstr "%s Environ %s Mo, installé."
 
-#: shell/impostazioni.c:1434
+#: shell/impostazioni.c:1441
 #, c-format
 msgid "%s Circa %s MB."
 msgstr "%s Environ %s Mo."
 
-#: shell/impostazioni.c:1439
+#: shell/impostazioni.c:1446
 msgid "Togli"
 msgstr "Supprimer"
 
-#: shell/impostazioni.c:1456
+#: shell/impostazioni.c:1463
 #, c-format
 msgid "Installa quelli consigliati: %s"
 msgstr "Installer ceux recommandés : %s"
 
-#: shell/impostazioni.c:1465
+#: shell/impostazioni.c:1472
 msgid "Rimettili adesso"
 msgstr "Les remettre maintenant"
 
-#: shell/impostazioni.c:1475
+#: shell/impostazioni.c:1482
 msgid "Per computer più potenti"
 msgstr "Pour les ordinateurs plus puissants"
 
-#: shell/impostazioni.c:1481
+#: shell/impostazioni.c:1488
 msgid "Non riesco a leggere l'elenco dei programmi."
 msgstr "Je n'arrive pas à lire la liste des programmes."
 
-#: shell/impostazioni.c:1489 shell/impostazioni.c:1746
+#: shell/impostazioni.c:1496 shell/impostazioni.c:2003
 msgid "Programmi"
 msgstr "Programmes"
 
-#: shell/impostazioni.c:1491
+#: shell/impostazioni.c:1498
 msgid ""
 "Programmi in più, da scaricare. Arrivano da Alpine Linux, firmati, e "
 "finiscono nel menu."
-msgstr "Des programmes en plus, à télécharger. Ils viennent d'Alpine Linux, signés, et apparaissent dans le menu."
+msgstr ""
+"Des programmes en plus, à télécharger. Ils viennent d'Alpine Linux, signés, "
+"et apparaissent dans le menu."
 
-#: shell/impostazioni.c:1544
+#: shell/impostazioni.c:1551
 #, c-format
 msgid "Ho mandato la pagina di prova a %s."
 msgstr "J'ai envoyé la page de test à %s."
 
-#: shell/impostazioni.c:1545
+#: shell/impostazioni.c:1552
 #, c-format
 msgid "La pagina di prova per %s non è partita."
 msgstr "La page de test pour %s n'est pas partie."
 
-#: shell/impostazioni.c:1555
+#: shell/impostazioni.c:1562
 msgid "La pagina di prova non è partita."
 msgstr "La page de test n'est pas partie."
 
-#: shell/impostazioni.c:1568
+#: shell/impostazioni.c:1575
 msgid ""
 "Per stampare serve il programma Stampanti, circa 85 MB da scaricare. Le "
 "stampanti in rete di questi anni vanno senza driver; per quelle più vecchie, "
 "di solito con il cavo USB, c'è anche Driver per stampanti vecchie, nella "
 "pagina Programmi."
-msgstr "Pour imprimer, il faut le programme Imprimantes, environ 85 Mo à télécharger. Les imprimantes réseau récentes fonctionnent sans pilote ; pour les plus anciennes, en général avec un câble USB, il y a aussi Pilotes pour anciennes imprimantes, dans la page Programmes."
+msgstr ""
+"Pour imprimer, il faut le programme Imprimantes, environ 85 Mo à "
+"télécharger. Les imprimantes réseau récentes fonctionnent sans pilote ; pour "
+"les plus anciennes, en général avec un câble USB, il y a aussi Pilotes pour "
+"anciennes imprimantes, dans la page Programmes."
 
-#: shell/impostazioni.c:1581
+#: shell/impostazioni.c:1588
 msgid "Stampa una pagina di prova"
 msgstr "Imprimer une page de test"
 
-#: shell/impostazioni.c:1586 shell/impostazioni.c:1652
+#: shell/impostazioni.c:1593 shell/impostazioni.c:1659
 msgid "con il cavo USB"
 msgstr "par câble USB"
 
-#: shell/impostazioni.c:1586 shell/impostazioni.c:1652
+#: shell/impostazioni.c:1593 shell/impostazioni.c:1659
 msgid "in rete"
 msgstr "en réseau"
 
-#: shell/impostazioni.c:1589
+#: shell/impostazioni.c:1596
 msgid ""
 "Le stampanti di questo computer. Si vedono anche quando stampi da Favilla e "
 "dagli altri programmi."
-msgstr "Les imprimantes de cet ordinateur. Elles apparaissent aussi quand tu imprimes depuis Favilla et les autres programmes."
+msgstr ""
+"Les imprimantes de cet ordinateur. Elles apparaissent aussi quand tu "
+"imprimes depuis Favilla et les autres programmes."
 
-#: shell/impostazioni.c:1590
+#: shell/impostazioni.c:1597
 msgid ""
 "Non hai ancora aggiunto una stampante. Accendila, collegala alla stessa rete "
 "di questo computer o con il cavo USB, poi premi Cerca stampanti."
-msgstr "Tu n'as pas encore ajouté d'imprimante. Allume-la, connecte-la au même réseau que cet ordinateur ou par câble USB, puis appuie sur Chercher des imprimantes."
+msgstr ""
+"Tu n'as pas encore ajouté d'imprimante. Allume-la, connecte-la au même "
+"réseau que cet ordinateur ou par câble USB, puis appuie sur Chercher des "
+"imprimantes."
 
-#: shell/impostazioni.c:1621
+#: shell/impostazioni.c:1628
 msgid "Non sono riuscito ad aggiungerla."
 msgstr "Je n'ai pas pu l'ajouter."
 
-#: shell/impostazioni.c:1633
+#: shell/impostazioni.c:1640
 msgid "La aggiungo."
 msgstr "Ajout en cours."
 
-#: shell/impostazioni.c:1648
+#: shell/impostazioni.c:1655
 msgid "Aggiungi"
 msgstr "Ajouter"
 
-#: shell/impostazioni.c:1660
+#: shell/impostazioni.c:1667
 msgid ""
 "Non ho trovato stampanti da aggiungere. Controlla che sia accesa e collegata "
 "alla stessa rete di questo computer, o con il cavo USB, poi riprova."
-msgstr "Je n'ai pas trouvé d'imprimante à ajouter. Vérifie qu'elle est allumée et connectée au même réseau que cet ordinateur, ou par câble USB, puis réessaie."
+msgstr ""
+"Je n'ai pas trouvé d'imprimante à ajouter. Vérifie qu'elle est allumée et "
+"connectée au même réseau que cet ordinateur, ou par câble USB, puis réessaie."
 
-#: shell/impostazioni.c:1674
+#: shell/impostazioni.c:1681
 msgid "Non riesco a cercare le stampanti."
 msgstr "Je n'arrive pas à chercher les imprimantes."
 
-#: shell/impostazioni.c:1676
+#: shell/impostazioni.c:1683
 msgid "Cerco le stampanti, ci vogliono una decina di secondi."
 msgstr "Recherche des imprimantes, cela prend une dizaine de secondes."
 
-#: shell/impostazioni.c:1695 shell/impostazioni.c:1744
+#: shell/impostazioni.c:1702 shell/impostazioni.c:2001
 msgid "Stampanti"
 msgstr "Imprimantes"
 
-#: shell/impostazioni.c:1699
+#: shell/impostazioni.c:1706
 msgid "Installa Stampanti"
 msgstr "Installer Imprimantes"
 
-#: shell/impostazioni.c:1700
+#: shell/impostazioni.c:1707
 msgid "Cerca stampanti"
 msgstr "Chercher des imprimantes"
 
-#: shell/impostazioni.c:1720 shell/impostazioni.c:1751
+#: shell/impostazioni.c:1767
+#, c-format
+msgid "%s (non collegato)"
+msgstr "%s (non branché)"
+
+#: shell/impostazioni.c:1784
+#, c-format
+msgid ""
+"%s. File non copiati: %s, di solito per un nome che il disco non accetta."
+msgstr ""
+"%s. Fichiers non copiés : %s, en général à cause d'un nom que le disque "
+"n'accepte pas."
+
+#: shell/impostazioni.c:1797
+msgid "Scegli il disco dove fare la copia."
+msgstr "Choisis le disque pour la copie."
+
+#: shell/impostazioni.c:1798
+msgid "Collega il disco per fare la copia."
+msgstr "Branche le disque pour faire la copie."
+
+#: shell/impostazioni.c:1822
+msgid "Copia fatta."
+msgstr "Copie faite."
+
+#: shell/impostazioni.c:1823
+msgid "Copia fatta, ma alcuni file non sono stati copiati."
+msgstr "Copie faite, mais certains fichiers n'ont pas été copiés."
+
+#: shell/impostazioni.c:1824
+msgid "Il disco non è più collegato."
+msgstr "Le disque n'est plus branché."
+
+#: shell/impostazioni.c:1825 shell/pannello.c:778
+msgid "C'è già una copia in corso."
+msgstr "Une copie est déjà en cours."
+
+#: shell/impostazioni.c:1826
+msgid "Su questo disco non posso scrivere. Usa un disco in FAT, exFAT o NTFS."
+msgstr ""
+"Je ne peux pas écrire sur ce disque. Utilise un disque en FAT, exFAT ou NTFS."
+
+#: shell/impostazioni.c:1827
+msgid "Il disco è pieno: la copia non è finita."
+msgstr "Le disque est plein : la copie n'est pas finie."
+
+#: shell/impostazioni.c:1828
+msgid ""
+"Windows non è stato spento del tutto: su questo disco posso solo leggere. "
+"Spegni Windows del tutto e riprova."
+msgstr "Windows n'a pas été complètement arrêté : je peux seulement lire ce disque. Arrête complètement Windows et réessaie."
+
+#: shell/impostazioni.c:1829 shell/impostazioni.c:1836
+msgid "Non sono riuscito a fare la copia."
+msgstr "Je n'ai pas réussi à faire la copie."
+
+#: shell/impostazioni.c:1839
+msgid "Copio. La prima volta ci vuole un po': non staccare il disco."
+msgstr ""
+"Je copie. La première fois, ça prend un moment : ne débranche pas le disque."
+
+#: shell/impostazioni.c:1844 shell/impostazioni.c:2007 shell/pannello.c:762
+msgid "Copia di sicurezza"
+msgstr "Sauvegarde"
+
+#: shell/impostazioni.c:1849
+msgid "Collega una chiavetta o un disco esterno."
+msgstr "Branche une clé USB ou un disque externe."
+
+#: shell/impostazioni.c:1854
+msgid "Ultima copia"
+msgstr "Dernière copie"
+
+#: shell/impostazioni.c:1857
+msgid "Quando colleghi questo disco"
+msgstr "Quand tu branches ce disque"
+
+#: shell/impostazioni.c:1860
+msgid "Fai la copia da sola"
+msgstr "Faire la copie toute seule"
+
+#: shell/impostazioni.c:1862
+msgid "Fai la copia adesso"
+msgstr "Faire la copie maintenant"
+
+#: shell/impostazioni.c:1867
+msgid ""
+"Copia le cartelle della tua casa (Documenti, Immagini, Musica, Scaricati, "
+"Video e le altre) nella cartella Resurgo-copia del disco. La prima volta ci "
+"vuole un po', poi copia solo i file nuovi o cambiati. I file che cancelli "
+"dal computer restano sul disco."
+msgstr ""
+"Copie les dossiers de ton dossier personnel (Documenti, Immagini, Musica, "
+"Scaricati, Video et les autres) dans le dossier Resurgo-copia du disque. La "
+"première fois, ça prend un moment, ensuite seuls les fichiers nouveaux ou "
+"modifiés sont copiés. Les fichiers que tu effaces de l'ordinateur restent "
+"sur le disque."
+
+#: shell/impostazioni.c:1894
+msgid "Cambia la password"
+msgstr "Changer le mot de passe"
+
+#: shell/impostazioni.c:1894
+msgid "Metti la password"
+msgstr "Définir le mot de passe"
+
+#: shell/impostazioni.c:1906
+msgid "Scrivi la password."
+msgstr "Tape le mot de passe."
+
+#: shell/impostazioni.c:1907
+msgid "Le due password non sono uguali."
+msgstr "Les deux mots de passe ne sont pas identiques."
+
+#: shell/impostazioni.c:1916
+msgid "Password salvata."
+msgstr "Mot de passe enregistré."
+
+#: shell/impostazioni.c:1916
+msgid "Non sono riuscito a salvare la password."
+msgstr "Impossible d'enregistrer le mot de passe."
+
+#: shell/impostazioni.c:1938 shell/impostazioni.c:2008
+msgid "Password e blocco"
+msgstr "Mot de passe et verrouillage"
+
+#: shell/impostazioni.c:1940
+msgid "Nuova password"
+msgstr "Nouveau mot de passe"
+
+#: shell/impostazioni.c:1941
+msgid "Ripeti la password"
+msgstr "Répète le mot de passe"
+
+#: shell/impostazioni.c:1951
+msgid ""
+"Il computer si accende ancora senza password: la password serve a sbloccare "
+"lo schermo. Le password salvate da Favilla non cambiano."
+msgstr ""
+"L'ordinateur démarre toujours sans mot de passe : le mot de passe sert à "
+"déverrouiller l'écran. Les mots de passe enregistrés par Favilla ne changent "
+"pas."
+
+#: shell/impostazioni.c:1957
+msgid "Blocca lo schermo"
+msgstr "Verrouiller l'écran"
+
+#: shell/impostazioni.c:1962
+msgid "Quando si risveglia dalla sospensione"
+msgstr "Au réveil de la mise en veille"
+
+#: shell/impostazioni.c:1965
+msgid "Se non lo usi"
+msgstr "Si tu ne l'utilises pas"
+
+#: shell/impostazioni.c:1966
+msgid "Lo schermo resta aperto"
+msgstr "L'écran reste déverrouillé"
+
+#: shell/impostazioni.c:1967
+msgid "Dopo 5 minuti"
+msgstr "Après 5 minutes"
+
+#: shell/impostazioni.c:1967
+msgid "Si blocca da solo"
+msgstr "Se verrouille tout seul"
+
+#: shell/impostazioni.c:1969
+msgid "Per sbloccare scrivi la password e premi Invio."
+msgstr "Pour déverrouiller, tape le mot de passe et appuie sur Entrée."
+
+#: shell/impostazioni.c:1977 shell/impostazioni.c:2010
 msgid "Informazioni"
 msgstr "À propos"
 
-#: shell/impostazioni.c:1721
+#: shell/impostazioni.c:1978
 msgid ""
 "Resurgo è un sistema operativo libero per far tornare utilizzabili i "
 "computer vecchi. Il codice è GPL-3.0, logo e documentazione CC BY-SA 4.0."
-msgstr "Resurgo est un système d'exploitation libre pour rendre les vieux ordinateurs à nouveau utilisables. Le code est sous GPL-3.0, le logo et la documentation sous CC BY-SA 4.0."
+msgstr ""
+"Resurgo est un système d'exploitation libre pour rendre les vieux "
+"ordinateurs à nouveau utilisables. Le code est sous GPL-3.0, le logo et la "
+"documentation sous CC BY-SA 4.0."
 
-#: shell/impostazioni.c:1723
+#: shell/impostazioni.c:1980
 msgid "Progetto"
 msgstr "Projet"
 
-#: shell/impostazioni.c:1732 shell/pannello.c:1169
+#: shell/impostazioni.c:1989 shell/pannello.c:1412
 msgid "Impostazioni"
 msgstr "Paramètres"
 
-#: shell/impostazioni.c:1750
+#: shell/impostazioni.c:2009
 msgid "Altri computer"
 msgstr "Autres ordinateurs"
 
@@ -1038,12 +1296,15 @@ msgstr "La clé USB depuis laquelle Resurgo démarre n'est pas dans la liste."
 msgid ""
 "Resurgo sta partendo dai file messi da Windows: installalo sullo stesso "
 "disco, nello spazio che hai liberato."
-msgstr "Resurgo démarre depuis les fichiers placés par Windows : installe-le sur le même disque, dans l'espace que tu as libéré."
+msgstr ""
+"Resurgo démarre depuis les fichiers placés par Windows : installe-le sur le "
+"même disque, dans l'espace que tu as libéré."
 
 #: shell/installa.c:352
 #, c-format
 msgid "Non riesco a leggere i dischi di questo computer. Il motore dice: %s"
-msgstr "Je n'arrive pas à lire les disques de cet ordinateur. Le moteur dit : %s"
+msgstr ""
+"Je n'arrive pas à lire les disques de cet ordinateur. Le moteur dit : %s"
 
 #: shell/installa.c:388
 msgid "Windows non si può restringere."
@@ -1054,19 +1315,25 @@ msgstr "Windows ne peut pas être réduit."
 msgid ""
 "Adesso non si può. %s\n"
 "Quando l'hai sistemato, riapri l'installazione."
-msgstr "Ce n'est pas possible pour l'instant. %s\nQuand c'est réglé, rouvre l'installation."
+msgstr ""
+"Ce n'est pas possible pour l'instant. %s\n"
+"Quand c'est réglé, rouvre l'installation."
 
 #: shell/installa.c:408
 #, c-format
 msgid ""
 "%s resta con i suoi programmi e i suoi file. All'accensione scegli quale dei "
 "due far partire."
-msgstr "%s reste, avec ses programmes et ses fichiers. À l'allumage, tu choisis lequel des deux démarrer."
+msgstr ""
+"%s reste, avec ses programmes et ses fichiers. À l'allumage, tu choisis "
+"lequel des deux démarrer."
 
 #: shell/installa.c:417
 #, c-format
 msgid "Resurgo usa i %s liberi del disco. Quello che c'è già resta com'è."
-msgstr "Resurgo utilise les %s libres du disque. Ce qui s'y trouve déjà reste tel quel."
+msgstr ""
+"Resurgo utilise les %s libres du disque. Ce qui s'y trouve déjà reste tel "
+"quel."
 
 #: shell/installa.c:421
 #, c-format
@@ -1108,13 +1375,17 @@ msgstr " Pour Resurgo, je conseille au moins %s."
 msgid ""
 "A Windows puoi togliere da %s a %s: tiene sempre lo spazio che usa, più un "
 "margine.%s"
-msgstr "Tu peux prendre de %s à %s à Windows : il garde toujours l'espace qu'il utilise, plus une marge.%s"
+msgstr ""
+"Tu peux prendre de %s à %s à Windows : il garde toujours l'espace qu'il "
+"utilise, plus une marge.%s"
 
 #: shell/installa.c:492
 msgid ""
 "Prima di cancellare il disco li metto al sicuro sulla chiavetta, poi li "
 "sposto in Resurgo."
-msgstr "Avant d'effacer le disque, je les mets à l'abri sur la clé USB, puis je les déplace dans Resurgo."
+msgstr ""
+"Avant d'effacer le disque, je les mets à l'abri sur la clé USB, puis je les "
+"déplace dans Resurgo."
 
 #: shell/installa.c:493
 msgid "Windows resta com'è: i documenti restano anche lì."
@@ -1158,7 +1429,9 @@ msgstr "L'installation a échoué"
 msgid ""
 "%s\n"
 "Quando riaccendi il computer, Resurgo parte dal disco."
-msgstr "%s\nQuand tu rallumes l'ordinateur, Resurgo démarre depuis le disque."
+msgstr ""
+"%s\n"
+"Quand tu rallumes l'ordinateur, Resurgo démarre depuis le disque."
 
 #: shell/installa.c:570
 msgid "Togli la chiavetta e riavvia."
@@ -1170,12 +1443,16 @@ msgid ""
 "%s\n"
 "\n"
 "I dettagli sono in %s."
-msgstr "%s\n\nLes détails sont dans %s."
+msgstr ""
+"%s\n"
+"\n"
+"Les détails sont dans %s."
 
 #: shell/installa.c:572
 msgid ""
 "Il motore si è fermato senza dire perché. Lo stato del disco non è noto."
-msgstr "Le moteur s'est arrêté sans dire pourquoi. L'état du disque est inconnu."
+msgstr ""
+"Le moteur s'est arrêté sans dire pourquoi. L'état du disque est inconnu."
 
 #: shell/installa.c:598
 #, c-format
@@ -1186,7 +1463,8 @@ msgstr "Étape %d sur %d : %s"
 #, c-format
 msgid ""
 "Non riesco a far partire l'installazione (%s). Il disco non è stato toccato."
-msgstr "Je n'arrive pas à lancer l'installation (%s). Le disque n'a pas été touché."
+msgstr ""
+"Je n'arrive pas à lancer l'installation (%s). Le disque n'a pas été touché."
 
 #: shell/installa.c:698
 msgid "Guardo i dischi di questo computer…"
@@ -1199,7 +1477,9 @@ msgstr "Où dois-je installer Resurgo ?"
 #: shell/installa.c:703
 msgid ""
 "Scegli il disco. Nella prossima pagina decidi se tenere quello che c'è sopra."
-msgstr "Choisis le disque. À la page suivante, tu décides si tu gardes ce qu'il contient."
+msgstr ""
+"Choisis le disque. À la page suivante, tu décides si tu gardes ce qu'il "
+"contient."
 
 #: shell/installa.c:711
 msgid "Come lo installo?"
@@ -1241,7 +1521,10 @@ msgstr "Je copie les documents de Windows ?"
 msgid ""
 "Copio Desktop, Documenti, Immagini, Musica, Video e Download di ogni utente. "
 "In Resurgo li trovi nella cartella Da Windows."
-msgstr "Je copie Bureau, Documents, Images, Musique, Vidéos et Téléchargements de chaque utilisateur. Dans Resurgo, tu les trouves dans le dossier « Da Windows »."
+msgstr ""
+"Je copie Bureau, Documents, Images, Musique, Vidéos et Téléchargements de "
+"chaque utilisateur. Dans Resurgo, tu les trouves dans le dossier « Da "
+"Windows »."
 
 #: shell/installa.c:740
 msgid "_Copia i documenti di Windows"
@@ -1267,7 +1550,9 @@ msgstr "Installation de Resurgo"
 msgid ""
 "Non spegnere il computer e non togliere la chiavetta. Ci vuole qualche "
 "minuto."
-msgstr "N'éteins pas l'ordinateur et ne retire pas la clé USB. Cela prend quelques minutes."
+msgstr ""
+"N'éteins pas l'ordinateur et ne retire pas la clé USB. Cela prend quelques "
+"minutes."
 
 #: shell/installa.c:765
 msgid "Comincio…"
@@ -1277,90 +1562,172 @@ msgstr "Démarrage…"
 msgid "In_dietro"
 msgstr "_Précédent"
 
-#: shell/pannello.c:275
+#: shell/pannello.c:284
 msgid "Fissa nella barra"
 msgstr "Épingler dans la barre"
 
-#: shell/pannello.c:275
+#: shell/pannello.c:284
 msgid "Togli dalla barra"
 msgstr "Retirer de la barre"
 
-#: shell/pannello.c:276
+#: shell/pannello.c:285
 msgid "Rimuovi app"
 msgstr "Supprimer l'app"
 
-#: shell/pannello.c:568
+#: shell/pannello.c:632
 msgid "Volume: muto"
 msgstr "Volume : coupé"
 
-#: shell/pannello.c:568
+#: shell/pannello.c:632
 #, c-format
 msgid "Volume: %d%%"
 msgstr "Volume : %d%%"
 
-#: shell/pannello.c:655
+#: shell/pannello.c:719
 msgid "Volume"
 msgstr "Volume"
 
-#: shell/pannello.c:661
+#: shell/pannello.c:725
 msgid "Muto"
 msgstr "Couper le son"
 
+#: shell/pannello.c:775
+#, c-format
+msgid "Copia di sicurezza fatta su %s."
+msgstr "Sauvegarde faite sur %s."
+
+#: shell/pannello.c:776
+#, c-format
+msgid ""
+"Copia fatta su %s, ma alcuni file non sono stati copiati. Guarda nelle "
+"Impostazioni."
+msgstr ""
+"Copie faite sur %s, mais certains fichiers n'ont pas été copiés. Regarde "
+"dans les Paramètres."
+
+#: shell/pannello.c:777
+#, c-format
+msgid "%s è pieno: la copia non è finita."
+msgstr "%s est plein : la copie n'est pas finie."
+
+#: shell/pannello.c:779
+#, c-format
+msgid "Non sono riuscito a fare la copia su %s."
+msgstr "Je n'ai pas réussi à faire la copie sur %s."
+
+#: shell/pannello.c:793
+#, c-format
+msgid "Copio i tuoi documenti su %s. Non staccarlo finché non ho finito."
+msgstr ""
+"Je copie tes documents sur %s. Ne le débranche pas avant que j'aie fini."
+
+#: shell/pannello.c:831
+#, c-format
+msgid "Puoi staccare %s."
+msgstr "Vous pouvez débrancher %s."
+
+#: shell/pannello.c:832
+#, c-format
+msgid "%s è ancora in uso. Chiudi i file aperti da lì e riprova."
+msgstr ""
+"%s est encore utilisé. Fermez les fichiers ouverts depuis ce disque et "
+"réessayez."
+
+#: shell/pannello.c:833
+#, c-format
+msgid "Non sono riuscito a togliere %s. Riprova."
+msgstr "Impossible de retirer %s. Réessayez."
+
+#: shell/pannello.c:835 shell/pannello.c:1490
+msgid "Chiavette e dischi"
+msgstr "Clés USB et disques"
+
+#: shell/pannello.c:861
+#, c-format
+msgid "Apri %s"
+msgstr "Ouvrir %s"
+
+#: shell/pannello.c:867
+#, c-format
+msgid "Togli %s in sicurezza"
+msgstr "Retirer %s en toute sécurité"
+
+#: shell/pannello.c:888
+#, c-format
+msgid "Il disco è quasi pieno: %s liberi"
+msgstr "Le disque est presque plein : %s libres"
+
 #. traduttori: i sette giorni corti, da lunedi', separati da uno spazio
-#: shell/pannello.c:676
+#: shell/pannello.c:908
 msgid "lun mar mer gio ven sab dom"
 msgstr "lun. mar. mer. jeu. ven. sam. dim."
 
 #. traduttori: i dodici mesi corti, separati da uno spazio
-#: shell/pannello.c:678
+#: shell/pannello.c:910
 msgid "gen feb mar apr mag giu lug ago set ott nov dic"
 msgstr "janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc."
 
-#: shell/pannello.c:688
+#: shell/pannello.c:920
 msgid ""
 "%H:%M\n"
 "%d/%m/%Y"
-msgstr "%H:%M\n%d/%m/%Y"
+msgstr ""
+"%H:%M\n"
+"%d/%m/%Y"
 
-#: shell/pannello.c:711
+#: shell/pannello.c:943
 #, c-format
 msgid "Rete collegata (%s)"
 msgstr "Réseau connecté (%s)"
 
-#: shell/pannello.c:711
+#: shell/pannello.c:943
 msgid "Nessuna rete"
 msgstr "Aucun réseau"
 
-#: shell/pannello.c:940
+#: shell/pannello.c:1183
 msgid "Aggiungi un sito"
 msgstr "Ajouter un site"
 
-#: shell/pannello.c:1033
+#: shell/pannello.c:1276
 msgid "Casa"
 msgstr "Dossier personnel"
 
-#: shell/pannello.c:1038
+#: shell/pannello.c:1281
 #, c-format
 msgid "Cerca sul web: %s"
 msgstr "Rechercher sur le Web : %s"
 
-#: shell/pannello.c:1077
+#: shell/pannello.c:1320
 msgid "Cerca tra le app, i file o sul web"
 msgstr "Rechercher dans les apps, les fichiers ou sur le Web"
 
-#: shell/pannello.c:1138
+#: shell/pannello.c:1381
 msgid "Cerca un programma"
 msgstr "Rechercher un programme"
 
-#: shell/pannello.c:1171
+#: shell/pannello.c:1414
 msgid "Riavvia"
 msgstr "Redémarrer"
 
-#: shell/pannello.c:1201
+#: shell/pannello.c:1444
 msgid "Programmi (tasto Super)"
 msgstr "Programmes (touche Super)"
 
-#: shell/pannello.c:1256
+#: shell/pannello.c:1480
+msgid "Apri Scaricati per togliere i file che non servono più"
+msgstr "Ouvre Scaricati pour enlever les fichiers qui ne servent plus"
+
+#: shell/pannello.c:1484
+msgid "Accedi alla rete"
+msgstr "Se connecter au réseau"
+
+#: shell/pannello.c:1485
+msgid "Questa rete chiede di entrare da una sua pagina prima di usare internet"
+msgstr ""
+"Ce réseau demande de se connecter sur sa propre page avant d'utiliser "
+"internet"
+
+#: shell/pannello.c:1514
 msgid "Cerca"
 msgstr "Rechercher"
 
@@ -1411,7 +1778,9 @@ msgstr "KeePassXC"
 #: catalogo.c:3
 msgid ""
 "Tiene le tue password in un file cifrato, senza account e senza internet."
-msgstr "Garde tes mots de passe dans un fichier chiffré, sans compte et sans Internet."
+msgstr ""
+"Garde tes mots de passe dans un fichier chiffré, sans compte et sans "
+"Internet."
 
 #: catalogo.c:5
 msgid "LibreOffice"
@@ -1421,7 +1790,9 @@ msgstr "LibreOffice"
 msgid ""
 "Testi, fogli di calcolo e presentazioni. Apre i file di Word, Excel e "
 "PowerPoint."
-msgstr "Textes, tableurs et présentations. Ouvre les fichiers Word, Excel et PowerPoint."
+msgstr ""
+"Textes, tableurs et présentations. Ouvre les fichiers Word, Excel et "
+"PowerPoint."
 
 #: catalogo.c:8
 msgid "AbiWord e Gnumeric"
@@ -1430,7 +1801,8 @@ msgstr "AbiWord et Gnumeric"
 #: catalogo.c:9
 msgid ""
 "Testi e fogli di calcolo, leggeri. Aprono anche i file di Word ed Excel."
-msgstr "Textes et tableurs, légers. Ils ouvrent aussi les fichiers Word et Excel."
+msgstr ""
+"Textes et tableurs, légers. Ils ouvrent aussi les fichiers Word et Excel."
 
 #: catalogo.c:11
 msgid "LibreWolf"
@@ -1438,7 +1810,8 @@ msgstr "LibreWolf"
 
 #: catalogo.c:12
 msgid "Firefox senza Google e senza telemetria, per i siti più pesanti."
-msgstr "Firefox sans Google et sans télémétrie, pour les sites les plus lourds."
+msgstr ""
+"Firefox sans Google et sans télémétrie, pour les sites les plus lourds."
 
 #: catalogo.c:14
 msgid "Firefox ESR"
@@ -1447,7 +1820,9 @@ msgstr "Firefox ESR"
 #: catalogo.c:15
 msgid ""
 "Il browser Firefox, per i siti più pesanti. Senza Google e senza telemetria."
-msgstr "Le navigateur Firefox, pour les sites les plus lourds. Sans Google et sans télémétrie."
+msgstr ""
+"Le navigateur Firefox, pour les sites les plus lourds. Sans Google et sans "
+"télémétrie."
 
 #: catalogo.c:17
 msgid "Thunderbird"
@@ -1455,7 +1830,8 @@ msgstr "Thunderbird"
 
 #: catalogo.c:18
 msgid "La posta sul computer, con più caselle e la rubrica."
-msgstr "Le courrier sur l'ordinateur, avec plusieurs comptes et le carnet d'adresses."
+msgstr ""
+"Le courrier sur l'ordinateur, avec plusieurs comptes et le carnet d'adresses."
 
 #: catalogo.c:20
 msgid "Evince"
@@ -1489,13 +1865,17 @@ msgstr "Vidéos des sites"
 msgid ""
 "Guarda in una finestra a parte i video di YouTube, PeerTube e altri siti, "
 "con meno fatica per il computer. Lo usa Favilla."
-msgstr "Regarde les vidéos de YouTube, PeerTube et d'autres sites dans une fenêtre à part, en fatiguant moins l'ordinateur. Favilla l'utilise."
+msgstr ""
+"Regarde les vidéos de YouTube, PeerTube et d'autres sites dans une fenêtre à "
+"part, en fatiguant moins l'ordinateur. Favilla l'utilise."
 
 #: catalogo.c:36
 msgid ""
 "Serve per stampare. Le stampanti in rete di questi anni le trova da sola, "
 "senza driver. Poi si aggiungono da Impostazioni, Stampanti."
-msgstr "Nécessaire pour imprimer. Il trouve tout seul les imprimantes réseau récentes, sans pilote. Ensuite, on les ajoute dans Paramètres, Imprimantes."
+msgstr ""
+"Nécessaire pour imprimer. Il trouve tout seul les imprimantes réseau "
+"récentes, sans pilote. Ensuite, on les ajoute dans Paramètres, Imprimantes."
 
 #: catalogo.c:38
 msgid "Driver per stampanti vecchie"
@@ -1506,74 +1886,103 @@ msgid ""
 "I driver per le stampanti che non vanno da sole, di solito quelle con il "
 "cavo USB: Epson, Canon, HP, Samsung, Brother e altre. Porta con sé anche "
 "Stampanti."
-msgstr "Les pilotes pour les imprimantes qui ne fonctionnent pas seules, en général celles avec un câble USB : Epson, Canon, HP, Samsung, Brother et d'autres. Il installe aussi Imprimantes."
+msgstr ""
+"Les pilotes pour les imprimantes qui ne fonctionnent pas seules, en général "
+"celles avec un câble USB : Epson, Canon, HP, Samsung, Brother et d'autres. "
+"Il installe aussi Imprimantes."
 
 #: catalogo.c:41
+msgid "Telefoni"
+msgstr "Téléphones"
+
+#: catalogo.c:42
+msgid ""
+"Mostra in File le foto e i file del telefono attaccato col cavo. Sul "
+"telefono scegli Trasferimento file."
+msgstr ""
+"Affiche dans Fichiers les photos et les fichiers du téléphone branché avec "
+"un câble. Sur le téléphone, choisissez Transfert de fichiers."
+
+#: catalogo.c:44
 msgid "Simple Scan"
 msgstr "Simple Scan"
 
-#: catalogo.c:42
+#: catalogo.c:45
 msgid "Fa le scansioni con lo scanner e le salva in PDF."
 msgstr "Numérise avec le scanner et enregistre en PDF."
 
-#: catalogo.c:44
+#: catalogo.c:47
 msgid "SearXNG"
 msgstr "SearXNG"
 
-#: catalogo.c:45
+#: catalogo.c:48
 msgid ""
 "Il motore di ricerca che gira sul tuo computer, senza Google e senza Bing. "
 "Lo usa Favilla."
-msgstr "Le moteur de recherche qui fonctionne sur ton ordinateur, sans Google et sans Bing. Favilla l'utilise."
+msgstr ""
+"Le moteur de recherche qui fonctionne sur ton ordinateur, sans Google et "
+"sans Bing. Favilla l'utilise."
 
-#: catalogo.c:47
+#: catalogo.c:50
 msgid "OCRmyPDF"
 msgstr "OCRmyPDF"
 
-#: catalogo.c:48
+#: catalogo.c:51
 msgid "Rende cercabile il testo dei PDF scansionati. Si usa dal terminale."
-msgstr "Rend le texte des PDF numérisés consultable par recherche. S'utilise depuis le terminal."
+msgstr ""
+"Rend le texte des PDF numérisés consultable par recherche. S'utilise depuis "
+"le terminal."
 
-#: catalogo.c:50
+#: catalogo.c:53
 msgid "Flatpak"
 msgstr "Flatpak"
 
-#: catalogo.c:51
+#: catalogo.c:54
 msgid ""
 "Serve per i programmi di Flathub qui sotto, solo quelli liberi. Ognuno gira "
 "chiuso nella sua gabbia."
-msgstr "Nécessaire pour les programmes de Flathub ci-dessous, seulement les libres. Chacun fonctionne enfermé dans sa propre cage."
+msgstr ""
+"Nécessaire pour les programmes de Flathub ci-dessous, seulement les libres. "
+"Chacun fonctionne enfermé dans sa propre cage."
 
-#: catalogo.c:53
+#: catalogo.c:56
 msgid "ONLYOFFICE"
 msgstr "ONLYOFFICE"
 
-#: catalogo.c:54
+#: catalogo.c:57
 msgid ""
 "Testi, fogli di calcolo e presentazioni, apre bene i file di Word, Excel e "
 "PowerPoint. Arriva da Flathub: il primo programma di Flathub scarica anche "
 "una base comune, da 700 MB a 1 GB."
-msgstr "Textes, tableurs et présentations, ouvre bien les fichiers Word, Excel et PowerPoint. Vient de Flathub : le premier programme de Flathub télécharge aussi une base commune, de 700 Mo à 1 Go."
+msgstr ""
+"Textes, tableurs et présentations, ouvre bien les fichiers Word, Excel et "
+"PowerPoint. Vient de Flathub : le premier programme de Flathub télécharge "
+"aussi une base commune, de 700 Mo à 1 Go."
 
-#: catalogo.c:56
+#: catalogo.c:59
 msgid "Ungoogled Chromium"
 msgstr "Ungoogled Chromium"
 
-#: catalogo.c:57
+#: catalogo.c:60
 msgid ""
 "Chromium senza Google, per i siti che vanno solo con Chrome. Arriva da "
 "Flathub: il primo programma di Flathub scarica anche una base comune, da 700 "
 "MB a 1 GB."
-msgstr "Chromium sans Google, pour les sites qui ne fonctionnent qu'avec Chrome. Vient de Flathub : le premier programme de Flathub télécharge aussi une base commune, de 700 Mo à 1 Go."
+msgstr ""
+"Chromium sans Google, pour les sites qui ne fonctionnent qu'avec Chrome. "
+"Vient de Flathub : le premier programme de Flathub télécharge aussi une base "
+"commune, de 700 Mo à 1 Go."
 
-#: build/sistema/resurgo-avvio.initd:29
+#: build/sistema/resurgo-avvio.initd:31
 #, sh-printf-format
 msgid "La versione %s non partiva: sono tornato alla versione %s."
 msgstr "La version %s ne démarrait pas : je suis revenu à la version %s."
 
 #: build/sistema/resurgo-condividi:36
 msgid "Questa versione di Resurgo non sa partire dalla rete su altri computer."
-msgstr "Cette version de Resurgo ne sait pas démarrer sur d'autres ordinateurs par le réseau."
+msgstr ""
+"Cette version de Resurgo ne sait pas démarrer sur d'autres ordinateurs par "
+"le réseau."
 
 #: build/sistema/resurgo-condividi:41
 msgid "Questo computer non è collegato a una rete."
@@ -1604,39 +2013,53 @@ msgid ""
 "Windows è cifrato con BitLocker e da qui non posso restringerlo. Puoi "
 "togliere la cifratura da Windows (Pannello di controllo, Crittografia unità "
 "BitLocker) e poi riprovare."
-msgstr "Windows est chiffré avec BitLocker et je ne peux pas le réduire d'ici. Tu peux désactiver le chiffrement dans Windows (Panneau de configuration, Chiffrement de lecteur BitLocker) puis réessayer."
+msgstr ""
+"Windows est chiffré avec BitLocker et je ne peux pas le réduire d'ici. Tu "
+"peux désactiver le chiffrement dans Windows (Panneau de configuration, "
+"Chiffrement de lecteur BitLocker) puis réessayer."
 
 #: build/sistema/resurgo-installa-disco:137
 msgid ""
 "Windows è aperto da Resurgo in questo momento: da qui non lo posso "
 "restringere."
-msgstr "Windows est ouvert par Resurgo en ce moment : je ne peux pas le réduire d'ici."
+msgstr ""
+"Windows est ouvert par Resurgo en ce moment : je ne peux pas le réduire "
+"d'ici."
 
 #: build/sistema/resurgo-installa-disco:139
 msgid ""
 "Windows è in ibernazione, o ha l'avvio rapido attivo. Accendi Windows e "
 "spegnilo del tutto: tieni premuto il tasto Maiusc mentre clicchi Arresta il "
 "sistema."
-msgstr "Windows est en veille prolongée, ou le démarrage rapide est activé. Allume Windows et éteins-le complètement : maintiens la touche Maj enfoncée en cliquant sur Arrêter."
+msgstr ""
+"Windows est en veille prolongée, ou le démarrage rapide est activé. Allume "
+"Windows et éteins-le complètement : maintiens la touche Maj enfoncée en "
+"cliquant sur Arrêter."
 
 #: build/sistema/resurgo-installa-disco:142
 msgid ""
 "Windows ha segnato il disco da controllare. Accendi Windows, fai il "
 "controllo del disco (chkdsk) e poi riprova."
-msgstr "Windows a marqué le disque comme à vérifier. Allume Windows, lance la vérification du disque (chkdsk) puis réessaie."
+msgstr ""
+"Windows a marqué le disque comme à vérifier. Allume Windows, lance la "
+"vérification du disque (chkdsk) puis réessaie."
 
 #: build/sistema/resurgo-installa-disco:144
 msgid ""
 "Il disco di Windows ha degli errori e non lo posso restringere senza rischi. "
 "Accendi Windows, fai il controllo del disco (chkdsk) e poi riprova."
-msgstr "Le disque de Windows a des erreurs et je ne peux pas le réduire sans risque. Allume Windows, lance la vérification du disque (chkdsk) puis réessaie."
+msgstr ""
+"Le disque de Windows a des erreurs et je ne peux pas le réduire sans risque. "
+"Allume Windows, lance la vérification du disque (chkdsk) puis réessaie."
 
 #: build/sistema/resurgo-installa-disco:156
 #, sh-printf-format
 msgid ""
 "Windows ha troppo poco spazio libero: ne può cedere %s, a Resurgo ne servono "
 "almeno %s. Puoi liberare spazio in Windows e riprovare."
-msgstr "Windows a trop peu d'espace libre : il peut céder %s, Resurgo a besoin d'au moins %s. Tu peux libérer de l'espace dans Windows et réessayer."
+msgstr ""
+"Windows a trop peu d'espace libre : il peut céder %s, Resurgo a besoin d'au "
+"moins %s. Tu peux libérer de l'espace dans Windows et réessayer."
 
 #: build/sistema/resurgo-installa-disco:248
 #, sh-printf-format
@@ -1652,17 +2075,22 @@ msgstr "Le disque %s n'existe pas."
 msgid ""
 "Resurgo sta girando da questo disco: non ci si può installare sopra. Scegli "
 "l'altro disco."
-msgstr "Resurgo fonctionne depuis ce disque : on ne peut pas l'installer dessus. Choisis l'autre disque."
+msgstr ""
+"Resurgo fonctionne depuis ce disque : on ne peut pas l'installer dessus. "
+"Choisis l'autre disque."
 
 #: build/sistema/resurgo-installa-disco:251
 msgid ""
 "Resurgo sta girando da un file su questo disco: non posso cancellarlo tutto. "
 "Scegli lo spazio liberato da Windows."
-msgstr "Resurgo fonctionne depuis un fichier sur ce disque : je ne peux pas l'effacer entièrement. Choisis l'espace libéré par Windows."
+msgstr ""
+"Resurgo fonctionne depuis un fichier sur ce disque : je ne peux pas "
+"l'effacer entièrement. Choisis l'espace libéré par Windows."
 
 #: build/sistema/resurgo-installa-disco:257
 msgid "Windows è cifrato con BitLocker: non posso leggere i documenti."
-msgstr "Windows est chiffré avec BitLocker : je ne peux pas lire les documents."
+msgstr ""
+"Windows est chiffré avec BitLocker : je ne peux pas lire les documents."
 
 #: build/sistema/resurgo-installa-disco:263
 msgid "Una parte di questo disco è in uso. Riavvia e riprova."
@@ -1677,14 +2105,18 @@ msgstr "Le disque est trop petit : il a %s, Resurgo veut au moins %s."
 msgid ""
 "Da qui non posso tenere da parte i documenti di Windows. Avvia Resurgo dalla "
 "chiavetta, oppure installalo accanto a Windows."
-msgstr "D'ici, je ne peux pas mettre de côté les documents de Windows. Démarre Resurgo depuis la clé USB, ou installe-le à côté de Windows."
+msgstr ""
+"D'ici, je ne peux pas mettre de côté les documents de Windows. Démarre "
+"Resurgo depuis la clé USB, ou installe-le à côté de Windows."
 
 #: build/sistema/resurgo-installa-disco:276
 #, sh-printf-format
 msgid ""
 "I documenti di Windows (%s) non stanno sulla chiavetta, che ha %s liberi. "
 "Usa una chiavetta più grande, oppure installa Resurgo accanto a Windows."
-msgstr "Les documents de Windows (%s) ne tiennent pas sur la clé USB, qui a %s libres. Utilise une clé plus grande, ou installe Resurgo à côté de Windows."
+msgstr ""
+"Les documents de Windows (%s) ne tiennent pas sur la clé USB, qui a %s "
+"libres. Utilise une clé plus grande, ou installe Resurgo à côté de Windows."
 
 #: build/sistema/resurgo-installa-disco:279
 #, sh-printf-format
@@ -1733,22 +2165,30 @@ msgstr "Le disque est vide : choisis d'utiliser tout le disque."
 msgid ""
 "Sul disco non c'è abbastanza spazio libero: ce ne sono %s, a Resurgo ne "
 "servono almeno %s."
-msgstr "Il n'y a pas assez d'espace libre sur le disque : il y a %s, Resurgo a besoin d'au moins %s."
+msgstr ""
+"Il n'y a pas assez d'espace libre sur le disque : il y a %s, Resurgo a "
+"besoin d'au moins %s."
 
 #: build/sistema/resurgo-installa-disco:326
 msgid ""
 "Il disco ha una tabella GPT ma il computer parte col BIOS: così non lo so "
 "avviare."
-msgstr "Le disque a une table GPT mais l'ordinateur démarre en BIOS : je ne sais pas le démarrer ainsi."
+msgstr ""
+"Le disque a une table GPT mais l'ordinateur démarre en BIOS : je ne sais pas "
+"le démarrer ainsi."
 
 #: build/sistema/resurgo-installa-disco:334
 msgid "Sul disco c'è già una partizione estesa: per ora non la so usare."
-msgstr "Il y a déjà une partition étendue sur le disque : je ne sais pas encore l'utiliser."
+msgstr ""
+"Il y a déjà une partition étendue sur le disque : je ne sais pas encore "
+"l'utiliser."
 
 #: build/sistema/resurgo-installa-disco:336
 msgid ""
 "Il disco ha già quattro partizioni principali: non c'è posto per Resurgo."
-msgstr "Le disque a déjà quatre partitions principales : il n'y a pas de place pour Resurgo."
+msgstr ""
+"Le disque a déjà quatre partitions principales : il n'y a pas de place pour "
+"Resurgo."
 
 #: build/sistema/resurgo-installa-disco:339
 msgid "Non conosco la tabella di questo disco."
@@ -1764,7 +2204,9 @@ msgstr "Il n'y a que %s pour Resurgo, il en faut au moins %s."
 msgid ""
 "I documenti di Windows (%s) non stanno nello spazio di Resurgo (%s per i "
 "file). Dai più spazio a Resurgo, oppure non copiarli."
-msgstr "Les documents de Windows (%s) ne tiennent pas dans l'espace de Resurgo (%s pour les fichiers). Donne plus de place à Resurgo, ou ne les copie pas."
+msgstr ""
+"Les documents de Windows (%s) ne tiennent pas dans l'espace de Resurgo (%s "
+"pour les fichiers). Donne plus de place à Resurgo, ou ne les copie pas."
 
 #: build/sistema/resurgo-installa-disco:352
 #, sh-printf-format
@@ -1784,7 +2226,9 @@ msgstr "À l'allumage, tu peux choisir entre Resurgo et Windows"
 msgid ""
 "Resurgo si aggiunge all'avvio del computer, e da lì puoi scegliere anche "
 "Windows"
-msgstr "Resurgo s'ajoute au démarrage de l'ordinateur, et de là tu peux aussi choisir Windows"
+msgstr ""
+"Resurgo s'ajoute au démarrage de l'ordinateur, et de là tu peux aussi "
+"choisir Windows"
 
 #: build/sistema/resurgo-installa-disco:370
 msgid "Il disco non è stato toccato."
@@ -1826,7 +2270,9 @@ msgstr "GRUB ne se prépare pas."
 msgid ""
 "Tra l'inizio del disco e la prima partizione non c'è posto per l'avvio "
 "(succede coi dischi preparati da Windows XP)."
-msgstr "Il n'y a pas de place pour le démarrage entre le début du disque et la première partition (cela arrive avec les disques préparés par Windows XP)."
+msgstr ""
+"Il n'y a pas de place pour le démarrage entre le début du disque et la "
+"première partition (cela arrive avec les disques préparés par Windows XP)."
 
 #: build/sistema/resurgo-installa-disco:527
 msgid "Copio i documenti di Windows sulla chiavetta"
@@ -1848,7 +2294,8 @@ msgstr "Windows n'a pas été réduit (%s)."
 
 #: build/sistema/resurgo-installa-disco:542
 msgid "Windows è stato ristretto e parte come prima. Resurgo non è installato."
-msgstr "Windows a été réduit et démarre comme avant. Resurgo n'est pas installé."
+msgstr ""
+"Windows a été réduit et démarre comme avant. Resurgo n'est pas installé."
 
 #: build/sistema/resurgo-installa-disco:545
 msgid "La partizione di Windows non si è ristretta."
@@ -1862,7 +2309,9 @@ msgstr "Préparation des partitions"
 msgid ""
 "Il disco è stato cancellato e Resurgo non è installato: così il disco non "
 "parte. Puoi riprovare."
-msgstr "Le disque a été effacé et Resurgo n'est pas installé : le disque ne démarre pas ainsi. Tu peux réessayer."
+msgstr ""
+"Le disque a été effacé et Resurgo n'est pas installé : le disque ne démarre "
+"pas ainsi. Tu peux réessayer."
 
 #: build/sistema/resurgo-installa-disco:562
 msgid "La tabella delle partizioni non si scrive."
@@ -1872,13 +2321,17 @@ msgstr "La table des partitions ne s'écrit pas."
 msgid ""
 "Windows parte come prima. Resurgo non è installato: lo spazio per lui è "
 "rimasto libero."
-msgstr "Windows démarre comme avant. Resurgo n'est pas installé : l'espace prévu pour lui est resté libre."
+msgstr ""
+"Windows démarre comme avant. Resurgo n'est pas installé : l'espace prévu "
+"pour lui est resté libre."
 
 #: build/sistema/resurgo-installa-disco:566
 msgid ""
 "Windows è stato ristretto e parte come prima. Resurgo non è installato: lo "
 "spazio per lui è rimasto libero."
-msgstr "Windows a été réduit et démarre comme avant. Resurgo n'est pas installé : l'espace prévu pour lui est resté libre."
+msgstr ""
+"Windows a été réduit et démarre comme avant. Resurgo n'est pas installé : "
+"l'espace prévu pour lui est resté libre."
 
 #: build/sistema/resurgo-installa-disco:592
 msgid "Le partizioni di Resurgo non si creano."
@@ -1949,11 +2402,15 @@ msgstr "GRUB pour UEFI ne se prépare pas."
 msgid ""
 "Resurgo è copiato, ma il computer non lo sa ancora avviare. Windows parte "
 "come prima."
-msgstr "Resurgo est copié, mais l'ordinateur ne sait pas encore le démarrer. Windows démarre comme avant."
+msgstr ""
+"Resurgo est copié, mais l'ordinateur ne sait pas encore le démarrer. Windows "
+"démarre comme avant."
 
 #: build/sistema/resurgo-installa-disco:682
 msgid "Resurgo è copiato, ma il disco non sa ancora partire. Puoi riprovare."
-msgstr "Resurgo est copié, mais le disque ne sait pas encore démarrer. Tu peux réessayer."
+msgstr ""
+"Resurgo est copié, mais le disque ne sait pas encore démarrer. Tu peux "
+"réessayer."
 
 #: build/sistema/resurgo-installa-disco:686
 #: build/sistema/resurgo-installa-disco:689
@@ -1977,14 +2434,18 @@ msgstr "Je n'arrive pas à ajouter Resurgo au démarrage de l'ordinateur."
 msgid ""
 "Resurgo è installato. Riavvia il computer. La prima volta che riaccendi "
 "Windows, la cartella %s sparisce da sola."
-msgstr "Resurgo est installé. Redémarre l'ordinateur. La première fois que tu rallumes Windows, le dossier %s disparaît tout seul."
+msgstr ""
+"Resurgo est installé. Redémarre l'ordinateur. La première fois que tu "
+"rallumes Windows, le dossier %s disparaît tout seul."
 
 #: build/sistema/resurgo-installa-disco:726
 #, sh-printf-format
 msgid ""
 "Resurgo è installato. Riavvia il computer. In Windows, togli la cartella %s "
 "con il programma di Resurgo (Togli Resurgo)."
-msgstr "Resurgo est installé. Redémarre l'ordinateur. Dans Windows, supprime le dossier %s avec le programme de Resurgo (Togli Resurgo)."
+msgstr ""
+"Resurgo est installé. Redémarre l'ordinateur. Dans Windows, supprime le "
+"dossier %s avec le programme de Resurgo (Togli Resurgo)."
 
 #: build/sistema/resurgo-installa-disco:728
 msgid "Resurgo è installato. Togli la chiavetta e riavvia."
@@ -2004,155 +2465,163 @@ msgstr "Je n'arrive pas à préparer le système."
 msgid "Scarico e installo %s da Flathub"
 msgstr "Téléchargement et installation de %s depuis Flathub"
 
-#: build/sistema/resurgo-programmi:296 build/sistema/resurgo-stampanti:28
+#: build/sistema/resurgo-programmi:298 build/sistema/resurgo-stampanti:28
 #: build/sistema/resurgo-stampanti:128
 msgid "Serve l'amministratore."
 msgstr "Il faut les droits d'administrateur."
 
-#: build/sistema/resurgo-programmi:300
+#: build/sistema/resurgo-programmi:302
 msgid "Sto già installando un altro programma: aspetta che finisca."
 msgstr "J'installe déjà un autre programme : attends qu'il ait fini."
 
-#: build/sistema/resurgo-programmi:307
+#: build/sistema/resurgo-programmi:309
 msgid "e"
 msgstr "et"
 
-#: build/sistema/resurgo-programmi:314
+#: build/sistema/resurgo-programmi:316
 msgid ""
 "Resurgo non è installato su questo computer: quando lo spegni, i programmi "
 "aggiunti spariscono."
-msgstr "Resurgo n'est pas installé sur cet ordinateur : quand tu l'éteins, les programmes ajoutés disparaissent."
+msgstr ""
+"Resurgo n'est pas installé sur cet ordinateur : quand tu l'éteins, les "
+"programmes ajoutés disparaissent."
 
-#: build/sistema/resurgo-programmi:326 build/sistema/resurgo-programmi:400
+#: build/sistema/resurgo-programmi:328 build/sistema/resurgo-programmi:402
 msgid "Questo programma non c'è."
 msgstr "Ce programme n'existe pas."
 
-#: build/sistema/resurgo-programmi:328
+#: build/sistema/resurgo-programmi:330
 msgid "Questo computer non basta per i programmi di Flathub."
 msgstr "Cet ordinateur ne suffit pas pour les programmes de Flathub."
 
-#: build/sistema/resurgo-programmi:333
+#: build/sistema/resurgo-programmi:335
 msgid "È già installato."
 msgstr "Il est déjà installé."
 
-#: build/sistema/resurgo-programmi:348
+#: build/sistema/resurgo-programmi:350
 #, sh-printf-format
 msgid "Non c'è abbastanza spazio: servono circa %s MB liberi."
 msgstr "Il n'y a pas assez de place : il faut environ %s Mo libres."
 
-#: build/sistema/resurgo-programmi:353 build/sistema/resurgo-programmi:467
+#: build/sistema/resurgo-programmi:355 build/sistema/resurgo-programmi:469
 msgid "Cerco i programmi in rete"
 msgstr "Recherche des programmes en ligne"
 
-#: build/sistema/resurgo-programmi:356 build/sistema/resurgo-programmi:470
+#: build/sistema/resurgo-programmi:358 build/sistema/resurgo-programmi:472
 msgid ""
 "Non riesco a raggiungere i programmi in rete. Controlla di essere collegato."
-msgstr "Je n'arrive pas à atteindre les programmes en ligne. Vérifie que tu es connecté."
+msgstr ""
+"Je n'arrive pas à atteindre les programmes en ligne. Vérifie que tu es "
+"connecté."
 
-#: build/sistema/resurgo-programmi:357
+#: build/sistema/resurgo-programmi:359
 #, sh-printf-format
 msgid "Scarico e installo %s"
 msgstr "Téléchargement et installation de %s"
 
-#: build/sistema/resurgo-programmi:365 build/sistema/resurgo-programmi:385
+#: build/sistema/resurgo-programmi:367 build/sistema/resurgo-programmi:387
 msgid "Non sono riuscito a installarlo. Riprova più tardi."
 msgstr "Je n'ai pas pu l'installer. Réessaie plus tard."
 
-#: build/sistema/resurgo-programmi:368
+#: build/sistema/resurgo-programmi:370
 msgid "Lo metto nel menu"
 msgstr "Ajout au menu"
 
-#: build/sistema/resurgo-programmi:395
+#: build/sistema/resurgo-programmi:397
 #, sh-printf-format
 msgid "%s sono installati. Li trovi nel menu."
 msgstr "%s sont installés. Tu les trouves dans le menu."
 
-#: build/sistema/resurgo-programmi:395
+#: build/sistema/resurgo-programmi:397
 #, sh-printf-format
 msgid "%s è installato. Lo trovi nel menu."
 msgstr "%s est installé. Tu le trouves dans le menu."
 
-#: build/sistema/resurgo-programmi:401
+#: build/sistema/resurgo-programmi:403
 msgid "Non era installato."
 msgstr "Il n'était pas installé."
 
-#: build/sistema/resurgo-programmi:407
+#: build/sistema/resurgo-programmi:409
 msgid "Aspetta che i programmi in più siano di nuovo pronti, poi riprova."
-msgstr "Attends que les programmes en plus soient de nouveau prêts, puis réessaie."
+msgstr ""
+"Attends que les programmes en plus soient de nouveau prêts, puis réessaie."
 
-#: build/sistema/resurgo-programmi:409 build/sistema/resurgo-programmi:429
+#: build/sistema/resurgo-programmi:411 build/sistema/resurgo-programmi:431
 #, sh-printf-format
 msgid "Tolgo %s"
 msgstr "Suppression de %s"
 
-#: build/sistema/resurgo-programmi:410 build/sistema/resurgo-programmi:435
+#: build/sistema/resurgo-programmi:412 build/sistema/resurgo-programmi:437
 msgid "Non sono riuscito a toglierlo."
 msgstr "Je n'ai pas pu le supprimer."
 
-#: build/sistema/resurgo-programmi:417 build/sistema/resurgo-programmi:450
+#: build/sistema/resurgo-programmi:419 build/sistema/resurgo-programmi:452
 #, sh-printf-format
 msgid "%s è stato tolto."
 msgstr "%s a été supprimé."
 
-#: build/sistema/resurgo-programmi:422
+#: build/sistema/resurgo-programmi:424
 #, sh-printf-format
 msgid "Prima togli %s."
 msgstr "Supprime d'abord %s."
 
-#: build/sistema/resurgo-programmi:438
+#: build/sistema/resurgo-programmi:440
 msgid "Rifaccio il menu"
 msgstr "Reconstruction du menu"
 
-#: build/sistema/resurgo-programmi:450
+#: build/sistema/resurgo-programmi:452
 #, sh-printf-format
 msgid "%s sono stati tolti."
 msgstr "%s ont été supprimés."
 
-#: build/sistema/resurgo-programmi:457
+#: build/sistema/resurgo-programmi:459
 msgid ""
 "Resurgo non è installato su questo computer: non c'è niente da riparare."
-msgstr "Resurgo n'est pas installé sur cet ordinateur : il n'y a rien à réparer."
+msgstr ""
+"Resurgo n'est pas installé sur cet ordinateur : il n'y a rien à réparer."
 
-#: build/sistema/resurgo-programmi:471
+#: build/sistema/resurgo-programmi:473
 msgid "Rimetto i programmi in più"
 msgstr "Remise en place des programmes en plus"
 
-#: build/sistema/resurgo-programmi:477
+#: build/sistema/resurgo-programmi:479
 msgid "Non sono riuscito a rimettere i programmi. Riprova più tardi."
 msgstr "Je n'ai pas pu remettre les programmes. Réessaie plus tard."
 
-#: build/sistema/resurgo-programmi:480
+#: build/sistema/resurgo-programmi:482
 msgid "Li metto nel menu"
 msgstr "Ajout au menu"
 
-#: build/sistema/resurgo-programmi:495
+#: build/sistema/resurgo-programmi:497
 msgid ""
 "Non sono riuscito a rimettere i programmi di Flathub. Riprova più tardi."
 msgstr "Je n'ai pas pu remettre les programmes de Flathub. Réessaie plus tard."
 
-#: build/sistema/resurgo-programmi:500
+#: build/sistema/resurgo-programmi:502
 msgid "I programmi in più sono di nuovo a posto."
 msgstr "Les programmes en plus sont de nouveau en place."
 
-#: build/sistema/resurgo-programmi:523
+#: build/sistema/resurgo-programmi:525
 msgid "Sto rimettendo i programmi in più per la nuova versione di Resurgo."
 msgstr "Je remets les programmes en plus pour la nouvelle version de Resurgo."
 
-#: build/sistema/resurgo-programmi:533
+#: build/sistema/resurgo-programmi:535
 msgid "I programmi in più sono di nuovo pronti."
 msgstr "Les programmes en plus sont de nouveau prêts."
 
-#: build/sistema/resurgo-programmi:534
+#: build/sistema/resurgo-programmi:536
 msgid ""
 "Non sono riuscito a rimettere i programmi in più. Riprova da Impostazioni, "
 "Programmi."
-msgstr "Je n'ai pas pu remettre les programmes en plus. Réessaie depuis Paramètres, Programmes."
+msgstr ""
+"Je n'ai pas pu remettre les programmes en plus. Réessaie depuis Paramètres, "
+"Programmes."
 
-#: build/sistema/resurgo-programmi:544
+#: build/sistema/resurgo-programmi:546
 msgid "uso: resurgo-programmi installa ID"
 msgstr "usage : resurgo-programmi installa ID"
 
-#: build/sistema/resurgo-programmi:546
+#: build/sistema/resurgo-programmi:548
 msgid "uso: resurgo-programmi togli ID"
 msgstr "usage : resurgo-programmi togli ID"
 
@@ -2160,12 +2629,15 @@ msgstr "usage : resurgo-programmi togli ID"
 msgid ""
 "Resurgo non è installato su questo computer: gli aggiornamenti arrivano solo "
 "su quello installato."
-msgstr "Resurgo n'est pas installé sur cet ordinateur : les mises à jour n'arrivent que sur un système installé."
+msgstr ""
+"Resurgo n'est pas installé sur cet ordinateur : les mises à jour n'arrivent "
+"que sur un système installé."
 
 #: build/sistema/resurgo-scarica-aggiornamento:42
 #, sh-printf-format
 msgid "La versione %s è in prova: la confermo appena parte il desktop."
-msgstr "La version %s est à l'essai : je la confirme dès que le bureau démarre."
+msgstr ""
+"La version %s est à l'essai : je la confirme dès que le bureau démarre."
 
 #: build/sistema/resurgo-scarica-aggiornamento:43
 #: build/sistema/resurgo-scarica-aggiornamento:115
@@ -2185,11 +2657,14 @@ msgstr "Il n'y a pas de réseau : je réessaierai plus tard."
 #: build/sistema/resurgo-scarica-aggiornamento:56
 msgid ""
 "Non riesco a raggiungere il server degli aggiornamenti: riprovo più tardi."
-msgstr "Je n'arrive pas à joindre le serveur des mises à jour : je réessaierai plus tard."
+msgstr ""
+"Je n'arrive pas à joindre le serveur des mises à jour : je réessaierai plus "
+"tard."
 
 #: build/sistema/resurgo-scarica-aggiornamento:61
 msgid "L'elenco degli aggiornamenti non ha una firma valida: l'ho scartato."
-msgstr "La liste des mises à jour n'a pas de signature valide : je l'ai écartée."
+msgstr ""
+"La liste des mises à jour n'a pas de signature valide : je l'ai écartée."
 
 #: build/sistema/resurgo-scarica-aggiornamento:65
 msgid "L'elenco degli aggiornamenti non si legge."
@@ -2213,7 +2688,9 @@ msgstr "La version %s n'a déjà pas démarré une fois : je la saute."
 msgid ""
 "Per la versione %s servono %s MB liberi, ce ne sono %s. Libera spazio e "
 "riprova."
-msgstr "La version %s demande %s Mo libres, il y en a %s. Libère de l'espace et réessaie."
+msgstr ""
+"La version %s demande %s Mo libres, il y en a %s. Libère de l'espace et "
+"réessaie."
 
 #: build/sistema/resurgo-scarica-aggiornamento:96
 #, sh-printf-format
@@ -2225,7 +2702,9 @@ msgstr "Téléchargement de la version %s : %s%s Mo."
 msgid ""
 "Lo scaricamento della versione %s si è interrotto: riprendo tra un'ora da "
 "dove era arrivato."
-msgstr "Le téléchargement de la version %s s'est interrompu : je reprends dans une heure là où il s'était arrêté."
+msgstr ""
+"Le téléchargement de la version %s s'est interrompu : je reprends dans une "
+"heure là où il s'était arrêté."
 
 #: build/sistema/resurgo-scarica-aggiornamento:102
 #, sh-printf-format
@@ -2271,7 +2750,9 @@ msgstr "Je n'ai pas de pilote pour cette imprimante."
 msgid ""
 "Per questa stampante serve un driver: installa Driver per stampanti vecchie, "
 "nella pagina Programmi, poi riprova."
-msgstr "Cette imprimante a besoin d'un pilote : installe Pilotes pour anciennes imprimantes, dans la page Programmes, puis réessaie."
+msgstr ""
+"Cette imprimante a besoin d'un pilote : installe Pilotes pour anciennes "
+"imprimantes, dans la page Programmes, puis réessaie."
 
 #: build/sistema/resurgo-stampanti:124
 #, sh-printf-format

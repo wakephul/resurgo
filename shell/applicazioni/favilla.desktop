@@ -5,3 +5,4 @@ Comment=Navigare sul web
 Exec=favilla %U
 Icon=favilla
 Categories=Network;WebBrowser;
+MimeType=application/pdf;

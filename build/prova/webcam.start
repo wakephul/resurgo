@@ -1,0 +1,14 @@
+#!/bin/sh
+# prova della webcam (PROVA=webcam): dice sulla seriale se i moduli delle webcam usb ci sono e si caricano,
+# se c'e' una /dev/video (solo con una webcam vera o passata alla macchina virtuale) e se l'utente e' nel gruppo video
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+sleep 20
+M=/lib/modules/$(uname -r)/kernel/drivers/media
+dici "moduli media: $(find "$M" -name '*.ko*' 2>/dev/null | wc -l), $(du -sk "$M" 2>/dev/null | cut -f1) KB"
+modprobe uvcvideo && dici "uvcvideo caricato: $(lsmod | grep -E '^(uvcvideo|videodev|mc) ' | cut -d' ' -f1 | tr '\n' ' ')" \
+	|| dici "uvcvideo non si carica"
+dici "webcam: $(ls /dev/video* 2>/dev/null | tr '\n' ' ')"
+dici "gruppo video: $(grep '^video:' /etc/group)"
+dici "memoria libera: $(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo) MB"
+dici fine ) &

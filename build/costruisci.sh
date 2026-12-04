@@ -97,14 +97,19 @@ apk --root "$R" --arch "$ARCH" add --initdb --no-cache -q \
 	nbd-client nbd dnsmasq \
 	blkid dosfstools ntfs-3g ntfs-3g-progs efibootmgr \
 	pipewire wireplumber pipewire-pulse pipewire-alsa alsa-ucm-conf bluez pipewire-spa-bluez \
+	usbmuxd usbmuxd-udev \
 	$(cat "$QUI/pacchetti.txt" 2>/dev/null || true)
 # kernel lts: via i moduli che su un pc vecchio non servono, e il firmware solo per le schede di quegli anni
 if [ "$KERNEL" = lts ]; then
 	K=$(ls "$R/lib/modules")
 	M="$R/lib/modules/$K/kernel"
-	# infiniband, webcam e tv, macchine virtuali altrui, schede amd dal 2014 (amdgpu) e intel xe, filesystem da server,
+	# infiniband, tv e schede di acquisizione (delle webcam restano solo quelle usb, uvc, per le videochiamate
+	# con firefox o librewolf: circa 0,6 MB), macchine virtuali altrui, schede amd dal 2014 (amdgpu) e intel xe, filesystem da server,
 	# schede di rete e dischi da server (10-100 Gbit, fibre channel, target scsi)
-	rm -rf "$M/drivers/infiniband" "$M/drivers/media" "$M/drivers/xen" "$M/drivers/vfio" "$M/drivers/vdpa" \
+	find "$M/drivers/media" -mindepth 1 -maxdepth 1 ! -name usb ! -name common ! -name v4l2-core ! -name mc -exec rm -rf {} +
+	find "$M/drivers/media/usb" -mindepth 1 -maxdepth 1 ! -name uvc -exec rm -rf {} +
+	find "$M/drivers/media/common" -mindepth 1 -maxdepth 1 ! -name videobuf2 ! -name 'uvc.ko*' -exec rm -rf {} +
+	rm -rf "$M/drivers/infiniband" "$M/drivers/xen" "$M/drivers/vfio" "$M/drivers/vdpa" \
 		"$M/drivers/vhost" "$M/drivers/iio" "$M/drivers/gpu/drm/amd" "$M/drivers/gpu/drm/xe" \
 		"$M/fs/btrfs" "$M/fs/xfs" "$M/fs/ocfs2" "$M/fs/gfs2" "$M/fs/ceph" "$M/fs/jfs" "$M/fs/nilfs2" "$M/fs/orangefs" \
 		"$M/fs/dlm" "$M/fs/bcachefs" "$M/net/ceph" "$M/net/rds" "$M/net/sunrpc/xprtrdma" \
@@ -166,7 +171,7 @@ find "$R/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name it ! -name en
 # radio (icy). l'aac lo decodifica faad, che sta in bad. gli altri plugin e le loro librerie vanno via qui sotto
 apk --root "$R" info -L gst-plugins-good | grep 'gstreamer-1.0/.*\.so$' \
 	| grep -v -E 'autodetect|pulseaudio|isomp4|matroska|audioparsers|mpg123|wavparse|id3demux|icydemux' | (cd "$R" && xargs rm -f)
-# pipewire: niente telecamere (libcamera si porta dietro la grafica, e il kernel non ha i driver delle webcam)
+# pipewire: niente telecamere (libcamera si porta dietro la grafica; firefox e librewolf aprono /dev/video* da soli)
 # e niente audio in rete (roc)
 rm -rf "$R/usr/lib/spa-0.2/libcamera" "$R/usr/lib/spa-0.2/v4l2" "$R/usr/lib/libcamera" "$R/usr/libexec/libcamera" \
 	"$R"/usr/lib/pipewire-0.3/libpipewire-module-roc-*.so
@@ -213,7 +218,7 @@ servizio() { mkdir -p "$R/etc/runlevels/$1"; ln -sf "/etc/init.d/$2" "$R/etc/run
 for s in devfs dmesg udev udev-trigger udev-settle resurgo-dischi; do servizio sysinit $s; done
 for s in root localmount modules sysctl hostname bootmisc syslog networking resurgo-programmi; do servizio boot $s; done
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
-for s in dbus iwd seatd acpid resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti resurgo-stampanti; do servizio default $s; done
+for s in dbus iwd seatd acpid resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti resurgo-stampanti resurgo-rete-cavo; do servizio default $s; done
 for s in mount-ro killprocs; do servizio shutdown $s; done
 # bluetooth: in nessun runlevel. parte solo quando compare un adattatore: lo dice udev a openrc (hotplug);
 # se succede all'inizio dell'avvio openrc lo rimanda al runlevel dopo. senza adattatore niente bluetoothd
@@ -221,6 +226,16 @@ echo 'rc_hotplug="bluetooth"' >> "$R/etc/rc.conf"
 mkdir -p "$R/etc/udev/rules.d"
 echo 'ACTION=="add", SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="host", ENV{IN_HOTPLUG}="1", RUN+="/etc/init.d/bluetooth --quiet start"' \
 	> "$R/etc/udev/rules.d/90-resurgo-bluetooth.rules"
+# chiavette, dischi esterni e schede sd: resurgo-dispositivi li monta in /run/media e il pannello li mostra.
+# staccato da udev (setsid, in fondo): ntfs-3g resta acceso finche' il disco e' montato. e i telefoni (mtp,
+# programma Telefoni del catalogo): 69-libmtp.rules li riconosce, qui diventano dell'utente (seatd non lo fa)
+printf '%s\n' \
+	'ACTION=="add|remove", SUBSYSTEM=="block", RUN+="/bin/sh -c '"'"'setsid /usr/sbin/resurgo-dispositivi udev </dev/null >/dev/null 2>&1 &'"'"'"' \
+	'ACTION=="add|bind", SUBSYSTEM=="usb", ENV{ID_MTP_DEVICE}=="1", GROUP="'"$UTENTE"'", MODE="0660"' \
+	> "$R/etc/udev/rules.d/90-resurgo-dispositivi.rules"
+install -Dm755 "$QUI/sistema/resurgo-dispositivi" "$R/usr/sbin/resurgo-dispositivi"
+printf '# il pannello toglie in sicurezza un disco (resurgo-dispositivi controlla il nome)\npermit nopass :resurgo cmd /usr/sbin/resurgo-dispositivi\n' > "$LAVORO/doas-dispositivi"
+install -Dm400 "$LAVORO/doas-dispositivi" "$R/etc/doas.d/resurgo-dispositivi.conf"
 
 echo resurgo > "$R/etc/hostname"
 printf '127.0.0.1\tresurgo localhost\n::1\t\tresurgo localhost\n' > "$R/etc/hosts"
@@ -345,6 +360,27 @@ printf '#!/bin/sh\nexec /usr/sbin/resurgo-sospendi tasto\n' > "$LAVORO/tasto"
 install -Dm755 "$LAVORO/tasto" "$R/etc/acpi/PWRF/00000080"
 printf '# il menu del pannello, il tasto di sospensione e il pannello dopo i minuti a batteria\npermit nopass :resurgo cmd /usr/sbin/resurgo-sospendi args\n' > "$LAVORO/doas-sospendi"
 install -Dm400 "$LAVORO/doas-sospendi" "$R/etc/doas.d/resurgo-sospendi.conf"
+# la password per sbloccare lo schermo (resurgo-password-utente): dalle impostazioni con doas, solo senza argomenti,
+# la password sullo standard input
+install -Dm755 "$QUI/sistema/resurgo-password-utente" "$R/usr/sbin/resurgo-password-utente"
+printf '# le impostazioni cambiano la password che sblocca lo schermo\npermit nopass :resurgo cmd /usr/sbin/resurgo-password-utente args\n' > "$LAVORO/doas-password"
+install -Dm400 "$LAVORO/doas-password" "$R/etc/doas.d/resurgo-password-utente.conf"
+# internet dal telefono col cavo (android e iphone), le schede di rete usb e una seconda scheda col cavo: udev
+# chiama resurgo-rete-cavo, che fa partire udhcpc di busybox quando la scheda compare e lo ferma quando sparisce.
+# niente senza fili (iwd), ponti e schede finte, niente modem wwan (vogliono modemmanager). l'iphone vuole anche
+# usbmuxd (circa 0,7 MB con libimobiledevice), che lo abbina: la regola del pacchetto lo lancia, la nostra
+# (stesso nome, in /etc) aspetta che /var sia montata se l'iphone e' gia' attaccato all'accensione
+install -Dm755 "$QUI/sistema/resurgo-rete-cavo" "$R/usr/sbin/resurgo-rete-cavo"
+# il cavo attaccato a una scheda gia' accesa (eth0 all'avvio senza cavo): il servizio guarda carrier e fa riprovare
+# udhcpc subito, invece dei 20 s che aspetta da solo tra un giro e l'altro
+install -Dm755 "$QUI/sistema/resurgo-rete-cavo.initd" "$R/etc/init.d/resurgo-rete-cavo"
+printf '%s\n' \
+	'ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="1", ENV{DEVTYPE}!="wlan|wwan|bridge|vlan|bond", DEVPATH!="*/virtual/*", RUN+="/usr/sbin/resurgo-rete-cavo add %k"' \
+	'ACTION=="remove", SUBSYSTEM=="net", RUN+="/usr/sbin/resurgo-rete-cavo remove %k"' \
+	> "$R/etc/udev/rules.d/90-resurgo-rete-cavo.rules"
+sed 's|RUN+="/usr/sbin/usbmuxd --user usbmux --enable-exit"|RUN+="/usr/sbin/resurgo-rete-cavo iphone"|' \
+	"$R/usr/lib/udev/rules.d/39-usbmuxd.rules" > "$R/etc/udev/rules.d/39-usbmuxd.rules"
+grep -q resurgo-rete-cavo "$R/etc/udev/rules.d/39-usbmuxd.rules" || { echo "39-usbmuxd.rules e' cambiata" >&2; exit 1; }
 # la luce dello schermo dai tasti del portatile (resurgo-luce, nella shell): il file del kernel scrivibile dal gruppo video
 echo 'ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"' \
 	> "$R/etc/udev/rules.d/90-resurgo-luce.rules"
@@ -468,6 +504,16 @@ mkinitfs -q -b "$R" -c "$R/etc/mkinitfs/mkinitfs.conf" -P "$R/etc/mkinitfs/featu
 	-o "$R/boot/initramfs-$KERNEL" "$K"
 # leggibili da tutti: dalla rete li manda dnsmasq, che non gira come root
 chmod 644 "$R/boot/initramfs-$KERNEL" "$R/boot/vmlinuz-$KERNEL"
+
+# /etc/shadow in /var, dove si scrive (la password che sblocca lo schermo): /etc resta in sola lettura e
+# /etc/shadow e' un collegamento. leggibile dal gruppo shadow, come prima: swaylock e' setgid shadow
+mkdir -p "$R/var/lib/resurgo"
+mv "$R/etc/shadow" "$R/var/lib/resurgo/shadow"
+chown 0:"$(awk -F: '$1 == "shadow" { print $3 }' "$R/etc/group")" "$R/var/lib/resurgo/shadow"
+chmod 640 "$R/var/lib/resurgo/shadow"
+ln -s /var/lib/resurgo/shadow "$R/etc/shadow"
+# copia di partenza: chi aggiorna con a/b tiene il suo /var, che non l'ha. resurgo-avvio la mette se manca
+cp -p "$R/var/lib/resurgo/shadow" "$R/usr/share/resurgo/shadow"
 
 # radice in sola lettura: /var e le case stanno nella partizione dati, /tmp in memoria
 mkdir -p "$LAVORO/dati"

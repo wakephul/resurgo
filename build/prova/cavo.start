@@ -1,0 +1,30 @@
+#!/bin/sh
+# prova della rete via cavo (PROVA=cavo): prova-qemu.sh stacca e riattacca il cavo di eth0 quando la seriale dice
+# "MISURA cavo stacca" o "attacca". dice se il servizio resurgo-rete-cavo guarda, quanto ci vuole ad avere
+# l'indirizzo attaccando il cavo a un computer acceso senza (udhcpc gia' in attesa), e se dopo una sospensione vera
+# (sveglia dell'orologio, come PROVA=sospensione) udhcpc rinnova l'indirizzo
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+ind() { ip -4 addr show eth0 | awk '/inet /{print $2}'; }
+sleep 40
+G=$(pgrep -f 'resurgo-rete-cavo guarda' | head -n 1)
+dici "guardia: ${G:-NON gira} ($(awk '/VmRSS/{print $2}' /proc/$G/status 2>/dev/null) kB), udhcpc eth0 $(cat /run/udhcpc.eth0.pid 2>/dev/null), indirizzo $(ind)"
+# come un computer acceso senza cavo: udhcpc riparte senza cavo, fa i suoi tre giri e aspetta
+echo "MISURA cavo stacca" > "$SER"; sleep 3
+ifdown eth0 >/dev/null 2>&1; ip addr flush dev eth0; ifup eth0 >/dev/null 2>&1
+dici "senza cavo: carrier $(cat /sys/class/net/eth0/carrier), indirizzo [$(ind)]"
+sleep 12
+echo "MISURA cavo attacca" > "$SER"; t=$(cut -d. -f1 /proc/uptime)
+i=0; while [ -z "$(ind)" ] && [ $i -lt 60 ]; do sleep 1; i=$((i + 1)); done
+dici "cavo attaccato: indirizzo [$(ind)] dopo $(( $(cut -d. -f1 /proc/uptime) - t )) s, strada [$(ip route | grep default)]"
+dici "registro: $(grep resurgo-rete-cavo /var/log/messages | tail -n 1 | sed 's/.*resurgo-rete-cavo[^:]*: //')"
+S=$(ls /sys/class/rtc/*/wakealarm 2>/dev/null | head -n 1)
+if [ -n "$S" ] && grep -q -E 'mem|freeze' /sys/power/state; then
+	echo 0 > "$S"; echo +10 > "$S"
+	dici "sospendo per 10 s"; sleep 1
+	/usr/sbin/resurgo-sospendi
+	dici "dopo: uscita $?, indirizzo [$(ind)], udhcpc $(cat /run/udhcpc.eth0.pid 2>/dev/null)"
+else
+	dici "niente sveglia dell'orologio o niente sospensione: non provo a sospendere"
+fi
+dici fine ) &

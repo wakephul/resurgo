@@ -1,0 +1,17 @@
+#!/bin/sh
+# prova del controllo dei dischi all'avvio (PROVA=dischi): dice sulla seriale l'esito di resurgo-dischi.
+# poi sporca AVVIO (fat con due copie della tabella diverse, come dopo la corrente mancata durante una
+# scrittura) e rilancia il controllo: deve dire "corretta", e la volta dopo "a posto"
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+dmesg | grep -o "resurgo: controllo .*" | while read -r l; do dici "all'avvio: $l"; done
+umount /avvio
+# un byte cambiato nella prima tabella fat (settore 4 se ci sono 4 settori riservati, come mkfs.vfat)
+printf '\377' | dd of=/dev/resurgo/avvio bs=1 seek=$((4 * 512 + 70)) conv=notrunc 2>/dev/null
+for volta in sporca pulita; do
+	t=$(cut -d' ' -f1 /proc/uptime)
+	rc-service resurgo-dischi restart >/dev/null 2>&1
+	dici "$volta: $(dmesg | grep -o 'resurgo: controllo avvio.*' | tail -1), da $t"
+done
+mount /avvio && dici "avvio rimontata: $(ls /avvio | tr '\n' ' ')"
+dici fine ) &

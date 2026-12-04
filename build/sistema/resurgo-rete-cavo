@@ -1,0 +1,57 @@
+#!/bin/sh
+# la rete col cavo che arriva dopo l'avvio: il telefono usato da modem (android: rndis_host, cdc_ether, cdc_ncm;
+# iphone: ipheth), le schede di rete usb, una seconda scheda col cavo. la chiama udev:
+#   resurgo-rete-cavo add|remove NOME   la scheda e' comparsa o sparita: udhcpc di busybox parte o si ferma
+#   resurgo-rete-cavo iphone            un iphone attaccato: usbmuxd, che lo abbina e accende la sua rete
+#   resurgo-rete-cavo guarda            (servizio resurgo-rete-cavo) il cavo attaccato a una scheda gia' accesa: il
+#                                       kernel non lo dice a udev, quindi ogni 2 s si guarda /sys/class/net/*/carrier.
+#                                       se passa a 1: senza indirizzo udhcpc riparte (da solo riproverebbe tra 20 s, e
+#                                       USR1 mentre cerca lo ignora); con l'indirizzo lo rinnova (USR1), e se il cavo e'
+#                                       finito su un'altra rete dopo una decina di secondi ne chiede uno nuovo
+# udhcpc scrive i dns della rete in /run/dns-rete (/etc/udhcpc/udhcpc.conf), come per eth0, e resurgo-dns li segue
+IF=${2:-}
+PID=/run/udhcpc.$IF.pid
+vivo() { [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }
+parti() { setsid udhcpc -b -R -p "$PID" -i "$IF" </dev/null >/dev/null 2>&1 & }
+
+case $1 in
+add)
+	case $IF in '' | *[!A-Za-z0-9_.-]*) exit 1 ;; esac
+	[ -d "/sys/class/net/$IF/wireless" ] && exit 0
+	vivo && exit 0
+	# le schede di /etc/network/interfaces (eth0) le accende networking all'avvio: qui solo se compaiono dopo
+	if grep -q "^iface $IF " /etc/network/interfaces 2>/dev/null && [ ! -e /run/openrc/started/networking ]; then exit 0; fi
+	ip link set "$IF" up
+	parti
+	;;
+remove)
+	vivo && kill "$(cat "$PID")"
+	rm -f "$PID"
+	;;
+iphone)
+	# usbmuxd apre /var/run/usbmuxd: con l'iphone gia' attaccato all'accensione /var non e' ancora montata
+	setsid sh -c 'n=0; while [ ! -d /var/run ] && [ $n -lt 120 ]; do sleep 1; n=$((n + 1)); done
+		exec /usr/sbin/usbmuxd --user usbmux --enable-exit' </dev/null >/dev/null 2>&1 &
+	;;
+guarda)
+	# ponytail: si guarda ogni 2 s (ip monitor vorrebbe iproute2, ifplugd in busybox di alpine non c'e')
+	accese() { for c in /sys/class/net/*/carrier; do v=; read -r v < "$c" 2>/dev/null; [ "$v" = 1 ] && printf ' %s ' "${c%/carrier}"; done; }
+	prima=$(accese)
+	while :; do
+		sleep 2
+		ora=$(accese)
+		for d in $ora; do
+			case $prima in *" $d "*) continue ;; esac
+			IF=${d##*/} PID=/run/udhcpc.${d##*/}.pid
+			vivo || continue
+			logger -t resurgo-rete-cavo "cavo attaccato a $IF"
+			if ip -4 addr show dev "$IF" | grep -q 'inet '; then kill -USR1 "$(cat "$PID")"; continue; fi
+			kill "$(cat "$PID")"
+			i=0; while vivo && [ $i -lt 10 ]; do sleep 0.2; i=$((i + 1)); done
+			parti
+		done
+		prima=$ora
+	done
+	;;
+esac
+exit 0

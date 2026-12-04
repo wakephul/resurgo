@@ -1,0 +1,12 @@
+#!/sbin/openrc-run
+# il cavo attaccato dopo l'avvio: udhcpc chiede subito l'indirizzo (resurgo-rete-cavo guarda)
+
+description="rete via cavo appena si attacca il cavo"
+command=/usr/sbin/resurgo-rete-cavo
+command_args=guarda
+command_background=yes
+pidfile=/run/resurgo-rete-cavo.pid
+
+depend() {
+	after networking
+}

@@ -12,6 +12,8 @@ depend() {
 
 start() {
 	ebegin "Resurgo controlla l'avvio"
+	# /etc/shadow punta qui: chi ha aggiornato da una versione che lo teneva in /etc non ce l'ha ancora
+	[ -e /var/lib/resurgo/shadow ] || { mkdir -p /var/lib/resurgo && cp -p /usr/share/resurgo/shadow /var/lib/resurgo/; }
 	( /etc/init.d/resurgo-avvio controlla >/dev/null 2>&1 & )
 	eend 0
 }

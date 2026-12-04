@@ -1,0 +1,31 @@
+#!/bin/sh
+# prova della password e del blocco dello schermo (PROVA=blocco): /etc/shadow collegato a /var e /etc in sola
+# lettura, la password messa come fanno le impostazioni (resurgo-password-utente via doas, dall'utente), cosa farebbe
+# resurgo-sospendi con blocca_risveglio=1, poi il blocco vero col segnale del pannello e la memoria di swaylock.
+# la password di prova non va mai sulla seriale. sbloccare vuole la tastiera: qui swaylock alla fine si chiude con
+# un segnale, e lo schermo resta bloccato (labwc non lo apre se il programma del blocco muore): e' giusto cosi'
+( SER=$(cat /etc/resurgo-seriale)
+dici() { echo "MISURA $(cut -d. -f1 /proc/uptime) s: $*" > "$SER"; }
+for i in $(seq 1 90); do pgrep -u resurgo -f '^resurgo-pannello' >/dev/null && break; sleep 2; done
+sleep 10
+dici "shadow: $(ls -l /etc/shadow | awk '{print $1, $NF}'), $(ls -l /var/lib/resurgo/shadow | awk '{print $1, $3, $4}'), /etc: $(touch /etc/prova 2>&1 || true)"
+dici "resurgo prima: $(grep '^resurgo:' /etc/shadow | cut -d: -f2 | cut -c1-3), indicatore: $(ls /var/lib/resurgo/password-utente 2>&1)"
+dici "swaylock: $(ls -l /usr/bin/swaylock | awk '{print $1, $3, $4}')"
+su resurgo -c 'printf "prova di resurgo\n" | doas -n /usr/sbin/resurgo-password-utente'
+dici "password messa: uscita $?, resurgo dopo: $(grep '^resurgo:' /etc/shadow | cut -d: -f2 | cut -c1-3), indicatore: $(ls /var/lib/resurgo/password-utente 2>&1)"
+dici "con un argomento: $(su resurgo -c 'doas -n /usr/sbin/resurgo-password-utente x </dev/null' 2>&1)"
+F=/home/resurgo/.config/resurgo/energia
+mkdir -p "${F%/*}" && echo blocca_risveglio=1 > "$F" && chown -R resurgo "${F%/*}"
+dici "sospendi con blocca_risveglio=1: $(RESURGO_PROVA=1 /usr/sbin/resurgo-sospendi 2>&1 | tr '\n' ' ')"
+# swaylock ha un figlio che controlla la password: conto solo i swaylock che non hanno un swaylock come padre
+istanze() { for q in $(pgrep -x swaylock); do [ "$(cat /proc/$(awk '{print $4}' /proc/$q/stat)/comm 2>/dev/null)" = swaylock ] || echo "$q"; done; }
+libera=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
+pkill -RTMIN -f '^resurgo-pannello'
+sleep 3
+p=$(istanze)
+dici "blocco: swaylock ${p:-NON partito}, memoria $(awk '/VmRSS/ {print $2}' /proc/$p/status 2>/dev/null) kB, disponibile $(( libera - $(awk '/MemAvailable/ {print $2}' /proc/meminfo) )) kB in meno"
+pkill -RTMIN -f '^resurgo-pannello'; sleep 2
+dici "secondo segnale: $(istanze | wc -l) swaylock, $(pgrep -x swaylock | wc -l) processi"
+kill $p 2>/dev/null
+rm -f "$F"
+dici fine ) &
