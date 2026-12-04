@@ -33,6 +33,7 @@
 #include <glib/gstdio.h>
 #include <glob.h>
 #include <signal.h>
+#include <sys/statvfs.h>
 #include "finestre-protocollo.h"
 #include "inattivo-protocollo.h"
 #include "dal-vivo.h"
@@ -41,7 +42,7 @@
 
 static gboolean mac, web;
 static char **argomenti;
-static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria, *batteria_icona, *batteria_testo, *programmi, *portale;
+static GtkWidget *menu, *ricerca, *elenco, *orologio, *rete, *batteria, *batteria_icona, *batteria_testo, *programmi, *portale, *disco;
 static gboolean portale_visto;
 static GtkWidget *dischi;
 /* windows: i fissati e le finestre (fissi, compiti); mac: il dock e il nome del programma attivo.
@@ -876,6 +877,29 @@ static void menu_dischi(GtkWidget *b, gpointer d) {
 		mac ? GDK_GRAVITY_NORTH_WEST : GDK_GRAVITY_SOUTH_WEST, NULL);
 }
 
+/* il disco della casa quasi pieno: sotto il 5% (ma non oltre 2 GB liberi, sui dischi grandi) o sotto 500 MB
+ * (se e' meno di un quarto: dal vivo la casa sta in memoria, piccola). sotto 100 MB in rosso */
+static void disco_controlla(void) {
+	struct statvfs v;
+	if (statvfs(g_get_home_dir(), &v) || !v.f_blocks) return;
+	guint64 libero = (guint64)v.f_bavail * v.f_frsize, totale = (guint64)v.f_blocks * v.f_frsize, mb = 1024 * 1024;
+	gboolean pieno = (libero < totale / 20 && libero < 2048 * mb) || (libero < 500 * mb && libero < totale / 4);
+	if (pieno) {
+		char *quanto = g_format_size(libero), *frase = g_strdup_printf(_("Il disco è quasi pieno: %s liberi"), quanto);
+		gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(disco))), frase);
+		g_free(quanto); g_free(frase);
+		GtkStyleContext *c = gtk_widget_get_style_context(disco);
+		if (libero < 100 * mb) gtk_style_context_add_class(c, "pieno");
+		else gtk_style_context_remove_class(c, "pieno");
+	}
+	gtk_widget_set_visible(disco, pieno);
+}
+
+static void disco_apri(void) {
+	apri_cartella(g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD) ? g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD)
+		: g_get_home_dir());
+}
+
 static gboolean aggiorna(gpointer dati) {
 	(void)dati;
 	GDateTime *ora = g_date_time_new_now_local();
@@ -969,6 +993,8 @@ static gboolean aggiorna(gpointer dati) {
 	dischi_leggi();
 	volume_mostra(NULL);
 	inattivo_leggi();
+	static int giri;
+	if (giri++ % 6 == 0) disco_controlla(); /* una volta al minuto */
 	return G_SOURCE_CONTINUE;
 }
 
@@ -1450,6 +1476,11 @@ static void stato(GtkWidget *scatola) {
 	gtk_box_pack_end(GTK_BOX(scatola), volume, FALSE, FALSE, 0);
 	gtk_box_pack_end(GTK_BOX(scatola), rete, FALSE, FALSE, 0);
 	gtk_box_pack_end(GTK_BOX(scatola), programmi, FALSE, FALSE, 4);
+	disco = gtk_button_new_with_label("");
+	gtk_widget_set_tooltip_text(disco, _("Apri Scaricati per togliere i file che non servono più"));
+	gtk_widget_set_no_show_all(disco, TRUE);
+	g_signal_connect(disco, "clicked", G_CALLBACK(disco_apri), NULL);
+	gtk_box_pack_end(GTK_BOX(scatola), disco, FALSE, FALSE, 4);
 	portale = gtk_button_new_with_label(_("Accedi alla rete"));
 	gtk_widget_set_tooltip_text(portale, _("Questa rete chiede di entrare da una sua pagina prima di usare internet"));
 	gtk_widget_set_no_show_all(portale, TRUE);

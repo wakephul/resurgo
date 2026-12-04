@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: resurgo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 12:44+0000\n"
+"POT-Creation-Date: 2026-12-04 13:30+0000\n"
 "PO-Revision-Date: 2026-12-03 14:31+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -261,7 +261,7 @@ msgstr "Akku und Deckel"
 msgid "Quando chiudi il coperchio"
 msgstr "Wenn du den Deckel schließt"
 
-#: shell/impostazioni.c:380 shell/pannello.c:1392
+#: shell/impostazioni.c:380 shell/pannello.c:1418
 msgid "Sospendi"
 msgstr "Energie sparen"
 
@@ -269,7 +269,7 @@ msgstr "Energie sparen"
 msgid "Riapri e sei dove eri"
 msgstr "Aufklappen und weitermachen, wo du warst"
 
-#: shell/impostazioni.c:381 shell/pannello.c:1387
+#: shell/impostazioni.c:381 shell/pannello.c:1413
 msgid "Spegni"
 msgstr "Herunterfahren"
 
@@ -1059,7 +1059,7 @@ msgstr "Kopie fertig, aber einige Dateien wurden nicht kopiert."
 msgid "Il disco non è più collegato."
 msgstr "Der Datenträger ist nicht mehr angeschlossen."
 
-#: shell/impostazioni.c:1825 shell/pannello.c:777
+#: shell/impostazioni.c:1825 shell/pannello.c:778
 msgid "C'è già una copia in corso."
 msgstr "Es läuft schon eine Kopie."
 
@@ -1082,7 +1082,7 @@ msgid "Copio. La prima volta ci vuole un po': non staccare il disco."
 msgstr ""
 "Ich kopiere. Beim ersten Mal dauert es etwas: Zieh den Datenträger nicht ab."
 
-#: shell/impostazioni.c:1843 shell/impostazioni.c:2006 shell/pannello.c:761
+#: shell/impostazioni.c:1843 shell/impostazioni.c:2006 shell/pannello.c:762
 msgid "Copia di sicurezza"
 msgstr "Sicherungskopie"
 
@@ -1159,7 +1159,9 @@ msgstr "Passwort wiederholen"
 msgid ""
 "Il computer si accende ancora senza password: la password serve a sbloccare "
 "lo schermo. Le password salvate da Favilla non cambiano."
-msgstr "Der Computer startet weiterhin ohne Passwort: Das Passwort entsperrt den Bildschirm. Von Favilla gespeicherte Passwörter ändern sich nicht."
+msgstr ""
+"Der Computer startet weiterhin ohne Passwort: Das Passwort entsperrt den "
+"Bildschirm. Von Favilla gespeicherte Passwörter ändern sich nicht."
 
 #: shell/impostazioni.c:1956
 msgid "Blocca lo schermo"
@@ -1206,7 +1208,7 @@ msgstr ""
 msgid "Progetto"
 msgstr "Projekt"
 
-#: shell/impostazioni.c:1988 shell/pannello.c:1386
+#: shell/impostazioni.c:1988 shell/pannello.c:1412
 msgid "Impostazioni"
 msgstr "Einstellungen"
 
@@ -1563,41 +1565,41 @@ msgstr "Beginne…"
 msgid "In_dietro"
 msgstr "_Zurück"
 
-#: shell/pannello.c:283
+#: shell/pannello.c:284
 msgid "Fissa nella barra"
 msgstr "An die Leiste anheften"
 
-#: shell/pannello.c:283
+#: shell/pannello.c:284
 msgid "Togli dalla barra"
 msgstr "Von der Leiste lösen"
 
-#: shell/pannello.c:284
+#: shell/pannello.c:285
 msgid "Rimuovi app"
 msgstr "App entfernen"
 
-#: shell/pannello.c:631
+#: shell/pannello.c:632
 msgid "Volume: muto"
 msgstr "Lautstärke: stumm"
 
-#: shell/pannello.c:631
+#: shell/pannello.c:632
 #, c-format
 msgid "Volume: %d%%"
 msgstr "Lautstärke: %d%%"
 
-#: shell/pannello.c:718
+#: shell/pannello.c:719
 msgid "Volume"
 msgstr "Lautstärke"
 
-#: shell/pannello.c:724
+#: shell/pannello.c:725
 msgid "Muto"
 msgstr "Stumm"
 
-#: shell/pannello.c:774
+#: shell/pannello.c:775
 #, c-format
 msgid "Copia di sicurezza fatta su %s."
 msgstr "Sicherungskopie auf %s fertig."
 
-#: shell/pannello.c:775
+#: shell/pannello.c:776
 #, c-format
 msgid ""
 "Copia fatta su %s, ma alcuni file non sono stati copiati. Guarda nelle "
@@ -1606,64 +1608,69 @@ msgstr ""
 "Kopie auf %s fertig, aber einige Dateien wurden nicht kopiert. Sieh in den "
 "Einstellungen nach."
 
-#: shell/pannello.c:776
+#: shell/pannello.c:777
 #, c-format
 msgid "%s è pieno: la copia non è finita."
 msgstr "%s ist voll: Die Kopie ist nicht fertig."
 
-#: shell/pannello.c:778
+#: shell/pannello.c:779
 #, c-format
 msgid "Non sono riuscito a fare la copia su %s."
 msgstr "Ich konnte die Kopie auf %s nicht machen."
 
-#: shell/pannello.c:792
+#: shell/pannello.c:793
 #, c-format
 msgid "Copio i tuoi documenti su %s. Non staccarlo finché non ho finito."
 msgstr ""
 "Ich kopiere deine Dokumente auf %s. Zieh ihn nicht ab, bevor ich fertig bin."
 
-#: shell/pannello.c:830
+#: shell/pannello.c:831
 #, c-format
 msgid "Puoi staccare %s."
 msgstr "Sie können %s jetzt abziehen."
 
-#: shell/pannello.c:831
+#: shell/pannello.c:832
 #, c-format
 msgid "%s è ancora in uso. Chiudi i file aperti da lì e riprova."
 msgstr ""
 "%s wird noch benutzt. Schließen Sie die Dateien, die von dort geöffnet sind, "
 "und versuchen Sie es erneut."
 
-#: shell/pannello.c:832
+#: shell/pannello.c:833
 #, c-format
 msgid "Non sono riuscito a togliere %s. Riprova."
 msgstr "%s konnte nicht entfernt werden. Versuchen Sie es erneut."
 
-#: shell/pannello.c:834 shell/pannello.c:1459
+#: shell/pannello.c:835 shell/pannello.c:1490
 msgid "Chiavette e dischi"
 msgstr "USB-Sticks und Laufwerke"
 
-#: shell/pannello.c:860
+#: shell/pannello.c:861
 #, c-format
 msgid "Apri %s"
 msgstr "%s öffnen"
 
-#: shell/pannello.c:866
+#: shell/pannello.c:867
 #, c-format
 msgid "Togli %s in sicurezza"
 msgstr "%s sicher entfernen"
 
+#: shell/pannello.c:888
+#, c-format
+msgid "Il disco è quasi pieno: %s liberi"
+msgstr "Die Festplatte ist fast voll: %s frei"
+
 #. traduttori: i sette giorni corti, da lunedi', separati da uno spazio
-#: shell/pannello.c:884
+#: shell/pannello.c:908
 msgid "lun mar mer gio ven sab dom"
 msgstr "Mo Di Mi Do Fr Sa So"
 
 #. traduttori: i dodici mesi corti, separati da uno spazio
-#: shell/pannello.c:886
+#: shell/pannello.c:910
 msgid "gen feb mar apr mag giu lug ago set ott nov dic"
 msgstr "Jan. Feb. März Apr. Mai Juni Juli Aug. Sep. Okt. Nov. Dez."
 
-#: shell/pannello.c:896
+#: shell/pannello.c:920
 msgid ""
 "%H:%M\n"
 "%d/%m/%Y"
@@ -1671,55 +1678,59 @@ msgstr ""
 "%H:%M\n"
 "%d.%m.%Y"
 
-#: shell/pannello.c:919
+#: shell/pannello.c:943
 #, c-format
 msgid "Rete collegata (%s)"
 msgstr "Netzwerk verbunden (%s)"
 
-#: shell/pannello.c:919
+#: shell/pannello.c:943
 msgid "Nessuna rete"
 msgstr "Kein Netzwerk"
 
-#: shell/pannello.c:1157
+#: shell/pannello.c:1183
 msgid "Aggiungi un sito"
 msgstr "Website hinzufügen"
 
-#: shell/pannello.c:1250
+#: shell/pannello.c:1276
 msgid "Casa"
 msgstr "Persönlicher Ordner"
 
-#: shell/pannello.c:1255
+#: shell/pannello.c:1281
 #, c-format
 msgid "Cerca sul web: %s"
 msgstr "Im Web suchen: %s"
 
-#: shell/pannello.c:1294
+#: shell/pannello.c:1320
 msgid "Cerca tra le app, i file o sul web"
 msgstr "Apps, Dateien oder das Web durchsuchen"
 
-#: shell/pannello.c:1355
+#: shell/pannello.c:1381
 msgid "Cerca un programma"
 msgstr "Programm suchen"
 
-#: shell/pannello.c:1388
+#: shell/pannello.c:1414
 msgid "Riavvia"
 msgstr "Neu starten"
 
-#: shell/pannello.c:1418
+#: shell/pannello.c:1444
 msgid "Programmi (tasto Super)"
 msgstr "Programme (Super-Taste)"
 
-#: shell/pannello.c:1453
+#: shell/pannello.c:1480
+msgid "Apri Scaricati per togliere i file che non servono più"
+msgstr "Öffne Scaricati, um Dateien zu löschen, die du nicht mehr brauchst"
+
+#: shell/pannello.c:1484
 msgid "Accedi alla rete"
 msgstr "Im Netz anmelden"
 
-#: shell/pannello.c:1454
+#: shell/pannello.c:1485
 msgid "Questa rete chiede di entrare da una sua pagina prima di usare internet"
 msgstr ""
 "Dieses Netz verlangt eine Anmeldung auf seiner eigenen Seite, bevor du das "
 "Internet nutzen kannst"
 
-#: shell/pannello.c:1483
+#: shell/pannello.c:1514
 msgid "Cerca"
 msgstr "Suchen"
 

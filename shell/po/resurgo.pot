@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: resurgo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 12:44+0000\n"
+"POT-Creation-Date: 2026-12-04 13:30+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -248,7 +248,7 @@ msgstr ""
 msgid "Quando chiudi il coperchio"
 msgstr ""
 
-#: shell/impostazioni.c:380 shell/pannello.c:1392
+#: shell/impostazioni.c:380 shell/pannello.c:1418
 msgid "Sospendi"
 msgstr ""
 
@@ -256,7 +256,7 @@ msgstr ""
 msgid "Riapri e sei dove eri"
 msgstr ""
 
-#: shell/impostazioni.c:381 shell/pannello.c:1387
+#: shell/impostazioni.c:381 shell/pannello.c:1413
 msgid "Spegni"
 msgstr ""
 
@@ -969,7 +969,7 @@ msgstr ""
 msgid "Il disco non è più collegato."
 msgstr ""
 
-#: shell/impostazioni.c:1825 shell/pannello.c:777
+#: shell/impostazioni.c:1825 shell/pannello.c:778
 msgid "C'è già una copia in corso."
 msgstr ""
 
@@ -989,7 +989,7 @@ msgstr ""
 msgid "Copio. La prima volta ci vuole un po': non staccare il disco."
 msgstr ""
 
-#: shell/impostazioni.c:1843 shell/impostazioni.c:2006 shell/pannello.c:761
+#: shell/impostazioni.c:1843 shell/impostazioni.c:2006 shell/pannello.c:762
 msgid "Copia di sicurezza"
 msgstr ""
 
@@ -1105,7 +1105,7 @@ msgstr ""
 msgid "Progetto"
 msgstr ""
 
-#: shell/impostazioni.c:1988 shell/pannello.c:1386
+#: shell/impostazioni.c:1988 shell/pannello.c:1412
 msgid "Impostazioni"
 msgstr ""
 
@@ -1430,154 +1430,163 @@ msgstr ""
 msgid "In_dietro"
 msgstr ""
 
-#: shell/pannello.c:283
+#: shell/pannello.c:284
 msgid "Fissa nella barra"
 msgstr ""
 
-#: shell/pannello.c:283
+#: shell/pannello.c:284
 msgid "Togli dalla barra"
 msgstr ""
 
-#: shell/pannello.c:284
+#: shell/pannello.c:285
 msgid "Rimuovi app"
 msgstr ""
 
-#: shell/pannello.c:631
+#: shell/pannello.c:632
 msgid "Volume: muto"
 msgstr ""
 
-#: shell/pannello.c:631
+#: shell/pannello.c:632
 #, c-format
 msgid "Volume: %d%%"
 msgstr ""
 
-#: shell/pannello.c:718
+#: shell/pannello.c:719
 msgid "Volume"
 msgstr ""
 
-#: shell/pannello.c:724
+#: shell/pannello.c:725
 msgid "Muto"
 msgstr ""
 
-#: shell/pannello.c:774
+#: shell/pannello.c:775
 #, c-format
 msgid "Copia di sicurezza fatta su %s."
 msgstr ""
 
-#: shell/pannello.c:775
+#: shell/pannello.c:776
 #, c-format
 msgid ""
 "Copia fatta su %s, ma alcuni file non sono stati copiati. Guarda nelle "
 "Impostazioni."
 msgstr ""
 
-#: shell/pannello.c:776
+#: shell/pannello.c:777
 #, c-format
 msgid "%s è pieno: la copia non è finita."
 msgstr ""
 
-#: shell/pannello.c:778
+#: shell/pannello.c:779
 #, c-format
 msgid "Non sono riuscito a fare la copia su %s."
 msgstr ""
 
-#: shell/pannello.c:792
+#: shell/pannello.c:793
 #, c-format
 msgid "Copio i tuoi documenti su %s. Non staccarlo finché non ho finito."
 msgstr ""
 
-#: shell/pannello.c:830
+#: shell/pannello.c:831
 #, c-format
 msgid "Puoi staccare %s."
 msgstr ""
 
-#: shell/pannello.c:831
+#: shell/pannello.c:832
 #, c-format
 msgid "%s è ancora in uso. Chiudi i file aperti da lì e riprova."
 msgstr ""
 
-#: shell/pannello.c:832
+#: shell/pannello.c:833
 #, c-format
 msgid "Non sono riuscito a togliere %s. Riprova."
 msgstr ""
 
-#: shell/pannello.c:834 shell/pannello.c:1459
+#: shell/pannello.c:835 shell/pannello.c:1490
 msgid "Chiavette e dischi"
 msgstr ""
 
-#: shell/pannello.c:860
+#: shell/pannello.c:861
 #, c-format
 msgid "Apri %s"
 msgstr ""
 
-#: shell/pannello.c:866
+#: shell/pannello.c:867
 #, c-format
 msgid "Togli %s in sicurezza"
 msgstr ""
 
+#: shell/pannello.c:888
+#, c-format
+msgid "Il disco è quasi pieno: %s liberi"
+msgstr ""
+
 #. traduttori: i sette giorni corti, da lunedi', separati da uno spazio
-#: shell/pannello.c:884
+#: shell/pannello.c:908
 msgid "lun mar mer gio ven sab dom"
 msgstr ""
 
 #. traduttori: i dodici mesi corti, separati da uno spazio
-#: shell/pannello.c:886
+#: shell/pannello.c:910
 msgid "gen feb mar apr mag giu lug ago set ott nov dic"
 msgstr ""
 
-#: shell/pannello.c:896
+#: shell/pannello.c:920
 msgid ""
 "%H:%M\n"
 "%d/%m/%Y"
 msgstr ""
 
-#: shell/pannello.c:919
+#: shell/pannello.c:943
 #, c-format
 msgid "Rete collegata (%s)"
 msgstr ""
 
-#: shell/pannello.c:919
+#: shell/pannello.c:943
 msgid "Nessuna rete"
 msgstr ""
 
-#: shell/pannello.c:1157
+#: shell/pannello.c:1183
 msgid "Aggiungi un sito"
 msgstr ""
 
-#: shell/pannello.c:1250
+#: shell/pannello.c:1276
 msgid "Casa"
 msgstr ""
 
-#: shell/pannello.c:1255
+#: shell/pannello.c:1281
 #, c-format
 msgid "Cerca sul web: %s"
 msgstr ""
 
-#: shell/pannello.c:1294
+#: shell/pannello.c:1320
 msgid "Cerca tra le app, i file o sul web"
 msgstr ""
 
-#: shell/pannello.c:1355
+#: shell/pannello.c:1381
 msgid "Cerca un programma"
 msgstr ""
 
-#: shell/pannello.c:1388
+#: shell/pannello.c:1414
 msgid "Riavvia"
 msgstr ""
 
-#: shell/pannello.c:1418
+#: shell/pannello.c:1444
 msgid "Programmi (tasto Super)"
 msgstr ""
 
-#: shell/pannello.c:1453
+#: shell/pannello.c:1480
+msgid "Apri Scaricati per togliere i file che non servono più"
+msgstr ""
+
+#: shell/pannello.c:1484
 msgid "Accedi alla rete"
 msgstr ""
 
-#: shell/pannello.c:1454
+#: shell/pannello.c:1485
 msgid "Questa rete chiede di entrare da una sua pagina prima di usare internet"
 msgstr ""
 
-#: shell/pannello.c:1483
+#: shell/pannello.c:1514
 msgid "Cerca"
 msgstr ""
 

@@ -104,6 +104,8 @@ stacksidebar row { border-bottom: none; padding: 8px 12px; }
 .resurgo-pannello.in-alto label { font-size: 10pt; }
 .resurgo-pannello.in-alto button { padding: 0 6px; }
 .resurgo-pannello .programma { font-weight: bold; }
+/* il disco quasi pieno, sotto 100 MB */
+.resurgo-pannello button.pieno label { color: @rosso; font-weight: bold; }
 .resurgo-pannello .orologio { font-size: 9pt; }
 .resurgo-pannello.in-alto .orologio { font-size: 10pt; }
 .resurgo-pannello button.cerca,

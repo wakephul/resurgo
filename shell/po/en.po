@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: resurgo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 12:44+0000\n"
+"POT-Creation-Date: 2026-12-04 13:30+0000\n"
 "PO-Revision-Date: 2026-12-03 14:31+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -258,7 +258,7 @@ msgstr "Battery and lid"
 msgid "Quando chiudi il coperchio"
 msgstr "When you close the lid"
 
-#: shell/impostazioni.c:380 shell/pannello.c:1392
+#: shell/impostazioni.c:380 shell/pannello.c:1418
 msgid "Sospendi"
 msgstr "Sleep"
 
@@ -266,7 +266,7 @@ msgstr "Sleep"
 msgid "Riapri e sei dove eri"
 msgstr "Open it and you're where you left off"
 
-#: shell/impostazioni.c:381 shell/pannello.c:1387
+#: shell/impostazioni.c:381 shell/pannello.c:1413
 msgid "Spegni"
 msgstr "Shut down"
 
@@ -1044,7 +1044,7 @@ msgstr "Copy done, but some files were not copied."
 msgid "Il disco non è più collegato."
 msgstr "The disk is no longer connected."
 
-#: shell/impostazioni.c:1825 shell/pannello.c:777
+#: shell/impostazioni.c:1825 shell/pannello.c:778
 msgid "C'è già una copia in corso."
 msgstr "A copy is already running."
 
@@ -1064,7 +1064,7 @@ msgstr "I couldn't make the copy."
 msgid "Copio. La prima volta ci vuole un po': non staccare il disco."
 msgstr "Copying. The first time takes a while: don't unplug the disk."
 
-#: shell/impostazioni.c:1843 shell/impostazioni.c:2006 shell/pannello.c:761
+#: shell/impostazioni.c:1843 shell/impostazioni.c:2006 shell/pannello.c:762
 msgid "Copia di sicurezza"
 msgstr "Backup"
 
@@ -1140,7 +1140,9 @@ msgstr "Repeat password"
 msgid ""
 "Il computer si accende ancora senza password: la password serve a sbloccare "
 "lo schermo. Le password salvate da Favilla non cambiano."
-msgstr "The computer still starts without a password: the password unlocks the screen. Passwords saved by Favilla do not change."
+msgstr ""
+"The computer still starts without a password: the password unlocks the "
+"screen. Passwords saved by Favilla do not change."
 
 #: shell/impostazioni.c:1956
 msgid "Blocca lo schermo"
@@ -1186,7 +1188,7 @@ msgstr ""
 msgid "Progetto"
 msgstr "Project"
 
-#: shell/impostazioni.c:1988 shell/pannello.c:1386
+#: shell/impostazioni.c:1988 shell/pannello.c:1412
 msgid "Impostazioni"
 msgstr "Settings"
 
@@ -1533,102 +1535,107 @@ msgstr "Starting…"
 msgid "In_dietro"
 msgstr "_Back"
 
-#: shell/pannello.c:283
+#: shell/pannello.c:284
 msgid "Fissa nella barra"
 msgstr "Pin to panel"
 
-#: shell/pannello.c:283
+#: shell/pannello.c:284
 msgid "Togli dalla barra"
 msgstr "Unpin from panel"
 
-#: shell/pannello.c:284
+#: shell/pannello.c:285
 msgid "Rimuovi app"
 msgstr "Remove app"
 
-#: shell/pannello.c:631
+#: shell/pannello.c:632
 msgid "Volume: muto"
 msgstr "Volume: muted"
 
-#: shell/pannello.c:631
+#: shell/pannello.c:632
 #, c-format
 msgid "Volume: %d%%"
 msgstr "Volume: %d%%"
 
-#: shell/pannello.c:718
+#: shell/pannello.c:719
 msgid "Volume"
 msgstr "Volume"
 
-#: shell/pannello.c:724
+#: shell/pannello.c:725
 msgid "Muto"
 msgstr "Mute"
 
-#: shell/pannello.c:774
+#: shell/pannello.c:775
 #, c-format
 msgid "Copia di sicurezza fatta su %s."
 msgstr "Backup done on %s."
 
-#: shell/pannello.c:775
+#: shell/pannello.c:776
 #, c-format
 msgid ""
 "Copia fatta su %s, ma alcuni file non sono stati copiati. Guarda nelle "
 "Impostazioni."
 msgstr "Copy done on %s, but some files were not copied. Look in Settings."
 
-#: shell/pannello.c:776
+#: shell/pannello.c:777
 #, c-format
 msgid "%s è pieno: la copia non è finita."
 msgstr "%s is full: the copy did not finish."
 
-#: shell/pannello.c:778
+#: shell/pannello.c:779
 #, c-format
 msgid "Non sono riuscito a fare la copia su %s."
 msgstr "I couldn't make the copy on %s."
 
-#: shell/pannello.c:792
+#: shell/pannello.c:793
 #, c-format
 msgid "Copio i tuoi documenti su %s. Non staccarlo finché non ho finito."
 msgstr "Copying your documents to %s. Don't unplug it until I'm done."
 
-#: shell/pannello.c:830
+#: shell/pannello.c:831
 #, c-format
 msgid "Puoi staccare %s."
 msgstr "You can unplug %s now."
 
-#: shell/pannello.c:831
+#: shell/pannello.c:832
 #, c-format
 msgid "%s è ancora in uso. Chiudi i file aperti da lì e riprova."
 msgstr "%s is still in use. Close the files you opened from it and try again."
 
-#: shell/pannello.c:832
+#: shell/pannello.c:833
 #, c-format
 msgid "Non sono riuscito a togliere %s. Riprova."
 msgstr "Could not remove %s. Try again."
 
-#: shell/pannello.c:834 shell/pannello.c:1459
+#: shell/pannello.c:835 shell/pannello.c:1490
 msgid "Chiavette e dischi"
 msgstr "USB drives and disks"
 
-#: shell/pannello.c:860
+#: shell/pannello.c:861
 #, c-format
 msgid "Apri %s"
 msgstr "Open %s"
 
-#: shell/pannello.c:866
+#: shell/pannello.c:867
 #, c-format
 msgid "Togli %s in sicurezza"
 msgstr "Safely remove %s"
 
+#: shell/pannello.c:888
+#, c-format
+msgid "Il disco è quasi pieno: %s liberi"
+msgstr "The disk is almost full: %s free"
+
 #. traduttori: i sette giorni corti, da lunedi', separati da uno spazio
-#: shell/pannello.c:884
+#: shell/pannello.c:908
 msgid "lun mar mer gio ven sab dom"
 msgstr "Mon Tue Wed Thu Fri Sat Sun"
 
 #. traduttori: i dodici mesi corti, separati da uno spazio
-#: shell/pannello.c:886
+#: shell/pannello.c:910
 msgid "gen feb mar apr mag giu lug ago set ott nov dic"
 msgstr "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"
 
-#: shell/pannello.c:896
+#: shell/pannello.c:920
 msgid ""
 "%H:%M\n"
 "%d/%m/%Y"
@@ -1636,54 +1643,58 @@ msgstr ""
 "%-I:%M %p\n"
 "%m/%d/%Y"
 
-#: shell/pannello.c:919
+#: shell/pannello.c:943
 #, c-format
 msgid "Rete collegata (%s)"
 msgstr "Network connected (%s)"
 
-#: shell/pannello.c:919
+#: shell/pannello.c:943
 msgid "Nessuna rete"
 msgstr "No network"
 
-#: shell/pannello.c:1157
+#: shell/pannello.c:1183
 msgid "Aggiungi un sito"
 msgstr "Add a website"
 
-#: shell/pannello.c:1250
+#: shell/pannello.c:1276
 msgid "Casa"
 msgstr "Home"
 
-#: shell/pannello.c:1255
+#: shell/pannello.c:1281
 #, c-format
 msgid "Cerca sul web: %s"
 msgstr "Search the web: %s"
 
-#: shell/pannello.c:1294
+#: shell/pannello.c:1320
 msgid "Cerca tra le app, i file o sul web"
 msgstr "Search apps, files or the web"
 
-#: shell/pannello.c:1355
+#: shell/pannello.c:1381
 msgid "Cerca un programma"
 msgstr "Search for a program"
 
-#: shell/pannello.c:1388
+#: shell/pannello.c:1414
 msgid "Riavvia"
 msgstr "Restart"
 
-#: shell/pannello.c:1418
+#: shell/pannello.c:1444
 msgid "Programmi (tasto Super)"
 msgstr "Programs (Super key)"
 
-#: shell/pannello.c:1453
+#: shell/pannello.c:1480
+msgid "Apri Scaricati per togliere i file che non servono più"
+msgstr "Open Scaricati to remove files you no longer need"
+
+#: shell/pannello.c:1484
 msgid "Accedi alla rete"
 msgstr "Sign in to the network"
 
-#: shell/pannello.c:1454
+#: shell/pannello.c:1485
 msgid "Questa rete chiede di entrare da una sua pagina prima di usare internet"
 msgstr ""
 "This network asks you to sign in on its own page before using the internet"
 
-#: shell/pannello.c:1483
+#: shell/pannello.c:1514
 msgid "Cerca"
 msgstr "Search"
 

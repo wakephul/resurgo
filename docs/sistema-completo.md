@@ -450,6 +450,20 @@ Provato in un container alpine:3.24 arm64 (`--privileged`), con la funzione vera
 
 Non provato: il servizio OpenRC dentro Resurgo e `PROVA=dischi` (l'immagine la costruisce la tappa finale), una corrente tolta davvero durante un aggiornamento, un ext4 con errori veri. Se `e2fsck` trova errori che con `-p` non può correggere lo scrive e basta: il sistema parte, e nessuno lo dice a schermo. Su un disco grande e rovinato il controllo può durare minuti con lo schermo nero.
 
+## Il disco quasi pieno
+
+Con `/var` pieno il sistema smette di funzionare senza dire niente: non si salvano file, le impostazioni, l'ora, gli aggiornamenti. Ora il pannello (`shell/pannello.c`, `resurgo-shell` r42) guarda una volta al minuto lo spazio libero dove sta la casa (`statvfs` sulla cartella di casa, cioè `/var`; dal vivo da file o dalla rete è la memoria). Se è quasi pieno compare accanto alla rete un pulsante "Il disco è quasi pieno: 41.8 MB liberi", e sotto i 100 MB la frase diventa rossa. Il clic apre Scaricati in File, dove di solito c'è quello che si può togliere. Quando si libera spazio il pulsante sparisce al giro dopo.
+
+Quasi pieno vuol dire: meno del 5% libero, ma non sopra i 2 GB (su un disco da 500 GB il 5% sono 25 GB, troppi per allarmare; la stessa regola di GNOME); oppure meno di 500 MB, se sono meno di un quarto del disco (dal vivo la casa sta in memoria e su un PC con 1 GB è grande mezzo giga: senza questa condizione l'avviso ci sarebbe sempre).
+
+In più: 0 MB, nessun processo, una trentina di righe nel pannello; il pacchetto r42 pesa 398 KB, `resurgo-pannello` 67 KB.
+
+### Come l'ho provato
+
+In un container alpine:3.24 arm64 col pacchetto r42 compilato, labwc 0.20 senza schermo e la casa su un tmpfs da 300 MB: con 100 MB liberi niente pulsante; riempito fino a 40 MB, entro un minuto il pulsante rosso "Il disco è quasi pieno: 41.8 MB liberi" (screenshot con `grim`); svuotato, al minuto dopo sparisce. Il pannello resta vivo. Le due frasi sono tradotte nei cinque `.po` (`msgfmt -c` senza errori).
+
+Non provato: il clic che apre Scaricati in pcmanfm, la frase senza il rosso (con 300 MB scatta solo sotto i 75 MB, già sotto i 100), un disco vero dentro Resurgo, il contrasto alto. Non c'è una prova `PROVA=`: riempire `/var` di proposito sull'immagine rischia di rompere l'avvio della prova stessa.
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
@@ -472,3 +486,4 @@ Non provato: il servizio OpenRC dentro Resurgo e `PROVA=dischi` (l'immagine la c
 - ~~Password e blocco dello schermo~~: fatto il 04/12/2026, vedi sopra. Manca la prova con `PROVA=blocco`, una sospensione vera col blocco e il clic nella pagina; la password non cifra il portachiavi e non si toglie dalla pagina; chi ha `/var` di una versione vecchia non ha `shadow`.
 - ~~Internet dal telefono col cavo~~: fatto il 04/12/2026, vedi sopra. Manca la prova con `PROVA=telefono` e con un telefono vero (Android e iPhone); la rete del telefono non si riconosce come rete a consumo; i modem USB wwan non vanno.
 - ~~La rete via cavo dopo la sospensione e col cavo attaccato dopo~~: fatto il 04/12/2026, vedi sopra. Manca la prova con `PROVA=cavo` e con una scheda e un cavo veri; un cavo spostato su un'altra rete prende il nuovo indirizzo dopo circa 12 secondi.
+- ~~Un avviso quando il disco della casa è quasi pieno~~: fatto il 04/12/2026, vedi sopra. Manca la prova del clic su Scaricati e dentro Resurgo con un disco vero; si apre solo Scaricati, non c'è una pagina che dica cosa occupa spazio; il pannello non guarda AVVIO né gli altri dischi.
