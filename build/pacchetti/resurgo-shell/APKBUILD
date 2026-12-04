@@ -2,12 +2,13 @@
 # il sorgente sta in shell/ nella radice del progetto; compila-pacchetto.sh lo copia in sorgente/.
 pkgname=resurgo-shell
 pkgver=0.1
-pkgrel=42
+pkgrel=43
 pkgdesc="pannello, menu, impostazioni e tema di resurgo"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64 armv7 riscv64"
 license="GPL-3.0-or-later"
-depends="dbus gnome-keyring gtk+3.0 gtk-layer-shell font-noto adwaita-icon-theme librsvg doas wlr-randr labwc foot pcmanfm swaybg json-glib swaylock-shadow"
+depends="dbus gnome-keyring gtk+3.0 gtk-layer-shell font-noto adwaita-icon-theme librsvg doas wlr-randr labwc foot pcmanfm swaybg json-glib swaylock-shadow grim"
+# grim (circa 70 KB) per il tasto Stamp: la foto dello schermo nelle Immagini (labwc/rc.xml)
 # le finestre aperte nella barra e nel dock: protocollo wlr-foreign-toplevel-management, generato da wayland-scanner;
 # e quando nessuno usa il computer (ext-idle-notify), per sospendere a batteria e bloccare lo schermo (swaylock-shadow)
 # le lingue: msgfmt fa i .mo da shell/po e mette i nomi tradotti nei .desktop (gettext, solo per compilare)

@@ -28,6 +28,8 @@
     <keybind key="XF86PowerOff"><action name="Execute" command="pkill -USR1 -f resurgo-pannello" /></keybind>
     <keybind key="XF86Sleep"><action name="Execute" command="doas -n /usr/sbin/resurgo-sospendi" /></keybind>
     <keybind key="XF86MonBrightnessUp"><action name="Execute" command="resurgo-luce su" /></keybind>
+    <!-- Stamp: la foto di tutto lo schermo nelle Immagini, con grim (wlr-screencopy) -->
+    <keybind key="Print"><action name="Execute" command="sh -c 'mkdir -p &quot;$HOME/Immagini&quot; &amp;&amp; grim &quot;$HOME/Immagini/Schermo-$(date +%Y-%m-%d-%H%M%S).png&quot;'" /></keybind>
     <keybind key="XF86MonBrightnessDown"><action name="Execute" command="resurgo-luce giu" /></keybind>
   </keyboard>
 </labwc_config>

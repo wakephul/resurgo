@@ -2440,6 +2440,8 @@ static void esegui(char **argv) {
 		/* cerca:testo dalla riga di comando (chi lancia favilla), come dalla nuova scheda */
 		char *testo = g_str_has_prefix(argv[k], "cerca:") ? g_uri_unescape_string(argv[k] + strlen("cerca:"), NULL) : NULL;
 		char *url = testo && *testo ? indirizzo_ricerca(testo) : NULL;
+		/* un file aperto da File (un pdf) arriva come percorso, non come file:// */
+		if (!url && g_path_is_absolute(argv[k])) url = g_filename_to_uri(argv[k], NULL, NULL);
 		Scheda *s = nuova_scheda(f, url ? url : argv[k]);
 		if (!prima) prima = s;
 		g_free(url);

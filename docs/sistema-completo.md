@@ -464,6 +464,15 @@ In un container alpine:3.24 arm64 col pacchetto r42 compilato, labwc 0.20 senza 
 
 Non provato: il clic che apre Scaricati in pcmanfm, la frase senza il rosso (con 300 MB scatta solo sotto i 75 MB, già sotto i 100), un disco vero dentro Resurgo, il contrasto alto. Non c'è una prova `PROVA=`: riempire `/var` di proposito sull'immagine rischia di rompere l'avvio della prova stessa.
 
+## Foto dello schermo e PDF
+
+- **Tasto Stamp**: labwc (`shell/labwc/rc.xml`) lancia `grim`, che fa la foto di tutto lo schermo e la salva in `Immagini/Schermo-AAAA-MM-GG-hhmmss.png`. Il nome della cartella e del file resta in italiano in tutte le lingue, come le altre cartelle della casa. Non si vede nessun segno che la foto è stata fatta, e non c'è il modo di fotografare solo una zona (servirebbe `slurp`, 66 KB, con Maiusc+Stamp).
+- **I PDF li apre Favilla**: il WebKitGTK di Alpine ha dentro PDF.js, e i PDF dai siti li mostrava già. Ora `mimeapps.list` mette Favilla dopo Evince per `application/pdf`, e `favilla.desktop` dice che sa aprire i PDF (così compare anche in "Apri con"). Se c'è Evince, installato da Programmi, si usa quello. Favilla (r21) ora accetta anche un percorso al posto di `file://`: da File i PDF arrivavano come `/home/.../foglio.pdf` e WebKit diceva che non poteva mostrarli. `resurgo-apri` non chiede più Evince perché trova Favilla prima.
+
+In più: `grim` 66 KB (le librerie che usa c'erano già). Favilla per i PDF: 0 MB, ma un PDF aperto tiene acceso WebKit, circa 130 MB di memoria in più in un container (Evince ne vuole meno, sui PC con 1 GB conviene ancora).
+
+Provato in un container alpine:3.24 arm64 con `resurgo-shell` r43 e `favilla` r21, labwc 0.20 senza schermo: `wtype -k Print` salva la foto in `Immagini`; `gio mime application/pdf` dice `favilla.desktop`; `gio open` su un PDF apre Favilla con PDF.js (barra in italiano, pagina giusta, foto con `grim`). Non provato: il tasto vero su una tastiera vera dentro Resurgo, il doppio clic in File, un PDF grande o con moduli, la stampa del PDF da PDF.js, la memoria su un PC vecchio.
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
@@ -487,3 +496,4 @@ Non provato: il clic che apre Scaricati in pcmanfm, la frase senza il rosso (con
 - ~~Internet dal telefono col cavo~~: fatto il 04/12/2026, vedi sopra. Manca la prova con `PROVA=telefono` e con un telefono vero (Android e iPhone); la rete del telefono non si riconosce come rete a consumo; i modem USB wwan non vanno.
 - ~~La rete via cavo dopo la sospensione e col cavo attaccato dopo~~: fatto il 04/12/2026, vedi sopra. Manca la prova con `PROVA=cavo` e con una scheda e un cavo veri; un cavo spostato su un'altra rete prende il nuovo indirizzo dopo circa 12 secondi.
 - ~~Un avviso quando il disco della casa è quasi pieno~~: fatto il 04/12/2026, vedi sopra. Manca la prova del clic su Scaricati e dentro Resurgo con un disco vero; si apre solo Scaricati, non c'è una pagina che dica cosa occupa spazio; il pannello non guarda AVVIO né gli altri dischi.
+- ~~Foto dello schermo col tasto Stamp e un lettore PDF di partenza~~: fatto il 04/12/2026, vedi sopra. Manca la prova dentro Resurgo con una tastiera vera e il doppio clic in File; niente foto di una zona sola né avviso che la foto è fatta; un PDF in Favilla usa più memoria di Evince.

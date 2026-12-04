@@ -1,5 +1,6 @@
 # i programmi predefiniti per i documenti: quelli locali, il primo installato. resurgo-apri in fondo:
 # quando non c'e' nessuno dei programmi prima, dice quale serve e lo fa installare da Programmi.
+# i pdf, senza Evince, li mostra Favilla (pdf.js dentro webkit).
 # AbiWord e Gnumeric per i computer leggeri, LibreOffice per gli altri (resurgo-programmi, catalogo)
 [Default Applications]
 application/vnd.oasis.opendocument.text=libreoffice-writer.desktop;abiword.desktop;resurgo-apri.desktop;
@@ -13,7 +14,7 @@ text/csv=libreoffice-calc.desktop;org.gnumeric.gnumeric.desktop;resurgo-apri.des
 application/vnd.oasis.opendocument.presentation=libreoffice-impress.desktop;resurgo-apri.desktop;
 application/vnd.ms-powerpoint=libreoffice-impress.desktop;resurgo-apri.desktop;
 application/vnd.openxmlformats-officedocument.presentationml.presentation=libreoffice-impress.desktop;resurgo-apri.desktop;
-application/pdf=org.gnome.Evince.desktop;resurgo-apri.desktop;
+application/pdf=org.gnome.Evince.desktop;favilla.desktop;resurgo-apri.desktop;
 image/png=org.xfce.ristretto.desktop;resurgo-apri.desktop;
 image/jpeg=org.xfce.ristretto.desktop;resurgo-apri.desktop;
 image/gif=org.xfce.ristretto.desktop;resurgo-apri.desktop;
