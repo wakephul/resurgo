@@ -13,6 +13,8 @@
  * da capo (lo manda resurgo-aspetto quando cambia lo stile).
  * il volume e' quello dell'uscita in uso di pipewire, con wpctl; SIGUSR2 lo fa rileggere (i tasti del volume).
  * a batteria, dopo i minuti scelti senza usarlo, sospende (resurgo-sospendi via doas); Sospendi anche nel menu.
+ * il blocco dello schermo (swaylock), se c'e' una password e lo si sceglie nelle impostazioni: dopo i minuti senza
+ * usarlo (blocca_dopo= in ~/.config/resurgo/energia) e prima di sospendere (resurgo-sospendi manda SIGRTMIN).
  * chiavette e dischi esterni: li monta resurgo-dispositivi (da udev) e li scrive in /run/resurgo-dispositivi;
  * qui l'icona del disco con Apri e Togli in sicurezza, e un disco nuovo si apre da solo in File.
  * se e' il disco della copia di sicurezza (Impostazioni), la copia parte da sola (resurgo-copia).
@@ -30,6 +32,7 @@
 #include <time.h>
 #include <glib/gstdio.h>
 #include <glob.h>
+#include <signal.h>
 #include "finestre-protocollo.h"
 #include "inattivo-protocollo.h"
 #include "dal-vivo.h"
@@ -544,12 +547,65 @@ static void di_nuovo_attivo(void *d, struct ext_idle_notification_v1 *n) {
 
 static const struct ext_idle_notification_v1_listener ascolta_inattivo = {inattivo, di_nuovo_attivo};
 
+/* ---- bloccare lo schermo: swaylock (swaylock-shadow, senza pam: legge /etc/shadow col gruppo shadow) ----
+ * solo se c'e' una password (la mette resurgo-password-utente), se no non si sbloccherebbe piu' */
+static GPid blocco;
+static struct ext_idle_notification_v1 *notifica_blocco;
+static int minuti_blocco = -1;
+static int segnale_blocco[2] = {-1, -1};
+
+static void sbloccato(GPid pid, gint stato, gpointer d) {
+	(void)stato; (void)d;
+	g_spawn_close_pid(pid);
+	blocco = 0;
+}
+
+static void blocca(void) {
+	if (blocco || !g_file_test("/var/lib/resurgo/password-utente", G_FILE_TEST_EXISTS)) return;
+	/* -e: Invio senza niente non conta come tentativo; il cerchio sempre visibile dice che si scrive la password */
+	char *argv[] = {"swaylock", "-e", "--indicator-idle-visible", "-c", "2e3436", NULL};
+	if (g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL, &blocco, NULL))
+		g_child_watch_add(blocco, sbloccato, NULL);
+	else blocco = 0;
+}
+
+/* SIGRTMIN (resurgo-sospendi): g_unix_signal_add non lo prende, passa da una pipe */
+static void segnale_arrivato(int n) {
+	(void)n;
+	if (write(segnale_blocco[1], "b", 1) < 0) return;
+}
+
+static gboolean segnale_letto(gint fd, GIOCondition c, gpointer d) {
+	(void)c; (void)d;
+	char b[16];
+	if (read(fd, b, sizeof b) > 0) blocca();
+	return G_SOURCE_CONTINUE;
+}
+
+static void blocco_inattivo(void *d, struct ext_idle_notification_v1 *n) { (void)d; (void)n; blocca(); }
+static void blocco_attivo(void *d, struct ext_idle_notification_v1 *n) { (void)d; (void)n; }
+static const struct ext_idle_notification_v1_listener ascolta_blocco = {blocco_inattivo, blocco_attivo};
+
+/* un numero dal file energia (riga "chiave=N"), o quello di partenza */
+static int energia_numero(const char *t, const char *chiave, int partenza) {
+	char *r = t ? strstr(t, chiave) : NULL;
+	return r ? atoi(r + strlen(chiave)) : partenza;
+}
+
 static void inattivo_leggi(void) {
 	if (!inattivita || !sedile) return;
 	char *f = g_build_filename(g_get_user_config_dir(), "resurgo", "energia", NULL), *t = leggi(f);
-	char *r = t ? strstr(t, "inattivo=") : NULL;
-	int m = r ? atoi(r + 9) : 15;
+	int m = energia_numero(t, "inattivo=", 15), b = energia_numero(t, "blocca_dopo=", 0);
 	g_free(f); g_free(t);
+	if (b != minuti_blocco) {
+		minuti_blocco = b;
+		if (notifica_blocco) ext_idle_notification_v1_destroy(notifica_blocco);
+		notifica_blocco = NULL;
+		if (b > 0) {
+			notifica_blocco = ext_idle_notifier_v1_get_idle_notification(inattivita, b * 60000, sedile);
+			ext_idle_notification_v1_add_listener(notifica_blocco, &ascolta_blocco, NULL);
+		}
+	}
 	if (m == minuti_inattivo) return;
 	minuti_inattivo = m;
 	di_nuovo_attivo(NULL, NULL);
@@ -1498,6 +1554,12 @@ int main(int argc, char **argv) {
 	g_unix_signal_add(SIGUSR1, alterna_menu, NULL);
 	g_unix_signal_add(SIGHUP, riparti, NULL);
 	g_unix_signal_add(SIGUSR2, volume_mostra, NULL);
+	if (g_unix_open_pipe(segnale_blocco, FD_CLOEXEC, NULL)) {
+		g_unix_set_fd_nonblocking(segnale_blocco[1], TRUE, NULL);
+		g_unix_fd_add(segnale_blocco[0], G_IO_IN, segnale_letto, NULL);
+		struct sigaction sa = {.sa_handler = segnale_arrivato, .sa_flags = SA_RESTART};
+		sigaction(SIGRTMIN, &sa, NULL);
+	}
 	g_signal_connect(g_app_info_monitor_get(), "changed", G_CALLBACK(programmi_cambiati), NULL);
 	gtk_main();
 	return 0;

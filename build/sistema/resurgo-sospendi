@@ -11,7 +11,8 @@
 #                                senza desktop spegne, come faceva acpid da solo
 # con RESURGO_PROVA=1 dice cosa farebbe senza farlo (build/prova/sospensione.start).
 # al risveglio: l'ora si ricontrolla da internet e, se dopo 20 s non c'e' rete, iwd riparte.
-# ponytail: niente blocco dello schermo al risveglio (resurgo non ha password per entrare)
+# se scelto nelle impostazioni (blocca_risveglio=1 in energia) e c'e' una password, prima di sospendere fa bloccare
+# lo schermo al pannello (segnale RTMIN, il pannello apre swaylock) e aspetta che swaylock ci sia.
 SCELTE=/home/resurgo/.config/resurgo/energia
 
 dici() { logger -t resurgo-sospendi "$1"; [ -z "${RESURGO_PROVA:-}" ] || echo "$1"; }
@@ -62,6 +63,15 @@ if grep -q 'resurgo\.vivo=nbd' /proc/cmdline; then dici "il sistema arriva dalla
 exec 9>/run/resurgo-sospendi.blocco
 flock -n 9 || { dici "gia' in sospensione: niente"; exit 0; }
 
+if grep -qx 'blocca_risveglio=1' "$SCELTE" 2>/dev/null && [ -e /var/lib/resurgo/password-utente ]; then
+	dici "blocco lo schermo"
+	if ! prova; then
+		pkill -RTMIN -f '^resurgo-pannello'
+		# ponytail: swaylock acceso non vuol dire schermo gia' bloccato; un secondo in piu' di solito basta
+		i=0; while ! pgrep -x swaylock >/dev/null && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+		sleep 1
+	fi
+fi
 dici "sospendo ($modo, mem_sleep: $(cat /sys/power/mem_sleep 2>/dev/null))"
 prova && exit 0
 prima=$(date +%s)

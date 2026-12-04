@@ -359,6 +359,11 @@ printf '#!/bin/sh\nexec /usr/sbin/resurgo-sospendi tasto\n' > "$LAVORO/tasto"
 install -Dm755 "$LAVORO/tasto" "$R/etc/acpi/PWRF/00000080"
 printf '# il menu del pannello, il tasto di sospensione e il pannello dopo i minuti a batteria\npermit nopass :resurgo cmd /usr/sbin/resurgo-sospendi args\n' > "$LAVORO/doas-sospendi"
 install -Dm400 "$LAVORO/doas-sospendi" "$R/etc/doas.d/resurgo-sospendi.conf"
+# la password per sbloccare lo schermo (resurgo-password-utente): dalle impostazioni con doas, solo senza argomenti,
+# la password sullo standard input
+install -Dm755 "$QUI/sistema/resurgo-password-utente" "$R/usr/sbin/resurgo-password-utente"
+printf '# le impostazioni cambiano la password che sblocca lo schermo\npermit nopass :resurgo cmd /usr/sbin/resurgo-password-utente args\n' > "$LAVORO/doas-password"
+install -Dm400 "$LAVORO/doas-password" "$R/etc/doas.d/resurgo-password-utente.conf"
 # la luce dello schermo dai tasti del portatile (resurgo-luce, nella shell): il file del kernel scrivibile dal gruppo video
 echo 'ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys%p/brightness", RUN+="/bin/chmod g+w /sys%p/brightness"' \
 	> "$R/etc/udev/rules.d/90-resurgo-luce.rules"
@@ -482,6 +487,14 @@ mkinitfs -q -b "$R" -c "$R/etc/mkinitfs/mkinitfs.conf" -P "$R/etc/mkinitfs/featu
 	-o "$R/boot/initramfs-$KERNEL" "$K"
 # leggibili da tutti: dalla rete li manda dnsmasq, che non gira come root
 chmod 644 "$R/boot/initramfs-$KERNEL" "$R/boot/vmlinuz-$KERNEL"
+
+# /etc/shadow in /var, dove si scrive (la password che sblocca lo schermo): /etc resta in sola lettura e
+# /etc/shadow e' un collegamento. leggibile dal gruppo shadow, come prima: swaylock e' setgid shadow
+mkdir -p "$R/var/lib/resurgo"
+mv "$R/etc/shadow" "$R/var/lib/resurgo/shadow"
+chown 0:"$(awk -F: '$1 == "shadow" { print $3 }' "$R/etc/group")" "$R/var/lib/resurgo/shadow"
+chmod 640 "$R/var/lib/resurgo/shadow"
+ln -s /var/lib/resurgo/shadow "$R/etc/shadow"
 
 # radice in sola lettura: /var e le case stanno nella partizione dati, /tmp in memoria
 mkdir -p "$LAVORO/dati"

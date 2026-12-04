@@ -11,6 +11,7 @@
  * stampanti: quelle aggiunte con la pagina di prova, e cerca e aggiungi (resurgo-stampanti, via doas).
  * batteria e coperchio (solo sui portatili): cosa fa il coperchio chiuso e dopo quanto sospendere a batteria.
  * copia di sicurezza: le cartelle della casa su un disco esterno scelto, adesso o quando lo si collega (resurgo-copia).
+ * password e blocco: la password che sblocca lo schermo (resurgo-password-utente, via doas) e quando bloccarlo.
  * programmi: quelli in piu' da installare (resurgo-programmi, via doas), con l'avanzamento nella pagina.
  *   resurgo-impostazioni programmi ID (da resurgo-apri) apre questa pagina e installa subito quel programma.
  */
@@ -333,19 +334,22 @@ static char *valore_in(const char *nome, const char *riga) {
 static char *energia_valore(const char *riga) { return valore_in("energia", riga); }
 
 /* cambia una riga del file, le altre restano */
-static void energia_cambiata(GtkToggleButton *b, gpointer riga) {
-	if (!gtk_toggle_button_get_active(b)) return;
+static void energia_scrivi(const char *riga, const char *valore) {
 	char *f = energia_file(), *t = leggi(f), *prefisso = g_strconcat(riga, "=", NULL), *cartella = g_path_get_dirname(f);
 	char **righe = g_strsplit(t ? t : "", "\n", -1);
 	GString *nuovo = g_string_new("");
 	for (int k = 0; righe[k]; k++)
 		if (*righe[k] && !g_str_has_prefix(righe[k], prefisso)) g_string_append_printf(nuovo, "%s\n", righe[k]);
-	g_string_append_printf(nuovo, "%s%s\n", prefisso, (char *)g_object_get_data(G_OBJECT(b), "valore"));
+	g_string_append_printf(nuovo, "%s%s\n", prefisso, valore);
 	g_mkdir_with_parents(cartella, 0755);
 	g_file_set_contents(f, nuovo->str, -1, NULL);
 	g_string_free(nuovo, TRUE);
 	g_strfreev(righe);
 	g_free(f); g_free(t); g_free(prefisso); g_free(cartella);
+}
+
+static void energia_cambiata(GtkToggleButton *b, gpointer riga) {
+	if (gtk_toggle_button_get_active(b)) energia_scrivi(riga, g_object_get_data(G_OBJECT(b), "valore"));
 }
 
 /* un portatile: ha il coperchio, o una batteria del computer (non quella del mouse senza fili, scope Device) */
@@ -1876,6 +1880,98 @@ static GtkWidget *copia(void) {
 	return p;
 }
 
+/* ---- password e blocco dello schermo ----
+ * la password la scrive resurgo-password-utente (via doas, sullo standard input); si entra comunque senza
+ * (login -f), la password sblocca lo schermo. le scelte del blocco, spente di partenza, in ~/.config/resurgo/energia:
+ * blocca_risveglio=1 (la legge resurgo-sospendi) e blocca_dopo=minuti (il pannello). senza password non si accendono:
+ * lo schermo non si sbloccherebbe piu' */
+#define PASSWORD_C_E "/var/lib/resurgo/password-utente"
+static GtkWidget *pw_nuova, *pw_ripeti, *pw_stato, *pw_pulsante, *pw_scelte;
+
+static void pw_aggiorna(void) {
+	gboolean c_e = g_file_test(PASSWORD_C_E, G_FILE_TEST_EXISTS);
+	gtk_button_set_label(GTK_BUTTON(pw_pulsante), c_e ? _("Cambia la password") : _("Metti la password"));
+	gtk_widget_set_sensitive(pw_scelte, c_e);
+}
+
+static void pw_dici(const char *t) {
+	gtk_label_set_text(GTK_LABEL(pw_stato), t);
+	gtk_widget_set_visible(pw_stato, *t);
+}
+
+static void pw_metti(GtkButton *b, gpointer d) {
+	(void)b; (void)d;
+	const char *p = gtk_entry_get_text(GTK_ENTRY(pw_nuova));
+	if (!*p) { pw_dici(_("Scrivi la password.")); return; }
+	if (strcmp(p, gtk_entry_get_text(GTK_ENTRY(pw_ripeti)))) { pw_dici(_("Le due password non sono uguali.")); return; }
+	const char *argv[] = {"doas", "-n", "/usr/sbin/resurgo-password-utente", NULL};
+	GSubprocess *s = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_SILENCE
+		| G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
+	char *riga = g_strconcat(p, "\n", NULL);
+	gboolean ok = s && g_subprocess_communicate_utf8(s, riga, NULL, NULL, NULL, NULL) && g_subprocess_get_successful(s);
+	g_free(riga);
+	if (s) g_object_unref(s);
+	if (ok) { gtk_entry_set_text(GTK_ENTRY(pw_nuova), ""); gtk_entry_set_text(GTK_ENTRY(pw_ripeti), ""); }
+	pw_dici(ok ? _("Password salvata.") : _("Non sono riuscito a salvare la password."));
+	pw_aggiorna();
+}
+
+static gboolean pw_risveglio(GtkSwitch *s, gboolean acceso, gpointer d) {
+	(void)s; (void)d;
+	energia_scrivi("blocca_risveglio", acceso ? "1" : "0");
+	return FALSE;
+}
+
+static GtkWidget *pw_campo(GtkWidget *g, int riga_n, const char *voce) {
+	GtkWidget *e = gtk_entry_new();
+	gtk_entry_set_visibility(GTK_ENTRY(e), FALSE);
+	gtk_entry_set_input_purpose(GTK_ENTRY(e), GTK_INPUT_PURPOSE_PASSWORD);
+	gtk_entry_set_width_chars(GTK_ENTRY(e), 24);
+	gtk_widget_set_halign(e, GTK_ALIGN_START);
+	gtk_grid_attach(GTK_GRID(g), prog_etichetta(voce, "nota"), 0, riga_n, 1, 1);
+	gtk_grid_attach(GTK_GRID(g), e, 1, riga_n, 1, 1);
+	return e;
+}
+
+static GtkWidget *password_blocco(void) {
+	GtkWidget *g, *p = nuova_pagina(_("Password e blocco"), &g);
+	GtkWidget *scatola = g_object_get_data(G_OBJECT(p), "scatola");
+	pw_nuova = pw_campo(g, 0, _("Nuova password"));
+	pw_ripeti = pw_campo(g, 1, _("Ripeti la password"));
+	g_signal_connect_swapped(pw_nuova, "activate", G_CALLBACK(gtk_widget_grab_focus), pw_ripeti);
+	pw_pulsante = gtk_button_new_with_label("");
+	gtk_widget_set_halign(pw_pulsante, GTK_ALIGN_START);
+	g_signal_connect(pw_pulsante, "clicked", G_CALLBACK(pw_metti), NULL);
+	g_signal_connect_swapped(pw_ripeti, "activate", G_CALLBACK(gtk_button_clicked), pw_pulsante);
+	pw_stato = prog_etichetta("", NULL);
+	gtk_widget_set_no_show_all(pw_stato, TRUE);
+	gtk_box_pack_start(GTK_BOX(scatola), pw_pulsante, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), pw_stato, FALSE, FALSE, 0);
+	testo(p, _("Il computer si accende ancora senza password: la password serve a sbloccare lo schermo. "
+		"Le password salvate da Favilla non cambiano."));
+
+	pw_scelte = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	gtk_widget_set_size_request(pw_scelte, 480, -1);
+	gtk_widget_set_halign(pw_scelte, GTK_ALIGN_START);
+	gtk_box_pack_start(GTK_BOX(pw_scelte), aspetto_domanda(_("Blocca lo schermo")), FALSE, FALSE, 8);
+	GtkWidget *r = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16), *sw = gtk_switch_new();
+	char *risveglio = energia_valore("blocca_risveglio"), *dopo = energia_valore("blocca_dopo");
+	gtk_switch_set_active(GTK_SWITCH(sw), risveglio && !strcmp(risveglio, "1"));
+	g_signal_connect(sw, "state-set", G_CALLBACK(pw_risveglio), NULL);
+	gtk_box_pack_start(GTK_BOX(r), prog_etichetta(_("Quando si risveglia dalla sospensione"), NULL), FALSE, FALSE, 0);
+	gtk_box_pack_end(GTK_BOX(r), sw, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(pw_scelte), r, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(pw_scelte), aspetto_domanda(_("Se non lo usi")), FALSE, FALSE, 8);
+	static const char *const tempi[] = {"0", N_("Mai"), N_("Lo schermo resta aperto"),
+		"5", N_("Dopo 5 minuti"), N_("Si blocca da solo"), "15", N_("Dopo 15 minuti"), N_("Si blocca da solo"), NULL};
+	gtk_box_pack_start(GTK_BOX(pw_scelte), vista_fila("blocca_dopo", dopo, tempi, G_CALLBACK(energia_cambiata)), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(pw_scelte), prog_etichetta(_("Per sbloccare scrivi la password e premi Invio."), "nota"), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), pw_scelte, FALSE, FALSE, 0);
+	g_free(risveglio); g_free(dopo);
+	pw_aggiorna();
+	return p;
+}
+
 static GtkWidget *informazioni(void) {
 	GtkWidget *g, *p = nuova_pagina(_("Informazioni"), &g);
 	testo(p, _("Resurgo è un sistema operativo libero per far tornare utilizzabili i computer vecchi. "
@@ -1908,6 +2004,7 @@ int main(int argc, char **argv) {
 	gtk_stack_add_titled(GTK_STACK(pile), schermo(), "schermo", _("Schermo"));
 	if (portatile()) gtk_stack_add_titled(GTK_STACK(pile), energia(), "energia", _("Batteria e coperchio"));
 	gtk_stack_add_titled(GTK_STACK(pile), copia(), "copia", _("Copia di sicurezza"));
+	gtk_stack_add_titled(GTK_STACK(pile), password_blocco(), "password", _("Password e blocco"));
 	gtk_stack_add_titled(GTK_STACK(pile), condividi(), "condividi", _("Altri computer"));
 	gtk_stack_add_titled(GTK_STACK(pile), informazioni(), "informazioni", _("Informazioni"));
 	GtkWidget *lato = gtk_stack_sidebar_new();
