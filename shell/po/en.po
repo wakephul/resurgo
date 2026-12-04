@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: resurgo\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 12:20+0000\n"
+"POT-Creation-Date: 2026-12-04 12:38+0000\n"
 "PO-Revision-Date: 2026-12-03 14:31+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -35,11 +35,11 @@ msgstr ""
 "You can install %s from Programs, about %s MB. The file stays on this "
 "computer."
 
-#: shell/apri.c:129 shell/impostazioni.c:687 shell/impostazioni.c:1341
+#: shell/apri.c:129 shell/impostazioni.c:690 shell/impostazioni.c:1344
 msgid "Annulla"
 msgstr "Cancel"
 
-#: shell/apri.c:129 shell/impostazioni.c:1439
+#: shell/apri.c:129 shell/impostazioni.c:1442
 msgid "Installa"
 msgstr "Install"
 
@@ -67,7 +67,7 @@ msgstr "Welcome to Resurgo"
 msgid "Puoi cambiarlo quando vuoi dalle impostazioni."
 msgstr "You can change this any time in Settings."
 
-#: shell/benvenuto.c:84 shell/impostazioni.c:287
+#: shell/benvenuto.c:84 shell/impostazioni.c:288
 msgid "Lingua"
 msgstr "Language"
 
@@ -88,59 +88,59 @@ msgstr "Install Resurgo"
 msgid "Inizia"
 msgstr "Start"
 
-#: shell/impostazioni.c:64
+#: shell/impostazioni.c:65
 msgid "non disponibile"
 msgstr "not available"
 
-#: shell/impostazioni.c:87
+#: shell/impostazioni.c:88
 msgid "Memoria"
 msgstr "Memory"
 
-#: shell/impostazioni.c:88
+#: shell/impostazioni.c:89
 msgid "Processore"
 msgstr "Processor"
 
-#: shell/impostazioni.c:89
+#: shell/impostazioni.c:90 shell/impostazioni.c:1841
 msgid "Disco"
 msgstr "Disk"
 
-#: shell/impostazioni.c:90
+#: shell/impostazioni.c:91
 msgid "Grafica"
 msgstr "Graphics"
 
-#: shell/impostazioni.c:91
+#: shell/impostazioni.c:92
 msgid "Batteria"
 msgstr "Battery"
 
-#: shell/impostazioni.c:92
+#: shell/impostazioni.c:93
 msgid "Ventole e temperatura"
 msgstr "Fans and temperature"
 
-#: shell/impostazioni.c:116
+#: shell/impostazioni.c:117
 msgid "Non sono riuscito a salvare la scelta: resta com'era."
 msgstr "I couldn't save your choice: it stays as it was."
 
-#: shell/impostazioni.c:127 shell/impostazioni.c:1740
+#: shell/impostazioni.c:128 shell/impostazioni.c:1900
 msgid "Questo computer"
 msgstr "This computer"
 
-#: shell/impostazioni.c:130
+#: shell/impostazioni.c:131
 msgid "Sistema"
 msgstr "System"
 
-#: shell/impostazioni.c:134
+#: shell/impostazioni.c:135
 msgid "Ora"
 msgstr "Time"
 
-#: shell/impostazioni.c:134
+#: shell/impostazioni.c:135
 msgid "giusta, presa da internet"
 msgstr "correct, taken from the internet"
 
-#: shell/impostazioni.c:135
+#: shell/impostazioni.c:136
 msgid "presa da internet, ora il computer non è collegato"
 msgstr "taken from the internet, the computer is now offline"
 
-#: shell/impostazioni.c:136
+#: shell/impostazioni.c:137
 msgid ""
 "non ancora presa da internet: finché il computer non si collega, data e ora "
 "possono essere indietro"
@@ -148,19 +148,19 @@ msgstr ""
 "not taken from the internet yet: until the computer goes online, the date "
 "and time may be behind"
 
-#: shell/impostazioni.c:142
+#: shell/impostazioni.c:143
 msgid "Questo computer è adatto ai programmi leggeri."
 msgstr "This computer is suited to light programs."
 
-#: shell/impostazioni.c:143
+#: shell/impostazioni.c:144
 msgid "Questo computer è adatto ai programmi normali."
 msgstr "This computer is suited to regular programs."
 
-#: shell/impostazioni.c:144
+#: shell/impostazioni.c:145
 msgid "Questo computer è adatto ai programmi completi."
 msgstr "This computer is suited to full-featured programs."
 
-#: shell/impostazioni.c:148
+#: shell/impostazioni.c:149
 msgid ""
 "Resurgo ha guardato questo computer e l'ha regolato. Se una regolazione non "
 "ti va, spegnila: vale dal prossimo avvio."
@@ -168,75 +168,75 @@ msgstr ""
 "Resurgo has looked at this computer and tuned it. If you don't like a "
 "setting, turn it off: it takes effect the next time you start the computer."
 
-#: shell/impostazioni.c:170
+#: shell/impostazioni.c:171
 msgid "niente da regolare su questo computer"
 msgstr "nothing to tune on this computer"
 
-#: shell/impostazioni.c:210
+#: shell/impostazioni.c:211
 msgid "Sfondo"
 msgstr "Wallpaper"
 
-#: shell/impostazioni.c:211
+#: shell/impostazioni.c:212
 msgid "Scuro"
 msgstr "Dark"
 
-#: shell/impostazioni.c:211
+#: shell/impostazioni.c:212
 msgid "Pieghe grigio azzurre su fondo scuro"
 msgstr "Blue-grey folds on a dark background"
 
-#: shell/impostazioni.c:212
+#: shell/impostazioni.c:213
 msgid "Chiaro"
 msgstr "Light"
 
-#: shell/impostazioni.c:212
+#: shell/impostazioni.c:213
 msgid "Le stesse pieghe su fondo chiaro"
 msgstr "The same folds on a light background"
 
-#: shell/impostazioni.c:257
+#: shell/impostazioni.c:258
 msgid "Testo"
 msgstr "Text"
 
-#: shell/impostazioni.c:258 shell/impostazioni.c:262
+#: shell/impostazioni.c:259 shell/impostazioni.c:263
 msgid "Normale"
 msgstr "Normal"
 
-#: shell/impostazioni.c:258
+#: shell/impostazioni.c:259
 msgid "La grandezza di sempre"
 msgstr "The usual size"
 
-#: shell/impostazioni.c:259
+#: shell/impostazioni.c:260
 msgid "Grande"
 msgstr "Large"
 
-#: shell/impostazioni.c:259
+#: shell/impostazioni.c:260
 msgid "Un quarto più grande"
 msgstr "A quarter larger"
 
-#: shell/impostazioni.c:259
+#: shell/impostazioni.c:260
 msgid "Molto grande"
 msgstr "Very large"
 
-#: shell/impostazioni.c:259
+#: shell/impostazioni.c:260
 msgid "Una volta e mezzo"
 msgstr "One and a half times"
 
-#: shell/impostazioni.c:261
+#: shell/impostazioni.c:262
 msgid "Contrasto"
 msgstr "Contrast"
 
-#: shell/impostazioni.c:262
+#: shell/impostazioni.c:263
 msgid "Grigi chiari e linee sottili"
 msgstr "Light greys and thin lines"
 
-#: shell/impostazioni.c:263
+#: shell/impostazioni.c:264
 msgid "Contrasto alto"
 msgstr "High contrast"
 
-#: shell/impostazioni.c:263
+#: shell/impostazioni.c:264
 msgid "Testo nero, bordi scuri, finestra attiva in rosso"
 msgstr "Black text, dark borders, active window in red"
 
-#: shell/impostazioni.c:265
+#: shell/impostazioni.c:266
 msgid ""
 "Il testo cambia subito, nel terminale dalle prossime finestre. Il contrasto "
 "cambia subito nella barra e nei bordi delle finestre, dentro le finestre "
@@ -246,67 +246,67 @@ msgstr ""
 "contrast changes right away in the panel and on window borders; inside "
 "windows it applies from the next windows."
 
-#: shell/impostazioni.c:302 shell/impostazioni.c:1741
+#: shell/impostazioni.c:303 shell/impostazioni.c:1901
 msgid "Aspetto"
 msgstr "Appearance"
 
-#: shell/impostazioni.c:367 shell/impostazioni.c:1749
+#: shell/impostazioni.c:370 shell/impostazioni.c:1909
 msgid "Batteria e coperchio"
 msgstr "Battery and lid"
 
-#: shell/impostazioni.c:372
+#: shell/impostazioni.c:375
 msgid "Quando chiudi il coperchio"
 msgstr "When you close the lid"
 
-#: shell/impostazioni.c:373 shell/pannello.c:1291
+#: shell/impostazioni.c:376 shell/pannello.c:1336
 msgid "Sospendi"
 msgstr "Sleep"
 
-#: shell/impostazioni.c:373
+#: shell/impostazioni.c:376
 msgid "Riapri e sei dove eri"
 msgstr "Open it and you're where you left off"
 
-#: shell/impostazioni.c:374 shell/pannello.c:1286
+#: shell/impostazioni.c:377 shell/pannello.c:1331
 msgid "Spegni"
 msgstr "Shut down"
 
-#: shell/impostazioni.c:374
+#: shell/impostazioni.c:377
 msgid "Si spegne del tutto"
 msgstr "It turns off completely"
 
-#: shell/impostazioni.c:374
+#: shell/impostazioni.c:377
 msgid "Non fare niente"
 msgstr "Do nothing"
 
-#: shell/impostazioni.c:374
+#: shell/impostazioni.c:377
 msgid "Resta acceso"
 msgstr "It stays on"
 
-#: shell/impostazioni.c:376
+#: shell/impostazioni.c:379
 msgid "Se non lo usi, a batteria"
 msgstr "When you're not using it, on battery"
 
-#: shell/impostazioni.c:377
+#: shell/impostazioni.c:380
 msgid "Dopo 15 minuti"
 msgstr "After 15 minutes"
 
-#: shell/impostazioni.c:377 shell/impostazioni.c:378
+#: shell/impostazioni.c:380 shell/impostazioni.c:381
 msgid "Si sospende da solo"
 msgstr "It goes to sleep on its own"
 
-#: shell/impostazioni.c:378
+#: shell/impostazioni.c:381
 msgid "Dopo 30 minuti"
 msgstr "After 30 minutes"
 
-#: shell/impostazioni.c:378
+#: shell/impostazioni.c:381
 msgid "Mai"
 msgstr "Never"
 
-#: shell/impostazioni.c:378
+#: shell/impostazioni.c:381
 msgid "Resta acceso finché c'è carica"
 msgstr "It stays on as long as there's charge"
 
-#: shell/impostazioni.c:382
+#: shell/impostazioni.c:385
 msgid ""
 "Con uno schermo esterno collegato, chiudere il coperchio non fa niente. "
 "Mentre suona musica o un video non si sospende da solo, tranne con le cuffie "
@@ -318,7 +318,7 @@ msgstr ""
 "headphones. Some old computers don't wake up properly: if that happens, "
 "choose Shut down or Do nothing."
 
-#: shell/impostazioni.c:385
+#: shell/impostazioni.c:388
 msgid ""
 "Questo computer non sa sospendersi: Sospendi e i minuti non fanno niente, "
 "Spegni sì."
@@ -326,31 +326,31 @@ msgstr ""
 "This computer can't go to sleep: Sleep and the minutes do nothing, Shut down "
 "works."
 
-#: shell/impostazioni.c:414
+#: shell/impostazioni.c:417
 msgid "Collegamento"
 msgstr "Connection"
 
-#: shell/impostazioni.c:414
+#: shell/impostazioni.c:417
 msgid "nessuna rete collegata"
 msgstr "no network connected"
 
-#: shell/impostazioni.c:470 shell/impostazioni.c:473 shell/impostazioni.c:649
+#: shell/impostazioni.c:473 shell/impostazioni.c:476 shell/impostazioni.c:652
 msgid "senza nome"
 msgstr "no name"
 
-#: shell/impostazioni.c:481
+#: shell/impostazioni.c:484
 msgid "segnale forte"
 msgstr "strong signal"
 
-#: shell/impostazioni.c:481
+#: shell/impostazioni.c:484
 msgid "segnale buono"
 msgstr "good signal"
 
-#: shell/impostazioni.c:481
+#: shell/impostazioni.c:484
 msgid "segnale debole"
 msgstr "weak signal"
 
-#: shell/impostazioni.c:532
+#: shell/impostazioni.c:535
 msgid ""
 "Non si accende: forse il Wi-Fi è spento con l'interruttore del computer o "
 "con un tasto Fn."
@@ -358,7 +358,7 @@ msgstr ""
 "It won't turn on: maybe Wi-Fi is switched off with the computer's switch or "
 "an Fn key."
 
-#: shell/impostazioni.c:540
+#: shell/impostazioni.c:543
 msgid ""
 "Le reti aziendali (802.1X) per ora si configurano solo dal terminale, con "
 "iwctl."
@@ -366,11 +366,11 @@ msgstr ""
 "Enterprise networks (802.1X) can only be set up from the terminal for now, "
 "with iwctl."
 
-#: shell/impostazioni.c:546
+#: shell/impostazioni.c:549
 msgid "Mi sto collegando"
 msgstr "Connecting"
 
-#: shell/impostazioni.c:548
+#: shell/impostazioni.c:551
 msgid ""
 "Il collegamento non è riuscito. Se la rete ha la password, controlla di "
 "averla scritta giusta."
@@ -378,125 +378,125 @@ msgstr ""
 "The connection failed. If the network has a password, check that you typed "
 "it correctly."
 
-#: shell/impostazioni.c:567 shell/impostazioni.c:822
+#: shell/impostazioni.c:570 shell/impostazioni.c:825
 msgid "Il servizio del Wi-Fi (iwd) non risponde."
 msgstr "The Wi-Fi service (iwd) isn't responding."
 
-#: shell/impostazioni.c:611
+#: shell/impostazioni.c:614
 msgid "Il Wi-Fi è spento."
 msgstr "Wi-Fi is off."
 
-#: shell/impostazioni.c:612
+#: shell/impostazioni.c:615
 msgid "La scheda Wi-Fi non è pronta."
 msgstr "The Wi-Fi card isn't ready."
 
-#: shell/impostazioni.c:612
+#: shell/impostazioni.c:615
 msgid "Questo computer non ha una scheda Wi-Fi che Resurgo riconosce."
 msgstr "This computer doesn't have a Wi-Fi card that Resurgo recognizes."
 
-#: shell/impostazioni.c:622
+#: shell/impostazioni.c:625
 #, c-format
 msgid "Collegato a %s."
 msgstr "Connected to %s."
 
-#: shell/impostazioni.c:622
+#: shell/impostazioni.c:625
 msgid "una rete senza nome"
 msgstr "a network with no name"
 
-#: shell/impostazioni.c:623
+#: shell/impostazioni.c:626
 #, c-format
 msgid "Mi sto collegando a %s."
 msgstr "Connecting to %s."
 
-#: shell/impostazioni.c:623
+#: shell/impostazioni.c:626
 msgid "una rete"
 msgstr "a network"
 
-#: shell/impostazioni.c:624
+#: shell/impostazioni.c:627
 msgid "Non collegato."
 msgstr "Not connected."
 
-#: shell/impostazioni.c:625
+#: shell/impostazioni.c:628
 msgid " Sto cercando le reti."
 msgstr " Looking for networks."
 
-#: shell/impostazioni.c:644
+#: shell/impostazioni.c:647
 msgid "collegata"
 msgstr "connected"
 
-#: shell/impostazioni.c:644
+#: shell/impostazioni.c:647
 msgid "salvata"
 msgstr "saved"
 
-#: shell/impostazioni.c:644
+#: shell/impostazioni.c:647
 msgid "aperta, senza password"
 msgstr "open, no password"
 
-#: shell/impostazioni.c:645
+#: shell/impostazioni.c:648
 msgid "aziendale"
 msgstr "enterprise"
 
-#: shell/impostazioni.c:645
+#: shell/impostazioni.c:648
 msgid "con password"
 msgstr "with password"
 
-#: shell/impostazioni.c:686
+#: shell/impostazioni.c:689
 msgid "Password del Wi-Fi"
 msgstr "Wi-Fi password"
 
-#: shell/impostazioni.c:687
+#: shell/impostazioni.c:690
 msgid "Collegati"
 msgstr "Connect"
 
-#: shell/impostazioni.c:693
+#: shell/impostazioni.c:696
 msgid "Questa rete chiede la password:"
 msgstr "This network asks for a password:"
 
-#: shell/impostazioni.c:693
+#: shell/impostazioni.c:696
 msgid "Mostra la password"
 msgstr "Show password"
 
-#: shell/impostazioni.c:694
+#: shell/impostazioni.c:697
 msgid ""
 "La password del Wi-Fi è lunga da 8 a 63 caratteri, senza lettere accentate."
 msgstr "A Wi-Fi password is 8 to 63 characters long, with no accented letters."
 
-#: shell/impostazioni.c:785 shell/impostazioni.c:1742
+#: shell/impostazioni.c:788 shell/impostazioni.c:1902
 msgid "Rete"
 msgstr "Network"
 
-#: shell/impostazioni.c:801
+#: shell/impostazioni.c:804
 msgid "Cerca le reti"
 msgstr "Find networks"
 
-#: shell/impostazioni.c:802 shell/impostazioni.c:1025
+#: shell/impostazioni.c:805 shell/impostazioni.c:1028
 msgid "Scollega"
 msgstr "Disconnect"
 
-#: shell/impostazioni.c:803
+#: shell/impostazioni.c:806
 msgid "Accendi il Wi-Fi"
 msgstr "Turn on Wi-Fi"
 
-#: shell/impostazioni.c:836
+#: shell/impostazioni.c:839
 msgid "Cerco il servizio del Wi-Fi."
 msgstr "Looking for the Wi-Fi service."
 
-#: shell/impostazioni.c:845
+#: shell/impostazioni.c:848
 msgid "SearXNG su questo computer"
 msgstr "SearXNG on this computer"
 
-#: shell/impostazioni.c:845
+#: shell/impostazioni.c:848
 msgid ""
 "Gira qui e chiede a Mwmbl, Wikipedia e OpenStreetMap. Niente Google e niente "
 "Bing."
 msgstr ""
 "Runs here and asks Mwmbl, Wikipedia and OpenStreetMap. No Google and no Bing."
 
-#: shell/impostazioni.c:846
+#: shell/impostazioni.c:849
 msgid "Mwmbl"
 msgstr "Mwmbl"
 
-#: shell/impostazioni.c:846
+#: shell/impostazioni.c:849
 msgid ""
 "Open source e senza scopo di lucro, con un indice suo. Sulle cose vicino a "
 "te trova poco."
@@ -504,11 +504,11 @@ msgstr ""
 "Open source and non-profit, with its own index. It finds little about places "
 "near you."
 
-#: shell/impostazioni.c:847
+#: shell/impostazioni.c:850
 msgid "DuckDuckGo (usa Bing)"
 msgstr "DuckDuckGo (uses Bing)"
 
-#: shell/impostazioni.c:847
+#: shell/impostazioni.c:850
 msgid ""
 "Trova bene anche in italiano, ma non è open source e i risultati li prende "
 "da Bing, di Microsoft."
@@ -516,19 +516,19 @@ msgstr ""
 "Finds things well in any language, but it isn't open source and takes its "
 "results from Microsoft's Bing."
 
-#: shell/impostazioni.c:890
+#: shell/impostazioni.c:893
 msgid "Motore di ricerca"
 msgstr "Search engine"
 
-#: shell/impostazioni.c:906 shell/impostazioni.c:1745
+#: shell/impostazioni.c:909 shell/impostazioni.c:1905
 msgid "Privacy"
 msgstr "Privacy"
 
-#: shell/impostazioni.c:910
+#: shell/impostazioni.c:913
 msgid "ricorsivo: Resurgo chiede ai server radice, in chiaro."
 msgstr "recursive: Resurgo asks the root servers, unencrypted."
 
-#: shell/impostazioni.c:912
+#: shell/impostazioni.c:915
 msgid ""
 "quello della rete, in chiaro: questa rete blocca il DNS cifrato. Ogni 5 "
 "minuti riprovo il cifrato."
@@ -536,85 +536,85 @@ msgstr ""
 "the network's own, unencrypted: this network blocks encrypted DNS. I'll try "
 "encrypted again every 5 minutes."
 
-#: shell/impostazioni.c:913
+#: shell/impostazioni.c:916
 msgid "cifrato, verso Quad9 (DNS su TLS)"
 msgstr "encrypted, to Quad9 (DNS over TLS)"
 
-#: shell/impostazioni.c:920
+#: shell/impostazioni.c:923
 #, c-format
 msgid "%d domini di pubblicità e tracciamento bloccati per tutto il sistema"
 msgstr "%d advertising and tracking domains blocked for the whole system"
 
-#: shell/impostazioni.c:921 shell/impostazioni.c:924
+#: shell/impostazioni.c:924 shell/impostazioni.c:927
 msgid "Blocco"
 msgstr "Blocking"
 
-#: shell/impostazioni.c:924
+#: shell/impostazioni.c:927
 msgid "nessun elenco installato"
 msgstr "no list installed"
 
-#: shell/impostazioni.c:926
+#: shell/impostazioni.c:929
 msgid "Telemetria"
 msgstr "Telemetry"
 
-#: shell/impostazioni.c:926
+#: shell/impostazioni.c:929
 msgid "nessuna: Resurgo non manda niente a nessuno"
 msgstr "none: Resurgo sends nothing to anyone"
 
-#: shell/impostazioni.c:942
+#: shell/impostazioni.c:945
 msgid "Non ho ancora cercato da quando il computer è acceso."
 msgstr "I haven't checked yet since the computer was turned on."
 
-#: shell/impostazioni.c:947
+#: shell/impostazioni.c:950 shell/impostazioni.c:1776
 msgid "%d/%m/%Y alle %H:%M"
 msgstr "%m/%d/%Y at %-I:%M %p"
 
-#: shell/impostazioni.c:951
+#: shell/impostazioni.c:954 shell/impostazioni.c:1784
 msgid "mai"
 msgstr "never"
 
-#: shell/impostazioni.c:961
+#: shell/impostazioni.c:964
 msgid "Non riesco a far partire la ricerca."
 msgstr "I can't start the check."
 
-#: shell/impostazioni.c:963
+#: shell/impostazioni.c:966
 msgid "Cerco."
 msgstr "Checking."
 
-#: shell/impostazioni.c:967 shell/impostazioni.c:1747
+#: shell/impostazioni.c:970 shell/impostazioni.c:1907
 msgid "Aggiornamenti"
 msgstr "Updates"
 
-#: shell/impostazioni.c:969
+#: shell/impostazioni.c:972
 msgid "Versione"
 msgstr "Version"
 
-#: shell/impostazioni.c:973
+#: shell/impostazioni.c:976
 #, c-format
 msgid "sistema %c (l'altro tiene la versione precedente o la prossima)"
 msgstr "system %c (the other one holds the previous or the next version)"
 
-#: shell/impostazioni.c:974
+#: shell/impostazioni.c:977
 msgid "In uso"
 msgstr "In use"
 
-#: shell/impostazioni.c:977
+#: shell/impostazioni.c:980
 msgid "Ultimo aggiornamento"
 msgstr "Last update"
 
-#: shell/impostazioni.c:979
+#: shell/impostazioni.c:982
 msgid "Da internet"
 msgstr "From the internet"
 
-#: shell/impostazioni.c:981
+#: shell/impostazioni.c:984
 msgid "Ultimo controllo"
 msgstr "Last check"
 
-#: shell/impostazioni.c:985
+#: shell/impostazioni.c:988
 msgid "Cerca aggiornamenti"
 msgstr "Check for updates"
 
-#: shell/impostazioni.c:989
+#: shell/impostazioni.c:992
 msgid ""
 "Una volta al giorno Resurgo cerca da solo la versione nuova e la scarica "
 "piano, senza rallentarti. Gli aggiornamenti arrivano firmati e si installano "
@@ -626,27 +626,27 @@ msgstr ""
 "the system that isn't in use: the new version starts at the next restart. If "
 "it doesn't start, after three tries the previous one comes back on its own."
 
-#: shell/impostazioni.c:996 shell/impostazioni.c:1748
+#: shell/impostazioni.c:999 shell/impostazioni.c:1908
 msgid "Schermo"
 msgstr "Display"
 
-#: shell/impostazioni.c:1001
+#: shell/impostazioni.c:1004
 msgid "Uscita"
 msgstr "Output"
 
-#: shell/impostazioni.c:1002
+#: shell/impostazioni.c:1005
 msgid "Risoluzione"
 msgstr "Resolution"
 
-#: shell/impostazioni.c:1020
+#: shell/impostazioni.c:1023
 msgid "Accoppia"
 msgstr "Pair"
 
-#: shell/impostazioni.c:1022
+#: shell/impostazioni.c:1025
 msgid "Mi accoppio e mi collego."
 msgstr "Pairing and connecting."
 
-#: shell/impostazioni.c:1022
+#: shell/impostazioni.c:1025
 msgid ""
 "L'accoppiamento non è riuscito. Metti il dispositivo in modo accoppiamento "
 "(di solito si tiene premuto il tasto di accensione finché la luce lampeggia) "
@@ -655,55 +655,55 @@ msgstr ""
 "Pairing failed. Put the device in pairing mode (usually you hold the power "
 "button until the light flashes) and try again."
 
-#: shell/impostazioni.c:1024
+#: shell/impostazioni.c:1027
 msgid "Collega"
 msgstr "Connect"
 
-#: shell/impostazioni.c:1024
+#: shell/impostazioni.c:1027
 msgid "Mi collego."
 msgstr "Connecting."
 
-#: shell/impostazioni.c:1024
+#: shell/impostazioni.c:1027
 msgid "Non si collega: controlla che sia acceso e vicino."
 msgstr "It won't connect: check that it's on and nearby."
 
-#: shell/impostazioni.c:1025
+#: shell/impostazioni.c:1028
 msgid "Scollego."
 msgstr "Disconnecting."
 
-#: shell/impostazioni.c:1025
+#: shell/impostazioni.c:1028
 msgid "Non sono riuscito a scollegarlo."
 msgstr "I couldn't disconnect it."
 
-#: shell/impostazioni.c:1026
+#: shell/impostazioni.c:1029
 msgid "Dimentica"
 msgstr "Forget"
 
-#: shell/impostazioni.c:1026
+#: shell/impostazioni.c:1029
 msgid "Lo dimentico."
 msgstr "Forgetting it."
 
-#: shell/impostazioni.c:1026
+#: shell/impostazioni.c:1029
 msgid "Non sono riuscito a dimenticarlo."
 msgstr "I couldn't forget it."
 
-#: shell/impostazioni.c:1027
+#: shell/impostazioni.c:1030
 msgid "Cerca dispositivi"
 msgstr "Find devices"
 
-#: shell/impostazioni.c:1027
+#: shell/impostazioni.c:1030
 msgid "Cerco i dispositivi vicini per 10 secondi."
 msgstr "Looking for nearby devices for 10 seconds."
 
-#: shell/impostazioni.c:1028
+#: shell/impostazioni.c:1031
 msgid "Accendi il Bluetooth"
 msgstr "Turn on Bluetooth"
 
-#: shell/impostazioni.c:1028 shell/impostazioni.c:1240
+#: shell/impostazioni.c:1031 shell/impostazioni.c:1243
 msgid "Accendo."
 msgstr "Turning on."
 
-#: shell/impostazioni.c:1028
+#: shell/impostazioni.c:1031
 msgid ""
 "Non si accende: forse è spento con un interruttore del computer o con un "
 "tasto Fn."
@@ -711,15 +711,15 @@ msgstr ""
 "It won't turn on: maybe it's switched off with a switch on the computer or "
 "an Fn key."
 
-#: shell/impostazioni.c:1105
+#: shell/impostazioni.c:1108
 msgid "Questo computer non ha il Bluetooth, o Resurgo non lo riconosce."
 msgstr "This computer has no Bluetooth, or Resurgo doesn't recognize it."
 
-#: shell/impostazioni.c:1107
+#: shell/impostazioni.c:1110
 msgid "Il servizio del Bluetooth non risponde."
 msgstr "The Bluetooth service isn't responding."
 
-#: shell/impostazioni.c:1112
+#: shell/impostazioni.c:1115
 msgid ""
 "Il Bluetooth è acceso. Un dispositivo si accoppia una volta sola: poi si "
 "ricollega da solo quando lo accendi."
@@ -727,23 +727,23 @@ msgstr ""
 "Bluetooth is on. You pair a device only once: after that it reconnects on "
 "its own when you turn it on."
 
-#: shell/impostazioni.c:1113
+#: shell/impostazioni.c:1116
 msgid "Il Bluetooth è spento."
 msgstr "Bluetooth is off."
 
-#: shell/impostazioni.c:1131
+#: shell/impostazioni.c:1134
 msgid "collegato"
 msgstr "connected"
 
-#: shell/impostazioni.c:1131
+#: shell/impostazioni.c:1134
 msgid "accoppiato"
 msgstr "paired"
 
-#: shell/impostazioni.c:1131
+#: shell/impostazioni.c:1134
 msgid "da accoppiare"
 msgstr "not paired"
 
-#: shell/impostazioni.c:1154
+#: shell/impostazioni.c:1157
 msgid ""
 "Il Bluetooth è acceso. Per aggiungere delle cuffie o un mouse: mettili in "
 "modo accoppiamento e premi Cerca dispositivi."
@@ -751,37 +751,37 @@ msgstr ""
 "Bluetooth is on. To add headphones or a mouse: put them in pairing mode and "
 "press Find devices."
 
-#: shell/impostazioni.c:1192 shell/impostazioni.c:1743
+#: shell/impostazioni.c:1195 shell/impostazioni.c:1903
 msgid "Bluetooth"
 msgstr "Bluetooth"
 
-#: shell/impostazioni.c:1229
+#: shell/impostazioni.c:1232
 #, c-format
 msgid "Acceso. Gli altri computer prendono Resurgo da questo (%s)."
 msgstr "On. Other computers get Resurgo from this one (%s)."
 
-#: shell/impostazioni.c:1230
+#: shell/impostazioni.c:1233
 #, c-format
 msgid "Non è partito. %s"
 msgstr "It didn't start. %s"
 
-#: shell/impostazioni.c:1230
+#: shell/impostazioni.c:1233
 msgid "Spento."
 msgstr "Off."
 
-#: shell/impostazioni.c:1240
+#: shell/impostazioni.c:1243
 msgid "Spengo."
 msgstr "Turning off."
 
-#: shell/impostazioni.c:1250
+#: shell/impostazioni.c:1253
 msgid "Installa su altri computer"
 msgstr "Install on other computers"
 
-#: shell/impostazioni.c:1251
+#: shell/impostazioni.c:1254
 msgid "Installa Resurgo su altri computer di questa rete"
 msgstr "Install Resurgo on other computers on this network"
 
-#: shell/impostazioni.c:1265
+#: shell/impostazioni.c:1268
 msgid ""
 "Sull'altro computer: collegalo con il cavo alla stessa rete di questo, "
 "accendilo e scegli l'avvio dalla rete. Di solito si preme F12 appena si "
@@ -791,7 +791,7 @@ msgstr ""
 "one, turn it on and choose to start from the network. Usually you press F12 "
 "right after turning it on, or there's an option in the BIOS."
 
-#: shell/impostazioni.c:1267
+#: shell/impostazioni.c:1270
 msgid ""
 "Resurgo parte sull'altro computer e apre l'installazione. Lascia acceso "
 "questo computer finché l'installazione non è finita."
@@ -799,28 +799,28 @@ msgstr ""
 "Resurgo starts on the other computer and opens the installer. Leave this "
 "computer on until the installation is finished."
 
-#: shell/impostazioni.c:1317
+#: shell/impostazioni.c:1320
 msgid "Non riesco a far partire l'installazione."
 msgstr "I can't start the installation."
 
-#: shell/impostazioni.c:1323
+#: shell/impostazioni.c:1326
 msgid "Comincio"
 msgstr "Starting"
 
-#: shell/impostazioni.c:1339
+#: shell/impostazioni.c:1342
 #, c-format
 msgid "Su questo computer %s può essere lento."
 msgstr "%s may be slow on this computer."
 
-#: shell/impostazioni.c:1340
+#: shell/impostazioni.c:1343
 msgid "Lo puoi installare lo stesso, e toglierlo se non ti va."
 msgstr "You can install it anyway, and remove it if you don't like it."
 
-#: shell/impostazioni.c:1341
+#: shell/impostazioni.c:1344
 msgid "Installa lo stesso"
 msgstr "Install anyway"
 
-#: shell/impostazioni.c:1365
+#: shell/impostazioni.c:1368
 msgid ""
 "Favilla Browser salva le password nel file di KeePassXC, che è cifrato. "
 "Quando KeePassXC è chiuso o bloccato, Favilla te lo dice. Se non hai ancora "
@@ -841,7 +841,7 @@ msgstr ""
 "KeePassXC: Favilla will ask you to save them again when you log in to the "
 "sites."
 
-#: shell/impostazioni.c:1370
+#: shell/impostazioni.c:1373
 msgid ""
 "Ora Favilla Browser salva le password nel portachiavi di Resurgo. Non ha una "
 "sua password, perché si entra senza: chi ha in mano questo computer le può "
@@ -851,11 +851,11 @@ msgstr ""
 "password of its own, because you log in without one: whoever has this "
 "computer can read them. In KeePassXC they're kept in an encrypted file."
 
-#: shell/impostazioni.c:1395
+#: shell/impostazioni.c:1398
 msgid "Le password di Favilla Browser in KeePassXC"
 msgstr "Favilla Browser passwords in KeePassXC"
 
-#: shell/impostazioni.c:1420
+#: shell/impostazioni.c:1423
 msgid ""
 "Resurgo non è installato su questo computer: i programmi che aggiungi "
 "spariscono quando lo spegni."
@@ -863,7 +863,7 @@ msgstr ""
 "Resurgo isn't installed on this computer: the programs you add disappear "
 "when you turn it off."
 
-#: shell/impostazioni.c:1421
+#: shell/impostazioni.c:1424
 msgid ""
 "Dopo l'aggiornamento di Resurgo i programmi in più vanno rimessi. Lo faccio "
 "da solo appena c'è la rete."
@@ -871,46 +871,46 @@ msgstr ""
 "After the Resurgo update the extra programs need to be put back. I'll do it "
 "on my own as soon as there's a network."
 
-#: shell/impostazioni.c:1428
+#: shell/impostazioni.c:1431
 msgid " e "
 msgstr " and "
 
-#: shell/impostazioni.c:1434
+#: shell/impostazioni.c:1437
 #, c-format
 msgid "%s Circa %s MB, installato."
 msgstr "%s About %s MB, installed."
 
-#: shell/impostazioni.c:1434
+#: shell/impostazioni.c:1437
 #, c-format
 msgid "%s Circa %s MB."
 msgstr "%s About %s MB."
 
-#: shell/impostazioni.c:1439
+#: shell/impostazioni.c:1442
 msgid "Togli"
 msgstr "Remove"
 
-#: shell/impostazioni.c:1456
+#: shell/impostazioni.c:1459
 #, c-format
 msgid "Installa quelli consigliati: %s"
 msgstr "Install the recommended ones: %s"
 
-#: shell/impostazioni.c:1465
+#: shell/impostazioni.c:1468
 msgid "Rimettili adesso"
 msgstr "Put them back now"
 
-#: shell/impostazioni.c:1475
+#: shell/impostazioni.c:1478
 msgid "Per computer più potenti"
 msgstr "For more powerful computers"
 
-#: shell/impostazioni.c:1481
+#: shell/impostazioni.c:1484
 msgid "Non riesco a leggere l'elenco dei programmi."
 msgstr "I can't read the list of programs."
 
-#: shell/impostazioni.c:1489 shell/impostazioni.c:1746
+#: shell/impostazioni.c:1492 shell/impostazioni.c:1906
 msgid "Programmi"
 msgstr "Programs"
 
-#: shell/impostazioni.c:1491
+#: shell/impostazioni.c:1494
 msgid ""
 "Programmi in più, da scaricare. Arrivano da Alpine Linux, firmati, e "
 "finiscono nel menu."
@@ -918,21 +918,21 @@ msgstr ""
 "Extra programs to download. They come signed from Alpine Linux and appear in "
 "the menu."
 
-#: shell/impostazioni.c:1544
+#: shell/impostazioni.c:1547
 #, c-format
 msgid "Ho mandato la pagina di prova a %s."
 msgstr "I sent the test page to %s."
 
-#: shell/impostazioni.c:1545
+#: shell/impostazioni.c:1548
 #, c-format
 msgid "La pagina di prova per %s non è partita."
 msgstr "The test page for %s didn't go out."
 
-#: shell/impostazioni.c:1555
+#: shell/impostazioni.c:1558
 msgid "La pagina di prova non è partita."
 msgstr "The test page didn't go out."
 
-#: shell/impostazioni.c:1568
+#: shell/impostazioni.c:1571
 msgid ""
 "Per stampare serve il programma Stampanti, circa 85 MB da scaricare. Le "
 "stampanti in rete di questi anni vanno senza driver; per quelle più vecchie, "
@@ -944,19 +944,19 @@ msgstr ""
 "with a USB cable, there's also Drivers for old printers, on the Programs "
 "page."
 
-#: shell/impostazioni.c:1581
+#: shell/impostazioni.c:1584
 msgid "Stampa una pagina di prova"
 msgstr "Print a test page"
 
-#: shell/impostazioni.c:1586 shell/impostazioni.c:1652
+#: shell/impostazioni.c:1589 shell/impostazioni.c:1655
 msgid "con il cavo USB"
 msgstr "with USB cable"
 
-#: shell/impostazioni.c:1586 shell/impostazioni.c:1652
+#: shell/impostazioni.c:1589 shell/impostazioni.c:1655
 msgid "in rete"
 msgstr "on the network"
 
-#: shell/impostazioni.c:1589
+#: shell/impostazioni.c:1592
 msgid ""
 "Le stampanti di questo computer. Si vedono anche quando stampi da Favilla e "
 "dagli altri programmi."
@@ -964,7 +964,7 @@ msgstr ""
 "This computer's printers. They also show up when you print from Favilla and "
 "other programs."
 
-#: shell/impostazioni.c:1590
+#: shell/impostazioni.c:1593
 msgid ""
 "Non hai ancora aggiunto una stampante. Accendila, collegala alla stessa rete "
 "di questo computer o con il cavo USB, poi premi Cerca stampanti."
@@ -972,19 +972,19 @@ msgstr ""
 "You haven't added a printer yet. Turn it on, connect it to the same network "
 "as this computer or with a USB cable, then press Find printers."
 
-#: shell/impostazioni.c:1621
+#: shell/impostazioni.c:1624
 msgid "Non sono riuscito ad aggiungerla."
 msgstr "I couldn't add it."
 
-#: shell/impostazioni.c:1633
+#: shell/impostazioni.c:1636
 msgid "La aggiungo."
 msgstr "Adding it."
 
-#: shell/impostazioni.c:1648
+#: shell/impostazioni.c:1651
 msgid "Aggiungi"
 msgstr "Add"
 
-#: shell/impostazioni.c:1660
+#: shell/impostazioni.c:1663
 msgid ""
 "Non ho trovato stampanti da aggiungere. Controlla che sia accesa e collegata "
 "alla stessa rete di questo computer, o con il cavo USB, poi riprova."
@@ -992,31 +992,119 @@ msgstr ""
 "I didn't find any printers to add. Check that it's on and connected to the "
 "same network as this computer, or with a USB cable, then try again."
 
-#: shell/impostazioni.c:1674
+#: shell/impostazioni.c:1677
 msgid "Non riesco a cercare le stampanti."
 msgstr "I can't look for printers."
 
-#: shell/impostazioni.c:1676
+#: shell/impostazioni.c:1679
 msgid "Cerco le stampanti, ci vogliono una decina di secondi."
 msgstr "Looking for printers, it takes about ten seconds."
 
-#: shell/impostazioni.c:1695 shell/impostazioni.c:1744
+#: shell/impostazioni.c:1698 shell/impostazioni.c:1904
 msgid "Stampanti"
 msgstr "Printers"
 
-#: shell/impostazioni.c:1699
+#: shell/impostazioni.c:1702
 msgid "Installa Stampanti"
 msgstr "Install Printers"
 
-#: shell/impostazioni.c:1700
+#: shell/impostazioni.c:1703
 msgid "Cerca stampanti"
 msgstr "Find printers"
 
-#: shell/impostazioni.c:1720 shell/impostazioni.c:1751
+#: shell/impostazioni.c:1763
+#, c-format
+msgid "%s (non collegato)"
+msgstr "%s (not connected)"
+
+#: shell/impostazioni.c:1780
+#, c-format
+msgid ""
+"%s. File non copiati: %s, di solito per un nome che il disco non accetta."
+msgstr ""
+"%s. Files not copied: %s, usually because of a name the disk does not accept."
+
+#: shell/impostazioni.c:1793
+msgid "Scegli il disco dove fare la copia."
+msgstr "Choose the disk for the copy."
+
+#: shell/impostazioni.c:1794
+msgid "Collega il disco per fare la copia."
+msgstr "Connect the disk to make the copy."
+
+#: shell/impostazioni.c:1818
+msgid "Copia fatta."
+msgstr "Copy done."
+
+#: shell/impostazioni.c:1819
+msgid "Copia fatta, ma alcuni file non sono stati copiati."
+msgstr "Copy done, but some files were not copied."
+
+#: shell/impostazioni.c:1820
+msgid "Il disco non è più collegato."
+msgstr "The disk is no longer connected."
+
+#: shell/impostazioni.c:1821 shell/pannello.c:721
+msgid "C'è già una copia in corso."
+msgstr "A copy is already running."
+
+#: shell/impostazioni.c:1822
+msgid "Su questo disco non posso scrivere. Usa un disco in FAT, exFAT o NTFS."
+msgstr "I can't write to this disk. Use a FAT, exFAT or NTFS disk."
+
+#: shell/impostazioni.c:1823
+msgid "Il disco è pieno: la copia non è finita."
+msgstr "The disk is full: the copy did not finish."
+
+#: shell/impostazioni.c:1824 shell/impostazioni.c:1831
+msgid "Non sono riuscito a fare la copia."
+msgstr "I couldn't make the copy."
+
+#: shell/impostazioni.c:1834
+msgid "Copio. La prima volta ci vuole un po': non staccare il disco."
+msgstr "Copying. The first time takes a while: don't unplug the disk."
+
+#: shell/impostazioni.c:1839 shell/impostazioni.c:1910 shell/pannello.c:705
+msgid "Copia di sicurezza"
+msgstr "Backup"
+
+#: shell/impostazioni.c:1844
+msgid "Collega una chiavetta o un disco esterno."
+msgstr "Connect a USB stick or an external disk."
+
+#: shell/impostazioni.c:1849
+msgid "Ultima copia"
+msgstr "Last copy"
+
+#: shell/impostazioni.c:1852
+msgid "Quando colleghi questo disco"
+msgstr "When you connect this disk"
+
+#: shell/impostazioni.c:1855
+msgid "Fai la copia da sola"
+msgstr "Make the copy automatically"
+
+#: shell/impostazioni.c:1857
+msgid "Fai la copia adesso"
+msgstr "Make the copy now"
+
+#: shell/impostazioni.c:1862
+msgid ""
+"Copia le cartelle della tua casa (Documenti, Immagini, Musica, Scaricati, "
+"Video e le altre) nella cartella Resurgo-copia del disco. La prima volta ci "
+"vuole un po', poi copia solo i file nuovi o cambiati. I file che cancelli "
+"dal computer restano sul disco."
+msgstr ""
+"Copies the folders in your home (Documenti, Immagini, Musica, Scaricati, "
+"Video and the others) into the Resurgo-copia folder on the disk. The first "
+"time takes a while, then it copies only new or changed files. Files you "
+"delete from the computer stay on the disk."
+
+#: shell/impostazioni.c:1880 shell/impostazioni.c:1912
 msgid "Informazioni"
 msgstr "About"
 
-#: shell/impostazioni.c:1721
+#: shell/impostazioni.c:1881
 msgid ""
 "Resurgo è un sistema operativo libero per far tornare utilizzabili i "
 "computer vecchi. Il codice è GPL-3.0, logo e documentazione CC BY-SA 4.0."
@@ -1024,15 +1112,15 @@ msgstr ""
 "Resurgo is a free operating system that makes old computers usable again. "
 "The code is GPL-3.0, the logo and documentation CC BY-SA 4.0."
 
-#: shell/impostazioni.c:1723
+#: shell/impostazioni.c:1883
 msgid "Progetto"
 msgstr "Project"
 
-#: shell/impostazioni.c:1732 shell/pannello.c:1285
+#: shell/impostazioni.c:1892 shell/pannello.c:1330
 msgid "Impostazioni"
 msgstr "Settings"
 
-#: shell/impostazioni.c:1750
+#: shell/impostazioni.c:1911
 msgid "Altri computer"
 msgstr "Other computers"
 
@@ -1375,75 +1463,102 @@ msgstr "Starting…"
 msgid "In_dietro"
 msgstr "_Back"
 
-#: shell/pannello.c:279
+#: shell/pannello.c:280
 msgid "Fissa nella barra"
 msgstr "Pin to panel"
 
-#: shell/pannello.c:279
+#: shell/pannello.c:280
 msgid "Togli dalla barra"
 msgstr "Unpin from panel"
 
-#: shell/pannello.c:280
+#: shell/pannello.c:281
 msgid "Rimuovi app"
 msgstr "Remove app"
 
-#: shell/pannello.c:574
+#: shell/pannello.c:575
 msgid "Volume: muto"
 msgstr "Volume: muted"
 
-#: shell/pannello.c:574
+#: shell/pannello.c:575
 #, c-format
 msgid "Volume: %d%%"
 msgstr "Volume: %d%%"
 
-#: shell/pannello.c:661
+#: shell/pannello.c:662
 msgid "Volume"
 msgstr "Volume"
 
-#: shell/pannello.c:667
+#: shell/pannello.c:668
 msgid "Muto"
 msgstr "Mute"
 
-#: shell/pannello.c:729
+#: shell/pannello.c:718
+#, c-format
+msgid "Copia di sicurezza fatta su %s."
+msgstr "Backup done on %s."
+
+#: shell/pannello.c:719
+#, c-format
+msgid ""
+"Copia fatta su %s, ma alcuni file non sono stati copiati. Guarda nelle "
+"Impostazioni."
+msgstr "Copy done on %s, but some files were not copied. Look in Settings."
+
+#: shell/pannello.c:720
+#, c-format
+msgid "%s è pieno: la copia non è finita."
+msgstr "%s is full: the copy did not finish."
+
+#: shell/pannello.c:722
+#, c-format
+msgid "Non sono riuscito a fare la copia su %s."
+msgstr "I couldn't make the copy on %s."
+
+#: shell/pannello.c:736
+#, c-format
+msgid "Copio i tuoi documenti su %s. Non staccarlo finché non ho finito."
+msgstr "Copying your documents to %s. Don't unplug it until I'm done."
+
+#: shell/pannello.c:774
 #, c-format
 msgid "Puoi staccare %s."
 msgstr "You can unplug %s now."
 
-#: shell/pannello.c:730
+#: shell/pannello.c:775
 #, c-format
 msgid "%s è ancora in uso. Chiudi i file aperti da lì e riprova."
 msgstr "%s is still in use. Close the files you opened from it and try again."
 
-#: shell/pannello.c:731
+#: shell/pannello.c:776
 #, c-format
 msgid "Non sono riuscito a togliere %s. Riprova."
 msgstr "Could not remove %s. Try again."
 
-#: shell/pannello.c:733 shell/pannello.c:1358
+#: shell/pannello.c:778 shell/pannello.c:1403
 msgid "Chiavette e dischi"
 msgstr "USB drives and disks"
 
-#: shell/pannello.c:759
+#: shell/pannello.c:804
 #, c-format
 msgid "Apri %s"
 msgstr "Open %s"
 
-#: shell/pannello.c:765
+#: shell/pannello.c:810
 #, c-format
 msgid "Togli %s in sicurezza"
 msgstr "Safely remove %s"
 
 #. traduttori: i sette giorni corti, da lunedi', separati da uno spazio
-#: shell/pannello.c:783
+#: shell/pannello.c:828
 msgid "lun mar mer gio ven sab dom"
 msgstr "Mon Tue Wed Thu Fri Sat Sun"
 
 #. traduttori: i dodici mesi corti, separati da uno spazio
-#: shell/pannello.c:785
+#: shell/pannello.c:830
 msgid "gen feb mar apr mag giu lug ago set ott nov dic"
 msgstr "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"
 
-#: shell/pannello.c:795
+#: shell/pannello.c:840
 msgid ""
 "%H:%M\n"
 "%d/%m/%Y"
@@ -1451,54 +1566,54 @@ msgstr ""
 "%-I:%M %p\n"
 "%m/%d/%Y"
 
-#: shell/pannello.c:818
+#: shell/pannello.c:863
 #, c-format
 msgid "Rete collegata (%s)"
 msgstr "Network connected (%s)"
 
-#: shell/pannello.c:818
+#: shell/pannello.c:863
 msgid "Nessuna rete"
 msgstr "No network"
 
-#: shell/pannello.c:1056
+#: shell/pannello.c:1101
 msgid "Aggiungi un sito"
 msgstr "Add a website"
 
-#: shell/pannello.c:1149
+#: shell/pannello.c:1194
 msgid "Casa"
 msgstr "Home"
 
-#: shell/pannello.c:1154
+#: shell/pannello.c:1199
 #, c-format
 msgid "Cerca sul web: %s"
 msgstr "Search the web: %s"
 
-#: shell/pannello.c:1193
+#: shell/pannello.c:1238
 msgid "Cerca tra le app, i file o sul web"
 msgstr "Search apps, files or the web"
 
-#: shell/pannello.c:1254
+#: shell/pannello.c:1299
 msgid "Cerca un programma"
 msgstr "Search for a program"
 
-#: shell/pannello.c:1287
+#: shell/pannello.c:1332
 msgid "Riavvia"
 msgstr "Restart"
 
-#: shell/pannello.c:1317
+#: shell/pannello.c:1362
 msgid "Programmi (tasto Super)"
 msgstr "Programs (Super key)"
 
-#: shell/pannello.c:1352
+#: shell/pannello.c:1397
 msgid "Accedi alla rete"
 msgstr "Sign in to the network"
 
-#: shell/pannello.c:1353
+#: shell/pannello.c:1398
 msgid "Questa rete chiede di entrare da una sua pagina prima di usare internet"
 msgstr ""
 "This network asks you to sign in on its own page before using the internet"
 
-#: shell/pannello.c:1382
+#: shell/pannello.c:1427
 msgid "Cerca"
 msgstr "Search"
 
@@ -1667,7 +1782,9 @@ msgstr "Phones"
 msgid ""
 "Mostra in File le foto e i file del telefono attaccato col cavo. Sul "
 "telefono scegli Trasferimento file."
-msgstr "Shows the photos and files of a phone connected with a cable in Files. On the phone, choose File transfer."
+msgstr ""
+"Shows the photos and files of a phone connected with a cable in Files. On "
+"the phone, choose File transfer."
 
 #: catalogo.c:44
 msgid "Simple Scan"

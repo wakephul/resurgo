@@ -343,6 +343,26 @@ In più: nell'immagine circa 5 KB (script, regola, 3 KB nel pannello). Memoria: 
 
 Non provato: una chiavetta, un disco USB e una scheda SD veri (il controllo USB/SD su `/sys` è provato solo a mente), il menu del disco e la finestra "Puoi staccare" a schermo (sotto labwc senza schermo non si clicca), un telefono vero con Telefoni. I dischi in ext4 si aprono ma ci scrive solo root. Un disco NTFS di Windows ibernato è in sola lettura e non lo dice. Le partizioni di Windows sul disco interno non si montano (non sono USB): per quelle serve ancora il terminale.
 
+## Copia di sicurezza
+
+Prima i documenti stavano solo sul disco del computer: se il disco vecchio si rompeva, si perdevano. Ora si copiano su una chiavetta o un disco esterno, dalle Impostazioni o da soli quando lo si collega. Niente pacchetti nuovi: `cp` di BusyBox con `-u`, che copia solo i file nuovi o cambiati, e il montaggio di `resurgo-dispositivi` (vedi sopra).
+
+- **`resurgo-copia`** (`shell/`, in `/usr/bin`, nel pacchetto `resurgo-shell` r40) gira come utente, senza doas. Copia tutto quello che si vede nella casa (Documenti, Immagini, Musica, Scaricati, Video, `Da Windows`, e le cartelle fatte dalla persona; le cartelle nascoste no) in `Resurgo-copia/` sul disco. Il disco si riconosce dall'UUID, letto da `/dev/disk/by-uuid` (lo fa udev, e l'utente lo legge senza permessi in più), così vale anche se cambia la cartella in `/run/media`. Le scelte e l'ultima copia stanno in `~/.config/resurgo/copia` (`uuid`, `nome`, `automatica`, `ultima`, `saltati`), gli errori di `cp` in `copia.errori` accanto. Un blocco (`flock`) evita due copie insieme. Dice com'è andata con il codice d'uscita: fatta, disco non collegato, già in corso, disco dove non si scrive (ext4, di root), fatta ma con file saltati, disco pieno.
+- Su FAT ed exFAT `cp` si lamenta dei permessi e dei collegamenti simbolici che non può fare: non sono file persi e non si contano. Si contano i file che il disco non accetta (su FAT, per esempio, un nome con `:` o `?`): la pagina dice quanti sono.
+- **Impostazioni**, pagina "Copia di sicurezza" (`shell/impostazioni.c`): il disco da scegliere tra quelli attaccati (quello scelto resta, con "non collegato", anche quando non c'è), l'ultima copia, l'interruttore "Quando colleghi questo disco" e "Fai la copia adesso". Si rilegge quando si attacca o si stacca un disco.
+- **Il pannello** (`shell/pannello.c`): quando compare un disco nuovo chiede a `resurgo-copia collegato` se è quello scelto con la copia da sola accesa. Se sì, una finestra dice "Copio i tuoi documenti su NOME. Non staccarlo finché non ho finito." e alla fine com'è andata.
+- Quello che si cancella dal computer resta sul disco, e la pagina lo dice. Per toglierlo anche dalla copia servirebbe rsync (circa 400 KB): non l'ho messo. Non c'è una barra di avanzamento: `cp` non la dà, e la pagina dice solo "Copio".
+
+In più: 0 MB di pacchetti; `resurgo-shell` cresce di 17 KB installato (script, pagina, frasi nelle cinque lingue). Memoria: niente che resti acceso, solo `sh` e `cp` di BusyBox mentre copia.
+
+### Come l'ho provato
+
+- In un container alpine:3.24 arm64 con dischi finti su loop e un finto `/dev/disk/by-uuid`: `dischi`, `scegli`, `automatica`, `collegato` (sì per il disco scelto, no per un altro e con la copia da sola spenta); copia su FAT (collegamento e permessi non contati), un nome con `:?` su FAT (esce con 5, `saltati=1`), un file cambiato e uno nuovo ricopiati e uno uguale no (stessa data), un file cancellato dalla casa che resta sul disco, exFAT, ext4 di root (4), disco pieno (6, e l'ultima copia non cambia), copia già in corso (3), disco staccato (2).
+- `resurgo-shell` r40 si compila per aarch64 senza avvisi; `build/lingue.sh` non trova frasi senza traduzione. Sotto labwc senza schermo, con il pacchetto installato e una chiavetta FAT finta: scritta la riga in `/run/resurgo-dispositivi`, il pannello apre File e fa la copia da solo, e la finestra dice "Copia di sicurezza fatta su CHIAVE."; un altro disco non scelto non riceve niente. Foto della pagina in italiano e in inglese, e nei tre casi senza disco, da scegliere e scelto ma staccato.
+- `build/prova/copia.start` (`PROVA=copia`, con `CHIAVETTA=1`) fa lo stesso nella macchina virtuale con la chiavetta USB finta di qemu: scelta, staccata, riattaccata, copia da sola, foto della finestra, copia a mano, memoria. Non l'ho fatta girare: l'immagine la costruisce la tappa finale.
+
+Non provato: il clic su "Fai la copia adesso" e sull'interruttore (sotto labwc senza schermo non si clicca; la copia a mano passa dallo stesso `resurgo-copia fai` provato sopra), un disco USB vero, una copia grande (quanto ci mette su un PC vecchio con una chiavetta USB 2), `/dev/disk/by-uuid` vero dentro Resurgo.
+
 ## Cosa manca
 
 - ~~Favilla non sa ancora scaricare file~~: fatto il 02/12/2026, vedi [modalita-web.md](modalita-web.md).
@@ -360,3 +380,4 @@ Non provato: una chiavetta, un disco USB e una scheda SD veri (il controllo USB/
 - ~~Wi-Fi con la pagina di accesso (albergo, treno, biblioteca)~~: fatto il 04/12/2026, vedi sopra. Manca la prova con `PROVA=portale` e con un portale vero; non si riconoscono le reti che non lasciano passare nessun DNS.
 - Videochiamate in Favilla: non si possono fare, il WebKitGTK di Alpine è senza WebRTC e senza getUserMedia (provato il 04/12/2026, vedi sopra). Favilla manda le chiamate a Firefox o LibreWolf, e nell'immagine ci sono i driver delle webcam USB. Manca la prova con una webcam vera e con `PROVA=webcam`.
 - ~~Chiavette, dischi esterni e telefoni~~: fatto il 04/12/2026, vedi sopra. Manca la prova con `PROVA=dispositivi` e con chiavette, dischi USB, schede SD e telefoni veri; i dischi ext4 sono scrivibili solo da root, un NTFS ibernato si apre in sola lettura senza dirlo, le partizioni del disco interno non si aprono da File.
+- ~~Copia di sicurezza dei documenti~~: fatta il 04/12/2026, vedi sopra. Manca la prova con `PROVA=copia` e con un disco vero; i file cancellati dal computer restano nella copia (servirebbe rsync); niente barra di avanzamento; sui dischi ext4 non si scrive; non si sceglie quali cartelle copiare.

@@ -15,6 +15,7 @@
  * a batteria, dopo i minuti scelti senza usarlo, sospende (resurgo-sospendi via doas); Sospendi anche nel menu.
  * chiavette e dischi esterni: li monta resurgo-dispositivi (da udev) e li scrive in /run/resurgo-dispositivi;
  * qui l'icona del disco con Apri e Togli in sicurezza, e un disco nuovo si apre da solo in File.
+ * se e' il disco della copia di sicurezza (Impostazioni), la copia parte da sola (resurgo-copia).
  */
 #include <gtk/gtk.h>
 #include <gdk/gdkwayland.h>
@@ -694,6 +695,50 @@ static void apri_cartella(const char *c) {
 	g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
 }
 
+/* copia di sicurezza (resurgo-copia): quando si collega il disco scelto, se nelle Impostazioni la copia da sola e'
+ * accesa. una finestra dice di non staccarlo, e alla fine com'e' andata */
+static GtkWidget *copia_finestra;
+
+static void copia_dici(GtkMessageType tipo, const char *frase) {
+	if (!copia_finestra) {
+		copia_finestra = gtk_message_dialog_new(NULL, 0, tipo, GTK_BUTTONS_OK, "%s", frase);
+		gtk_window_set_title(GTK_WINDOW(copia_finestra), _("Copia di sicurezza"));
+		g_object_add_weak_pointer(G_OBJECT(copia_finestra), (gpointer *)&copia_finestra);
+		g_signal_connect(copia_finestra, "response", G_CALLBACK(gtk_widget_destroy), NULL);
+	} else {
+		g_object_set(copia_finestra, "text", frase, "message-type", tipo, NULL);
+	}
+	gtk_widget_show(copia_finestra);
+}
+
+static void copia_finita(GObject *o, GAsyncResult *r, gpointer dati) {
+	char *nome = dati;
+	GSubprocess *p = G_SUBPROCESS(o);
+	int stato = g_subprocess_wait_finish(p, r, NULL) && g_subprocess_get_if_exited(p) ? g_subprocess_get_exit_status(p) : 1;
+	char *frase = stato == 0 ? g_strdup_printf(_("Copia di sicurezza fatta su %s."), nome)
+		: stato == 5 ? g_strdup_printf(_("Copia fatta su %s, ma alcuni file non sono stati copiati. Guarda nelle Impostazioni."), nome)
+		: stato == 6 ? g_strdup_printf(_("%s è pieno: la copia non è finita."), nome)
+		: stato == 3 ? g_strdup(_("C'è già una copia in corso."))
+		: g_strdup_printf(_("Non sono riuscito a fare la copia su %s."), nome);
+	copia_dici(stato == 0 ? GTK_MESSAGE_INFO : GTK_MESSAGE_WARNING, frase);
+	g_free(frase); g_free(nome);
+	g_object_unref(p);
+}
+
+static void copia_collegato(const char *c) {
+	char *argv[] = {"resurgo-copia", "collegato", (char *)c, NULL};
+	int stato = 1;
+	if (!g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+		NULL, NULL, NULL, NULL, &stato, NULL) || !g_spawn_check_wait_status(stato, NULL)) return;
+	const char *nome = c + strlen("/run/media/");
+	GSubprocess *p = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, NULL, "resurgo-copia", "fai", NULL);
+	if (!p) return;
+	char *frase = g_strdup_printf(_("Copio i tuoi documenti su %s. Non staccarlo finché non ho finito."), nome);
+	copia_dici(GTK_MESSAGE_INFO, frase);
+	g_free(frase);
+	g_subprocess_wait_async(p, NULL, copia_finita, g_strdup(nome));
+}
+
 static void dischi_leggi(void) {
 	char *testo = leggi(DISCHI);
 	char **righe = g_strsplit(testo ? testo : "", "\n", -1);
@@ -708,7 +753,7 @@ static void dischi_leggi(void) {
 		g_ptr_array_add(cartelle, g_strdup(c + 1));
 		g_hash_table_add(ora, g_strdup(c + 1));
 		/* all'avvio del pannello no: quelli gia' attaccati non si aprono da soli a ogni accesso */
-		if (!primo && !g_hash_table_contains(visti, c + 1)) apri_cartella(c + 1);
+		if (!primo && !g_hash_table_contains(visti, c + 1)) { apri_cartella(c + 1); copia_collegato(c + 1); }
 	}
 	g_hash_table_destroy(visti);
 	visti = ora;

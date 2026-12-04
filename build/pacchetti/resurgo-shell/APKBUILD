@@ -2,7 +2,7 @@
 # il sorgente sta in shell/ nella radice del progetto; compila-pacchetto.sh lo copia in sorgente/.
 pkgname=resurgo-shell
 pkgver=0.1
-pkgrel=39
+pkgrel=40
 pkgdesc="pannello, menu, impostazioni e tema di resurgo"
 url="https://github.com/wakephul/resurgo"
 arch="x86 x86_64 aarch64 armv7 riscv64"
@@ -41,6 +41,8 @@ package() {
 	install -Dm755 "$s"/resurgo-password "$pkgdir"/usr/bin/resurgo-password
 	install -Dm755 "$s"/resurgo-sfondo "$pkgdir"/usr/bin/resurgo-sfondo
 	install -Dm755 "$s"/resurgo-luce "$pkgdir"/usr/bin/resurgo-luce
+	# la copia di sicurezza su un disco esterno, come l'utente (dalle impostazioni e dal pannello)
+	install -Dm755 "$s"/resurgo-copia "$pkgdir"/usr/bin/resurgo-copia
 	for f in scuro chiaro; do install -Dm644 "$s"/sfondi/$f.jpg "$pkgdir"/usr/share/resurgo/sfondi/$f.jpg; done
 	install -Dm644 "$s"/tema/gtk-3.0/gtk.css "$pkgdir"/usr/share/themes/Resurgo/gtk-3.0/gtk.css
 	install -Dm644 "$s"/tema/openbox-3/themerc "$pkgdir"/usr/share/themes/Resurgo/openbox-3/themerc

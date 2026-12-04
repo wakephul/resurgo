@@ -10,6 +10,7 @@
  * bluetooth: i dispositivi vicini e quelli accoppiati, con bluetoothctl.
  * stampanti: quelle aggiunte con la pagina di prova, e cerca e aggiungi (resurgo-stampanti, via doas).
  * batteria e coperchio (solo sui portatili): cosa fa il coperchio chiuso e dopo quanto sospendere a batteria.
+ * copia di sicurezza: le cartelle della casa su un disco esterno scelto, adesso o quando lo si collega (resurgo-copia).
  * programmi: quelli in piu' da installare (resurgo-programmi, via doas), con l'avanzamento nella pagina.
  *   resurgo-impostazioni programmi ID (da resurgo-apri) apre questa pagina e installa subito quel programma.
  */
@@ -318,9 +319,10 @@ static char *energia_file(void) {
 	return g_build_filename(g_get_user_config_dir(), "resurgo", "energia", NULL);
 }
 
-/* il valore di una riga del file, o NULL */
-static char *energia_valore(const char *riga) {
-	char *f = energia_file(), *t = leggi(f), *valore = NULL, *prefisso = g_strconcat(riga, "=", NULL);
+/* il valore di una riga "riga=valore" di ~/.config/resurgo/NOME, o NULL */
+static char *valore_in(const char *nome, const char *riga) {
+	char *f = g_build_filename(g_get_user_config_dir(), "resurgo", nome, NULL), *t = leggi(f), *valore = NULL;
+	char *prefisso = g_strconcat(riga, "=", NULL);
 	char **righe = g_strsplit(t ? t : "", "\n", -1);
 	for (int k = 0; righe[k]; k++)
 		if (g_str_has_prefix(righe[k], prefisso)) { g_free(valore); valore = g_strdup(righe[k] + strlen(prefisso)); }
@@ -328,6 +330,7 @@ static char *energia_valore(const char *riga) {
 	g_free(f); g_free(t); g_free(prefisso);
 	return valore;
 }
+static char *energia_valore(const char *riga) { return valore_in("energia", riga); }
 
 /* cambia una riga del file, le altre restano */
 static void energia_cambiata(GtkToggleButton *b, gpointer riga) {
@@ -1716,6 +1719,163 @@ static GtkWidget *stampanti(void) {
 	return p;
 }
 
+/* ---- copia di sicurezza ----
+ * le cartelle della casa su un disco esterno, con resurgo-copia (come l'utente, niente doas): il disco si sceglie
+ * tra quelli attaccati, la copia si fa da qui o da sola quando lo si collega (la fa partire il pannello) */
+#define COPIA "resurgo-copia"
+static GtkWidget *co_dischi, *co_vuoto, *co_ultima, *co_auto, *co_fai, *co_stato;
+static gboolean co_al_lavoro;
+
+static void co_scelto(GtkComboBox *c, gpointer d);
+static gboolean co_automatica(GtkSwitch *s, gboolean acceso, gpointer d);
+
+/* la riga sotto il pulsante: nascosta quando non c'e' niente da dire */
+static void co_dici(const char *t) {
+	gtk_label_set_text(GTK_LABEL(co_stato), t);
+	gtk_widget_set_visible(co_stato, *t);
+}
+
+static int co_esegui(const char *a, const char *b) {
+	char *argv[] = {COPIA, (char *)a, (char *)b, NULL};
+	int stato = 1;
+	g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+		NULL, NULL, NULL, NULL, &stato, NULL);
+	return stato;
+}
+
+static void co_aggiorna(void) {
+	char *uuid = valore_in("copia", "uuid"), *nome = valore_in("copia", "nome"), *acceso = valore_in("copia", "automatica");
+	char *ultima = valore_in("copia", "ultima"), *saltati = valore_in("copia", "saltati"), *uscita = esegui(COPIA " dischi");
+	gboolean attaccato = FALSE;
+	int n = 0;
+	g_signal_handlers_block_by_func(co_dischi, co_scelto, NULL);
+	gtk_combo_box_text_remove_all(GTK_COMBO_BOX_TEXT(co_dischi));
+	char **righe = g_strsplit(uscita ? uscita : "", "\n", -1);
+	for (char **r = righe; *r; r++) {
+		char *c = strchr(*r, '|');
+		if (!c || !strrchr(c, '/')) continue;
+		*c++ = 0;
+		gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(co_dischi), c, strrchr(c, '/') + 1);
+		if (uuid && !strcmp(*r, uuid) && !attaccato) { gtk_combo_box_set_active_id(GTK_COMBO_BOX(co_dischi), c); attaccato = TRUE; }
+		n++;
+	}
+	if (uuid && *uuid && !attaccato) {
+		char *t = g_strdup_printf(_("%s (non collegato)"), nome ? nome : "");
+		gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(co_dischi), "", t);
+		gtk_combo_box_set_active_id(GTK_COMBO_BOX(co_dischi), "");
+		g_free(t);
+		n++;
+	}
+	g_signal_handlers_unblock_by_func(co_dischi, co_scelto, NULL);
+	gtk_widget_set_visible(co_dischi, n > 0);
+	gtk_widget_set_visible(co_vuoto, n == 0);
+
+	char *u = NULL;
+	if (ultima && *ultima) {
+		GDateTime *d = g_date_time_new_from_unix_local(g_ascii_strtoll(ultima, NULL, 10));
+		u = g_date_time_format(d, _("%d/%m/%Y alle %H:%M"));
+		g_date_time_unref(d);
+		if (saltati && strcmp(saltati, "0")) {
+			char *v = u;
+			u = g_strdup_printf(_("%s. File non copiati: %s, di solito per un nome che il disco non accetta."), v, saltati);
+			g_free(v);
+		}
+	}
+	gtk_label_set_text(GTK_LABEL(co_ultima), u ? u : _("mai"));
+	g_free(u);
+
+	g_signal_handlers_block_by_func(co_auto, co_automatica, NULL);
+	gtk_switch_set_active(GTK_SWITCH(co_auto), acceso && !strcmp(acceso, "1"));
+	g_signal_handlers_unblock_by_func(co_auto, co_automatica, NULL);
+	gtk_widget_set_sensitive(co_auto, uuid && *uuid);
+	gtk_widget_set_sensitive(co_fai, attaccato && !co_al_lavoro);
+	if (!co_al_lavoro)
+		co_dici(!(uuid && *uuid) && n ? _("Scegli il disco dove fare la copia.")
+			: uuid && *uuid && !attaccato ? _("Collega il disco per fare la copia.") : "");
+	g_strfreev(righe);
+	g_free(uuid); g_free(nome); g_free(acceso); g_free(ultima); g_free(saltati); g_free(uscita);
+}
+
+static void co_scelto(GtkComboBox *c, gpointer d) {
+	(void)d;
+	const char *cartella = gtk_combo_box_get_active_id(c);
+	if (cartella && *cartella) co_esegui("scegli", cartella);
+	co_aggiorna();
+}
+
+static gboolean co_automatica(GtkSwitch *s, gboolean acceso, gpointer d) {
+	(void)s; (void)d;
+	co_esegui("automatica", acceso ? "1" : "0");
+	return FALSE;
+}
+
+static void co_finita(GObject *o, GAsyncResult *r, gpointer d) {
+	(void)d;
+	GSubprocess *p = G_SUBPROCESS(o);
+	int stato = g_subprocess_wait_finish(p, r, NULL) && g_subprocess_get_if_exited(p) ? g_subprocess_get_exit_status(p) : 1;
+	co_al_lavoro = FALSE;
+	co_aggiorna();
+	co_dici(stato == 0 ? _("Copia fatta.")
+		: stato == 5 ? _("Copia fatta, ma alcuni file non sono stati copiati.")
+		: stato == 2 ? _("Il disco non è più collegato.")
+		: stato == 3 ? _("C'è già una copia in corso.")
+		: stato == 4 ? _("Su questo disco non posso scrivere. Usa un disco in FAT, exFAT o NTFS.")
+		: stato == 6 ? _("Il disco è pieno: la copia non è finita.")
+		: _("Non sono riuscito a fare la copia."));
+	g_object_unref(p);
+}
+
+static void co_fai_clic(GtkButton *b, gpointer d) {
+	(void)b; (void)d;
+	GSubprocess *p = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, NULL, COPIA, "fai", NULL);
+	if (!p) { co_dici(_("Non sono riuscito a fare la copia.")); return; }
+	co_al_lavoro = TRUE;
+	gtk_widget_set_sensitive(co_fai, FALSE);
+	co_dici(_("Copio. La prima volta ci vuole un po': non staccare il disco."));
+	g_subprocess_wait_async(p, NULL, co_finita, NULL);
+}
+
+static GtkWidget *copia(void) {
+	GtkWidget *g, *p = nuova_pagina(_("Copia di sicurezza"), &g);
+	GtkWidget *scatola = g_object_get_data(G_OBJECT(p), "scatola");
+	GtkWidget *v = prog_etichetta(_("Disco"), "nota");
+	gtk_grid_attach(GTK_GRID(g), v, 0, 0, 1, 1);
+	co_dischi = gtk_combo_box_text_new();
+	co_vuoto = prog_etichetta(_("Collega una chiavetta o un disco esterno."), NULL);
+	GtkWidget *b = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	gtk_box_pack_start(GTK_BOX(b), co_dischi, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(b), co_vuoto, FALSE, FALSE, 0);
+	gtk_grid_attach(GTK_GRID(g), b, 1, 0, 1, 1);
+	gtk_grid_attach(GTK_GRID(g), prog_etichetta(_("Ultima copia"), "nota"), 0, 1, 1, 1);
+	co_ultima = prog_etichetta("", NULL);
+	gtk_grid_attach(GTK_GRID(g), co_ultima, 1, 1, 1, 1);
+	gtk_grid_attach(GTK_GRID(g), prog_etichetta(_("Quando colleghi questo disco"), "nota"), 0, 2, 1, 1);
+	co_auto = gtk_switch_new();
+	gtk_widget_set_halign(co_auto, GTK_ALIGN_START);
+	gtk_widget_set_tooltip_text(co_auto, _("Fai la copia da sola"));
+	gtk_grid_attach(GTK_GRID(g), co_auto, 1, 2, 1, 1);
+	co_fai = gtk_button_new_with_label(_("Fai la copia adesso"));
+	gtk_widget_set_halign(co_fai, GTK_ALIGN_START);
+	co_stato = prog_etichetta("", NULL);
+	gtk_box_pack_start(GTK_BOX(scatola), co_fai, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(scatola), co_stato, FALSE, FALSE, 0);
+	testo(p, _("Copia le cartelle della tua casa (Documenti, Immagini, Musica, Scaricati, Video e le altre) nella cartella "
+		"Resurgo-copia del disco. La prima volta ci vuole un po', poi copia solo i file nuovi o cambiati. "
+		"I file che cancelli dal computer restano sul disco."));
+	gtk_widget_set_no_show_all(co_vuoto, TRUE);
+	gtk_widget_set_no_show_all(co_stato, TRUE);
+	gtk_widget_set_no_show_all(co_dischi, TRUE);
+	g_signal_connect(co_dischi, "changed", G_CALLBACK(co_scelto), NULL);
+	g_signal_connect(co_auto, "state-set", G_CALLBACK(co_automatica), NULL);
+	g_signal_connect(co_fai, "clicked", G_CALLBACK(co_fai_clic), NULL);
+	/* si rilegge quando la pagina si vede e quando si attacca o si stacca un disco */
+	g_signal_connect_swapped(scatola, "map", G_CALLBACK(co_aggiorna), NULL);
+	GFileMonitor *m = g_file_monitor_file(g_file_new_for_path("/run/resurgo-dispositivi"), G_FILE_MONITOR_NONE, NULL, NULL);
+	if (m) g_signal_connect_swapped(m, "changed", G_CALLBACK(co_aggiorna), NULL);
+	co_aggiorna();
+	return p;
+}
+
 static GtkWidget *informazioni(void) {
 	GtkWidget *g, *p = nuova_pagina(_("Informazioni"), &g);
 	testo(p, _("Resurgo è un sistema operativo libero per far tornare utilizzabili i computer vecchi. "
@@ -1747,6 +1907,7 @@ int main(int argc, char **argv) {
 	gtk_stack_add_titled(GTK_STACK(pile), aggiornamenti(), "aggiornamenti", _("Aggiornamenti"));
 	gtk_stack_add_titled(GTK_STACK(pile), schermo(), "schermo", _("Schermo"));
 	if (portatile()) gtk_stack_add_titled(GTK_STACK(pile), energia(), "energia", _("Batteria e coperchio"));
+	gtk_stack_add_titled(GTK_STACK(pile), copia(), "copia", _("Copia di sicurezza"));
 	gtk_stack_add_titled(GTK_STACK(pile), condividi(), "condividi", _("Altri computer"));
 	gtk_stack_add_titled(GTK_STACK(pile), informazioni(), "informazioni", _("Informazioni"));
 	GtkWidget *lato = gtk_stack_sidebar_new();

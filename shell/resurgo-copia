@@ -1,0 +1,72 @@
+#!/bin/sh
+# copia di sicurezza: le cartelle della casa (quelle visibili: Documenti, Immagini, ...) in <disco>/Resurgo-copia/.
+# gira come utente, niente doas. il disco lo monta resurgo-dispositivi; si riconosce dall'uuid (/dev/disk/by-uuid).
+# cp di busybox con -u: copia solo i file nuovi o cambiati.
+# ponytail: quello che si cancella dalla casa resta sul disco; per toglierlo anche li' servirebbe rsync (circa 400 KB)
+#   resurgo-copia dischi              i dischi attaccati, "uuid|cartella", uno per riga
+#   resurgo-copia scegli CARTELLA     il disco attaccato in CARTELLA diventa quello della copia
+#   resurgo-copia automatica 0|1      la copia da sola quando si collega il disco scelto
+#   resurgo-copia collegato CARTELLA  dal pannello: esce con 0 se e' il disco scelto e la copia da sola e' accesa
+#   resurgo-copia fai                 la copia adesso, sul disco scelto
+# ~/.config/resurgo/copia: uuid=, nome=, automatica=, ultima= (secondi), saltati= (file non copiati)
+# esce con 0 fatta, 1 sbagliato, 2 disco scelto non attaccato, 3 copia gia' in corso, 4 sul disco non si scrive,
+#   5 fatta ma con file non copiati (nomi che il disco non accetta, file illeggibili), 6 disco pieno
+set -u
+F=${XDG_CONFIG_HOME:-$HOME/.config}/resurgo/copia
+ELENCO=${RESURGO_DISPOSITIVI:-/run/resurgo-dispositivi}
+PERUUID=${RESURGO_PERUUID:-/dev/disk/by-uuid}
+mkdir -p "${F%/*}"
+
+valore() { sed -n "s/^$1=//p" "$F" 2>/dev/null | tail -n 1; }
+metti() { { grep -v "^$1=" "$F" 2>/dev/null; echo "$1=$2"; } > "$F.nuovo" && mv -f "$F.nuovo" "$F"; }
+
+dischi() {
+	[ -r "$ELENCO" ] || return 0
+	while IFS='|' read -r dev c; do
+		for l in "$PERUUID"/*; do
+			[ "$(readlink -f "$l")" = "$dev" ] && { echo "${l##*/}|$c"; break; }
+		done
+	done < "$ELENCO"
+}
+uuid_di() { dischi | awk -F'|' -v c="$1" '$2 == c { print $1; exit }'; }
+cartella_di() { dischi | awk -F'|' -v u="$1" '$1 == u { print $2; exit }'; }
+
+fai() {
+	u=$(valore uuid)
+	[ -n "$u" ] || return 2
+	d=$(cartella_di "$u")
+	[ -n "$d" ] || return 2
+	exec 9> "$F.blocco"
+	flock -n 9 || return 3
+	dest=$d/Resurgo-copia
+	mkdir -p "$dest" 2>/dev/null && [ -w "$dest" ] || return 4
+	errori=$F.errori
+	: > "$errori"
+	for x in "$HOME"/*; do
+		[ -e "$x" ] || continue
+		cp -R -u "$x" "$dest/" 2>> "$errori"
+	done
+	sync
+	# su fat ed exfat i permessi e i collegamenti non si copiano: non sono file persi
+	grep -q 'No space left' "$errori" && return 6
+	n=$(grep -v "preserve\|symlink" "$errori" | grep -c .)
+	metti ultima "$(date +%s)"
+	metti saltati "$n"
+	[ "$n" = 0 ] || return 5
+	return 0
+}
+
+case ${1:-} in
+	dischi) dischi ;;
+	scegli)
+		u=$(uuid_di "${2:-}")
+		[ -n "$u" ] || exit 1
+		metti uuid "$u"
+		metti nome "${2##*/}" ;;
+	automatica)
+		case ${2:-} in 0|1) metti automatica "$2" ;; *) exit 1 ;; esac ;;
+	collegato)
+		[ "$(valore automatica)" = 1 ] && [ -n "$(valore uuid)" ] && [ "$(uuid_di "${2:-}")" = "$(valore uuid)" ] ;;
+	fai) fai ;;
+	*) echo "uso: resurgo-copia dischi | scegli CARTELLA | automatica 0|1 | collegato CARTELLA | fai" >&2; exit 1 ;;
+esac
