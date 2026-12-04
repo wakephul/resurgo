@@ -218,7 +218,7 @@ servizio() { mkdir -p "$R/etc/runlevels/$1"; ln -sf "/etc/init.d/$2" "$R/etc/run
 for s in devfs dmesg udev udev-trigger udev-settle resurgo-dischi; do servizio sysinit $s; done
 for s in root localmount modules sysctl hostname bootmisc syslog networking resurgo-programmi; do servizio boot $s; done
 if [ "$MANTICE" = 1 ]; then servizio boot mantice; servizio default earlyoom; servizio default mantice-sorveglia; fi
-for s in dbus iwd seatd acpid resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti resurgo-stampanti; do servizio default $s; done
+for s in dbus iwd seatd acpid resurgo-ora unbound resurgo-dns resurgo-spazio resurgo-avvio resurgo-rapporto resurgo-aggiornamenti resurgo-stampanti resurgo-rete-cavo; do servizio default $s; done
 for s in mount-ro killprocs; do servizio shutdown $s; done
 # bluetooth: in nessun runlevel. parte solo quando compare un adattatore: lo dice udev a openrc (hotplug);
 # se succede all'inizio dell'avvio openrc lo rimanda al runlevel dopo. senza adattatore niente bluetoothd
@@ -371,6 +371,9 @@ install -Dm400 "$LAVORO/doas-password" "$R/etc/doas.d/resurgo-password-utente.co
 # usbmuxd (circa 0,7 MB con libimobiledevice), che lo abbina: la regola del pacchetto lo lancia, la nostra
 # (stesso nome, in /etc) aspetta che /var sia montata se l'iphone e' gia' attaccato all'accensione
 install -Dm755 "$QUI/sistema/resurgo-rete-cavo" "$R/usr/sbin/resurgo-rete-cavo"
+# il cavo attaccato a una scheda gia' accesa (eth0 all'avvio senza cavo): il servizio guarda carrier e fa riprovare
+# udhcpc subito, invece dei 20 s che aspetta da solo tra un giro e l'altro
+install -Dm755 "$QUI/sistema/resurgo-rete-cavo.initd" "$R/etc/init.d/resurgo-rete-cavo"
 printf '%s\n' \
 	'ACTION=="add", SUBSYSTEM=="net", ATTR{type}=="1", ENV{DEVTYPE}!="wlan|wwan|bridge|vlan|bond", DEVPATH!="*/virtual/*", RUN+="/usr/sbin/resurgo-rete-cavo add %k"' \
 	'ACTION=="remove", SUBSYSTEM=="net", RUN+="/usr/sbin/resurgo-rete-cavo remove %k"' \

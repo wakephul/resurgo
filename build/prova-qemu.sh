@@ -15,6 +15,7 @@
 #                                 scrivendo "MISURA chiavetta attacca" o "MISURA chiavetta stacca" sulla seriale
 #   TELEFONO=1                    un telefono finto usato da modem (usb-net di qemu, rndis e cdc, con la rete user):
 #                                 "MISURA telefono attacca" o "MISURA telefono stacca" sulla seriale
+# sempre: "MISURA cavo stacca" o "MISURA cavo attacca" sulla seriale stacca o riattacca il cavo di eth0 (set_link)
 set -eu
 
 ARCH=${1:?"architettura"}
@@ -99,7 +100,7 @@ done
 $QEMU $ACC $MACCHINA -m ${RAM:-1024} -smp ${NUCLEI:-2} \
 	$DISCO_QEMU $ALTRI \
 	-device $VIDEO -display none \
-	-nic user,model=virtio-net-pci \
+	-netdev user,id=rete -device virtio-net-pci,netdev=rete,id=cavo \
 	-serial file:/out/avvio-$ARCH$SIGLA.log \
 	-monitor unix:/tmp/monitor,server,nowait &
 PID=$!
@@ -113,6 +114,8 @@ chiavetta() {
 		"chiavetta stacca") echo "device_del chiavetta" ;;
 		"telefono attacca") printf 'netdev_add user,id=telefono,net=10.0.9.0/24\ndevice_add usb-net,netdev=telefono,id=telefono\n' ;;
 		"telefono stacca") printf 'device_del telefono\nnetdev_del telefono\n' ;;
+		"cavo stacca") echo "set_link cavo off" ;;
+		"cavo attacca") echo "set_link cavo on" ;;
 	esac | socat - UNIX-CONNECT:/tmp/monitor >/dev/null
 }
 fatte=0; premuti=0; chiavi=0; t=0
@@ -125,7 +128,7 @@ while [ "$t" -lt "$ATTESA" ]; do
 	richieste=$(grep -a "MISURA scatta " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA scatta //' | tr -dc 'a-z0-9-\n')
 	n=$(printf '%s\n' "$richieste" | grep -c . || true)
 	while [ "$fatte" -lt "$n" ]; do fatte=$((fatte + 1)); foto "$(printf '%s\n' "$richieste" | sed -n "${fatte}p")"; done
-	azioni=$(grep -a -E "MISURA (chiavetta|telefono) " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA //' | tr -dc 'a-z \n')
+	azioni=$(grep -a -E "MISURA (chiavetta|telefono|cavo) " /out/avvio-$ARCH$SIGLA.log 2>/dev/null | sed 's/.*MISURA //' | tr -dc 'a-z \n')
 	n=$(printf '%s\n' "$azioni" | grep -c . || true)
 	while [ "$chiavi" -lt "$n" ]; do chiavi=$((chiavi + 1)); chiavetta "$(printf '%s\n' "$azioni" | sed -n "${chiavi}p")"; done
 	# la prova ha finito prima del tempo
