@@ -987,7 +987,17 @@ static gboolean aggiorna(gpointer dati) {
 	char *indirizzo_portale = leggi("/run/resurgo-portale");
 	gboolean c = indirizzo_portale && *indirizzo_portale;
 	gtk_widget_set_visible(portale, c);
-	if (c && !portale_visto) apri_portale();
+	/* da solo una volta per indirizzo e al massimo ogni 10 minuti: una rete che va e viene non riapre favilla di
+	   continuo; dopo resta il pulsante */
+	static char *aperto;
+	static gint64 quando;
+	if (c && !portale_visto && g_strcmp0(aperto, indirizzo_portale) != 0 &&
+	    (!quando || g_get_monotonic_time() - quando > 10 * 60 * G_USEC_PER_SEC)) {
+		quando = g_get_monotonic_time();
+		g_free(aperto);
+		aperto = g_strdup(indirizzo_portale);
+		apri_portale();
+	}
 	portale_visto = c;
 	g_free(indirizzo_portale);
 	dischi_leggi();

@@ -70,6 +70,8 @@ if grep -qx 'blocca_risveglio=1' "$SCELTE" 2>/dev/null && [ -e /var/lib/resurgo/
 		pkill -RTMIN -f '^resurgo-pannello'
 		# ponytail: swaylock acceso non vuol dire schermo gia' bloccato; un secondo in piu' di solito basta
 		i=0; while ! pgrep -x swaylock >/dev/null && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+		# senza blocco non si sospende: al risveglio lo schermo sarebbe aperto senza password
+		pgrep -x swaylock >/dev/null || { dici "il blocco dello schermo non e' partito: non sospendo"; exit 1; }
 		sleep 1
 	fi
 fi

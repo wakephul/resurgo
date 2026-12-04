@@ -8,7 +8,7 @@
 #   resurgo-copia automatica 0|1      la copia da sola quando si collega il disco scelto
 #   resurgo-copia collegato CARTELLA  dal pannello: esce con 0 se e' il disco scelto e la copia da sola e' accesa
 #   resurgo-copia fai                 la copia adesso, sul disco scelto
-# ~/.config/resurgo/copia: uuid=, nome=, automatica=, ultima= (secondi), saltati= (file non copiati)
+# ~/.config/resurgo/copia: uuid=, nome=, segno= (riconosce il disco scelto: l'uuid da solo si copia su un'altra chiavetta), automatica=, ultima= (secondi), saltati= (file non copiati)
 # esce con 0 fatta, 1 sbagliato, 2 disco scelto non attaccato, 3 copia gia' in corso, 4 sul disco non si scrive,
 #   5 fatta ma con file non copiati (nomi che il disco non accetta, file illeggibili), 6 disco pieno,
 #   7 disco ntfs in sola lettura (windows non spento del tutto)
@@ -32,6 +32,14 @@ dischi() {
 		done
 	done < "$ELENCO"
 }
+# il segno sta nella configurazione e in <disco>/Resurgo-copia/.resurgo-copia; senza, la copia da sola non parte
+segno() {
+	if [ -z "$(valore segno)" ]; then
+		metti segno "$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+		[ -L "$1/.resurgo-copia" ] || valore segno > "$1/.resurgo-copia"
+	fi
+	[ -L "$1/.resurgo-copia" ] || [ -s "$1/.resurgo-copia" ] || valore segno > "$1/.resurgo-copia"
+}
 uuid_di() { dischi | awk -F'|' -v c="$1" '$2 == c { print $1; exit }'; }
 cartella_di() { dischi | awk -F'|' -v u="$1" '$1 == u { print $2; exit }'; }
 
@@ -43,22 +51,27 @@ fai() {
 	exec 9> "$F.blocco"
 	flock -n 9 || return 3
 	dest=$d/Resurgo-copia
+	# un collegamento sul disco porterebbe la copia fuori dal disco
+	[ -L "$dest" ] && return 4
 	if ! { mkdir -p "$dest" 2>/dev/null && [ -w "$dest" ]; }; then
 		# ntfs aperto in sola lettura da resurgo-dispositivi: windows ibernato o spento a meta'
 		awk -v c="$d" '{ gsub(/\\040/, " ", $2) } $2 == c && $3 == "fuseblk" && $4 ~ /^ro(,|$)/ { t = 1 } END { exit !t }' \
 			/proc/mounts && return 7
 		return 4
 	fi
+	case $(readlink -f "$dest") in "$(readlink -f "$d")"/*) ;; *) return 4 ;; esac
+	segno "$dest"
 	errori=$F.errori
 	: > "$errori"
 	for x in "$HOME"/*; do
 		[ -e "$x" ] || continue
-		cp -R -u "$x" "$dest/" 2>> "$errori"
+		cp -R -P -u "$x" "$dest/" 2>> "$errori"
 	done
 	sync
 	# su fat ed exfat i permessi e i collegamenti non si copiano: non sono file persi
 	grep -q 'No space left' "$errori" && return 6
-	n=$(grep -v "preserve\|symlink" "$errori" | grep -c .)
+	# solo i messaggi di cp che cominciano cosi' (un nome di file non puo' finire a inizio riga)
+	n=$(grep -v -e "^cp: can't preserve " -e '^cp: symlink: ' "$errori" | grep -c .)
 	metti ultima "$(date +%s)"
 	metti saltati "$n"
 	[ "$n" = 0 ] || return 5
@@ -71,11 +84,14 @@ case ${1:-} in
 		u=$(uuid_di "${2:-}")
 		[ -n "$u" ] || exit 1
 		metti uuid "$u"
-		metti nome "${2##*/}" ;;
+		metti nome "${2##*/}"
+		metti segno "" ;;
 	automatica)
 		case ${2:-} in 0|1) metti automatica "$2" ;; *) exit 1 ;; esac ;;
 	collegato)
-		[ "$(valore automatica)" = 1 ] && [ -n "$(valore uuid)" ] && [ "$(uuid_di "${2:-}")" = "$(valore uuid)" ] ;;
+		[ "$(valore automatica)" = 1 ] && [ -n "$(valore uuid)" ] && [ "$(uuid_di "${2:-}")" = "$(valore uuid)" ] &&
+			[ ! -L "${2:-}/Resurgo-copia/.resurgo-copia" ] && [ -n "$(valore segno)" ] &&
+			[ "$(head -c 64 "${2:-}/Resurgo-copia/.resurgo-copia" 2>/dev/null)" = "$(valore segno)" ] ;;
 	fai) fai ;;
 	*) echo "uso: resurgo-copia dischi | scegli CARTELLA | automatica 0|1 | collegato CARTELLA | fai" >&2; exit 1 ;;
 esac
